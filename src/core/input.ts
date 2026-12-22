@@ -1,6 +1,6 @@
 import type { InputState } from './types';
 
-export const makeInput = (): InputState => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, fire: false, aim: false, jump: false, sprint: false, queue: [], touch: false });
+export const makeInput = (): InputState => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, fire: false, alt: false, aim: false, jump: false, sprint: false, queue: [], touch: false });
 
 /** Keyboard + mouse. Touch lives in ui/. `active` gates gameplay input so menus stay clickable. */
 export class DesktopInput {
@@ -19,9 +19,9 @@ export class DesktopInput {
       if (!this.active()) return;
       s.touch = false; e.preventDefault();
       if (!this.locked) { this.lock(); this.dragging = true; }
-      if (e.button === 0) s.fire = true; else if (e.button === 2) s.aim = true; else if (e.button === 1) s.queue.push('stance');
+      if (e.button === 0) s.fire = true; else if (e.button === 2) s.aim = true; else if (e.button === 1) s.alt = true;
     });
-    addEventListener('mouseup', (e) => { this.dragging = false; if (e.button === 0) s.fire = false; if (e.button === 2) s.aim = false; });
+    addEventListener('mouseup', (e) => { this.dragging = false; if (e.button === 0) s.fire = false; if (e.button === 1) s.alt = false; if (e.button === 2) s.aim = false; });
     addEventListener('contextmenu', (e) => { if (this.active()) e.preventDefault(); });
     el.addEventListener('wheel', (e) => { if (this.active()) { e.preventDefault(); this.wheel(e.deltaY); } }, { passive: false });
   }
@@ -36,7 +36,7 @@ export class DesktopInput {
     try { const p = this.el.requestPointerLock?.() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* unsupported: drag-look still works */ }
   }
   unlock() { if (this.locked) document.exitPointerLock(); }
-  reset() { this.keys.clear(); const s = this.s; s.moveX = s.moveY = 0; s.fire = s.aim = s.jump = s.sprint = false; this.dragging = false; }
+  reset() { this.keys.clear(); const s = this.s; s.moveX = s.moveY = 0; s.fire = s.alt = s.aim = s.jump = s.sprint = false; this.dragging = false; }
   private key = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null;
     if (t && /INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
@@ -53,7 +53,7 @@ export class DesktopInput {
     down ? this.keys.add(c) : this.keys.delete(c);
     const k = (...n: string[]) => (n.some((x) => this.keys.has(x)) ? 1 : 0), s = this.s;
     s.moveX = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); s.moveY = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown');
-    s.jump = !!k('Space'); s.sprint = !!k('ShiftLeft', 'ShiftRight');
+    s.jump = !!k('Space'); if (c === 'KeyT') s.alt = down; s.sprint = !!k('ShiftLeft', 'ShiftRight');
     if (down) s.touch = false;
   };
 }

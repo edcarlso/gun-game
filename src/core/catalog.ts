@@ -2,7 +2,7 @@
 
 export const WEAPON_IDS = [
   'pistol_9mm', 'rifle_22', 'revolver_357', 'shotgun_pump', 'uzi', 'shotgun_db', 'lever_action', 'smg_mp5',
-  'rifle_ar', 'hand_cannon', 'sniper_bolt', 'rifle_ak', 'toaster', 'shotgun_auto', 'lmg_belt', 'launcher_grenade',
+  'rifle_ar', 'launcher_underbarrel', 'hand_cannon', 'sniper_bolt', 'rifle_ak', 'toaster', 'shotgun_auto', 'elephant_gun', 'lmg_belt', 'launcher_grenade',
   'bazooka', 'sniper_50', 'flamethrower', 'firework_launcher', 'minigun', 'bowling_mortar', 'quad_rocket', 'railgun', 'doomsday',
 ] as const;
 export type WeaponId = (typeof WEAPON_IDS)[number];
@@ -79,11 +79,11 @@ export const UNLOCKS: Unlock[] = [
   L('gas_station', 4200), W('lever_action', 5200),
   W('smg_mp5', 6500), ...A(7200, 'holo', 'brake', 'bayonet', 'rubber_duck'),
   { id: 'perk_mount', type: 'perk', at: 8500 }, ...A(8500, 'mount_riser'),
-  W('rifle_ar', 10000), L('pinata_shop', 12000), ...A(12500, 'acog', 'mag_drum', 'grip_angled', 'stock_tactical'),
+  W('rifle_ar', 10000), W('launcher_underbarrel', 11000), L('pinata_shop', 12000), ...A(12500, 'acog', 'mag_drum', 'grip_angled', 'stock_tactical'),
   W('hand_cannon', 15000), ...A(17000, 'mount_y', 'laser_green', 'cup_holder'),
   W('sniper_bolt', 20000), W('rifle_ak', 25000), ...A(28000, 'bipod', 'megaphone', 'flag'),
-  L('army_depot', 32000), W('toaster', 36000), W('shotgun_auto', 42000), ...A(48000, 'mount_t', 'scope_huge', 'boombox'),
-  W('lmg_belt', 55000), W('launcher_grenade', 68000), ...A(75000, 'dragon_breath', 'laser_disco', 'neon_kit', 'stock_spring'),
+  L('army_depot', 32000), W('toaster', 36000), W('shotgun_auto', 42000), ...A(46000, 'mount_t', 'scope_huge', 'boombox'),
+  W('elephant_gun', 50000), W('lmg_belt', 57000), W('launcher_grenade', 68000), ...A(75000, 'dragon_breath', 'laser_disco', 'neon_kit', 'stock_spring'),
   L('fireworks_factory', 85000), W('bazooka', 100000), ...A(115000, 'mag_double_drum', 'disco_ball_mini', 'suppressor_giant'),
   W('sniper_50', 130000), W('flamethrower', 155000), ...A(170000, 'chainsaw_bayonet', 'exhaust', 'mount_lazy_susan'),
   L('everything_store', 190000), W('firework_launcher', 220000), W('minigun', 260000), ...A(290000, 'mount_hydra', 'telescope', 'nitro_bottle', 'spoiler'),

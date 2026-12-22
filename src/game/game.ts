@@ -19,6 +19,8 @@ import { createGunsmith } from '../gunsmith';
 
 const RUN_SECONDS = 90, COMBO_SECONDS = 3, STARS = [0.35, 0.65, 0.9];
 const AKIMBO = new Set<StanceId>(['akimbo', 'akimbo_x', 'gangsta_x2']);
+/** Guns that make no sense alone ship bolted to a host. */
+const STOCK_TREES: Partial<Record<string, GunNode>> = { launcher_underbarrel: { part: 'rifle_ar', kids: { under: { part: 'launcher_underbarrel' } } } };
 const PERKS: Record<string, string> = { perk_akimbo: 'Dual Wield Licence', perk_mount: 'Guns-On-Guns Permit' };
 
 export class Game implements GameApi {
@@ -72,10 +74,10 @@ export class Game implements GameApi {
   /** Every unlocked gun gets a factory-stock entry in the armoury. */
   private syncBuilds() {
     const stock = (id: string) => `stock:${id}`;
-    for (const id of WEAPON_IDS) if (this.unlocked(id) && !this.save.builds.some((b) => b.id === stock(id))) this.save.builds.push({ id: stock(id), name: getPart(id).name, tree: { part: id }, finish: 'stock', stance: 'auto' });
+    for (const id of WEAPON_IDS) if (this.unlocked(id) && !this.save.builds.some((b) => b.id === stock(id))) this.save.builds.push({ id: stock(id), name: getPart(id).name, tree: STOCK_TREES[id] ?? { part: id }, finish: 'stock', stance: 'auto' });
     const ok = (n: GunNode): boolean => { try { getPart(n.part); } catch { return false; } return Object.values(n.kids ?? {}).every(ok); };
-    this.save.builds = this.save.builds.filter((b) => ok(b.tree) && (b.custom || this.unlocked(b.tree.part)));
-    const order = (b: GunBuild) => (b.custom ? 1000 : WEAPON_IDS.indexOf(b.tree.part as never)); this.save.builds.sort((a, b) => order(a) - order(b));
+    this.save.builds = this.save.builds.filter((b) => ok(b.tree) && (b.custom || this.unlocked(b.id.slice(6))));
+    const order = (b: GunBuild) => (b.custom ? 1000 : WEAPON_IDS.indexOf(b.id.slice(6) as never)); this.save.builds.sort((a, b) => order(a) - order(b));
     if (!this.save.builds.some((b) => b.id === this.save.equipped)) this.save.equipped = this.save.builds[0]!.id;
   }
   private autoStance(g: BuiltGun): StanceId { return g.size === 'heavy' ? 'commando' : g.size === 'shoulder' ? 'shoulder' : 'classic'; }
@@ -173,14 +175,14 @@ export class Game implements GameApi {
     const cd = e.camera.getWorldDirection(new THREE.Vector3()), cr = w.raycast(p.eye, cd, 80), onT = cr?.surf.kind === 'prop' && cr.surf.prop.def.counts !== false; this.gunner.magnet = !onT && i.touch && s.aimAssist ? this.assist(2.2) : null;
     const auto = i.touch && s.autoFire && (onT || !!this.gunner.magnet), fire = i.fire || auto;
     this.vm.update({ dt, time: this.time, aim: aiming, sprint: i.sprint && i.moveY > 0.3 && !fire, grounded: p.grounded, firing: fire, speed01: p.speed01, lookDX: lx, lookDY: ly, velY: p.vel.y, aspect: e.w / e.h }); e.vmScene.updateMatrixWorld();
-    this.gunner.update(dt, fire, auto || (i.touch && i.fire), w, p, this.proj!, this.vm.aim01); g.update(dt, this.time); this.left?.update(dt, this.time); this.lasers(w, p); this.proj!.update(dt); w.update(dt); this.fx.update(dt, e.camera);
+    this.gunner.update(dt, fire, i.alt, auto || (i.touch && i.fire), w, p, this.proj!, this.vm.aim01); g.update(dt, this.time); this.left?.update(dt, this.time); this.lasers(w, p); this.proj!.update(dt); w.update(dt); this.fx.update(dt, e.camera);
     for (const a of i.queue.splice(0)) { this.act(a); if (this.state !== 'playing') return; }
 
     if (this.combo) { this.comboT -= dt / COMBO_SECONDS; if (this.comboT <= 0) { this.combo = 0; this.comboT = 0; } } this.audio.setIntensity(clamp(this.combo / 25 + this.gunner.heat * 0.3));
     if (this.timeLeft !== null && this.endT < 0) { this.timeLeft -= real; const sec = Math.ceil(this.timeLeft); if (sec <= 10 && sec !== this.lastTick && sec > 0) { this.lastTick = sec; this.audio.play('tick', { gain: 0.6, pitch: sec <= 3 ? 1.4 : 1 }); } if (this.timeLeft <= 0) { this.timeLeft = 0; this.endT = 1.6; this.slow = { t: 1.6, k: 0.25 }; this.ui.announce("TIME'S UP", undefined, 'warn'); this.audio.play('airhorn', { gain: 0.6 }); } }
     if (this.endT < 0 && w.total > 0 && w.destroyed >= w.total) { this.endT = 3; this.ui.announce('TOTAL DESTRUCTION', 'Nothing left. Beautiful.', 'star'); this.audio.play('ui_fanfare'); if (this.timeLeft) this.award(Math.round(this.timeLeft) * 25); }
     if (this.endT > 0) { this.endT -= real; if (this.endT <= 0) { this.finish(); return; } }
-    const h = this.hudState, merged = g.weapons.map((mw, k2) => { const sl = this.gunner.slots.filter((x) => x.i === k2); return { name: mw.def.name, cur: sl.reduce((a, x) => a + x.ammo, 0), max: sl.length * mw.stats.magSize }; });
+    const h = this.hudState, merged = g.weapons.map((mw, k2) => { const sl = this.gunner.slots.filter((x) => x.i === k2); return { name: mw.def.name, cur: sl.reduce((a, x) => a + x.ammo, 0), max: sl.length * mw.stats.magSize, alt: !!mw.def.underslung }; });
     Object.assign(h, { gunName: this.build.name, stanceName: this.vm.stanceName(this.vm.stance), mode: this.mode, levelName: this.level!.name, ammo: merged, reloading: this.gunner.reloading, fireGroup: this.gunner.group, score: this.score, combo: this.combo, comboT: Math.max(0, this.comboT), timeLeft: this.timeLeft, destruction: this.pct(), career: this.save.career, aim01: this.vm.aim01, overlay: opt?.overlay && this.vm.aim01 > 0.85 ? opt.overlay : 'none', spread: (g.weapons[0]!.stats.spread * 5 + this.gunner.heat * 18 + p.speed01 * 8) * (1 - this.vm.aim01 * 0.6), onTarget: onT || !!this.gunner.magnet, charge: this.gunner.charge, fps: e.fps } satisfies HudState);
     this.ui.hud(h);
   }

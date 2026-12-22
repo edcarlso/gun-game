@@ -117,6 +117,8 @@ export interface PartDef {
   weight: number;
   /** 'handgun' fits one hand. 'longarm' two hands. 'heavy' hip-carried (minigun, LMG). 'shoulder' tube on the shoulder. */
   size?: 'handgun' | 'longarm' | 'heavy' | 'shoulder';
+  /** Purpose-built to hang under a barrel (grenade launcher): mounts without the Guns-On-Guns Permit and fires on ALT fire only, never with the main trigger. */
+  underslung?: boolean;
 }
 
 export interface MountedWeapon {
@@ -390,7 +392,7 @@ export interface SaveData {
 export interface InputState {
   moveX: number; moveY: number;          // -1..1, +y = forward
   lookX: number; lookY: number;          // radians since last consume
-  fire: boolean; aim: boolean; jump: boolean; sprint: boolean;
+  fire: boolean; alt: boolean /* under-barrel launcher */; aim: boolean; jump: boolean; sprint: boolean;
   /** Edge-triggered actions, drained each frame. */
   queue: InputAction[];
   touch: boolean;                        // last used input was touch
@@ -399,7 +401,7 @@ export type InputAction = 'reload' | 'next' | 'prev' | 'stance' | 'flourish' | '
 
 export interface HudState {
   gunName: string; stanceName: string; mode: GameMode; levelName: string;
-  ammo: { name: string; cur: number; max: number }[];  // one per mounted weapon (akimbo merged)
+  ammo: { name: string; cur: number; max: number; alt: boolean /* fires on ALT */ }[];  // one per mounted weapon (akimbo merged)
   reloading: boolean; fireGroup: FireGroup;
   score: number; combo: number; comboT: number;        // comboT 1..0 time left
   timeLeft: number | null;                              // seconds, null in free mode

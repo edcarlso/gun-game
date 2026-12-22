@@ -13,7 +13,7 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quatern
 /** Fires every weapon in the current contraption. Yes, all of them. */
 export class Gunner {
   slots: Slot[] = []; group: FireGroup = 'all'; heat = 0; reloading = false; charge = 0;
-  private prev = false; private spinLoop: LoopHandle | null = null; private flameLoop: LoopHandle | null = null; private alt = 0; private reloadToken = 0;
+  private prev = false; private prevAlt = false; private spinLoop: LoopHandle | null = null; private flameLoop: LoopHandle | null = null; private alt = 0; private reloadToken = 0;
   constructor(private e: Engine, private fx: FxApi, private audio: AudioApi, private vm: ViewModelApi, private hooks: GunnerHooks) {}
 
   setGuns(right: BuiltGun, left: BuiltGun | null, keepAmmo = false) {
@@ -24,12 +24,13 @@ export class Gunner {
     }));
     if (this.group !== 'all' && right.weapons.length < 2) this.group = 'all';
   }
-  private active(s: Slot) { return this.group === 'all' || (this.group === 'main' ? s.i === 0 : s.i > 0); }
-  cycleGroup() { if (!this.slots.some((s) => s.i > 0)) return this.group; this.group = this.group === 'all' ? 'main' : this.group === 'main' ? 'mounted' : 'all'; return this.group; }
+  private active(s: Slot) { return !s.mw.def.underslung && this.main(s); }
+  private main(s: Slot) { return this.group === 'all' || (this.group === 'main' ? s.i === 0 : s.i > 0); }
+  cycleGroup() { if (!this.slots.some((s) => s.i > 0 && !s.mw.def.underslung)) return this.group; this.group = this.group === 'all' ? 'main' : this.group === 'main' ? 'mounted' : 'all'; return this.group; }
 
-  reload() {
+  reload(only?: number) {
     if (this.reloading || !this.slots.length) return;
-    const need = [...new Set(this.slots.filter((s) => s.ammo < s.mw.stats.magSize).map((s) => s.i))].sort((a, b) => a - b); if (!need.length) return;
+    const need = [...new Set(this.slots.filter((s) => (only === undefined || s.i === only) && s.ammo < s.mw.stats.magSize).map((s) => s.i))].sort((a, b) => a - b); if (!need.length) return;
     this.reloading = true; const token = ++this.reloadToken; this.stopLoops();
     const name = this.vm.reload(need, 1, (i) => {
       if (token !== this.reloadToken) return;
@@ -38,26 +39,26 @@ export class Gunner {
     this.hooks.style(name);
   }
 
-  update(dt: number, fire: boolean, autoFire: boolean, w: World, pl: Player, proj: Projectiles, aim01: number) {
-    const edge = fire && !this.prev; this.prev = fire; this.heat = Math.max(0, this.heat - dt * 2.2); let anySpin = 0, flaming = false; this.charge = 0;
+  update(dt: number, fire: boolean, alt: boolean, autoFire: boolean, w: World, pl: Player, proj: Projectiles, aim01: number) {
+    const fireEdge = fire && !this.prev, altEdge = alt && !this.prevAlt; this.prev = fire; this.prevAlt = alt; this.heat = Math.max(0, this.heat - dt * 2.2); let anySpin = 0, flaming = false; this.charge = 0;
     for (const s of this.slots) {
-      const st = s.mw.stats; s.cd -= dt; const want = fire && this.active(s) && !this.reloading && !this.vm.busy;
+      const st = s.mw.stats; s.cd -= dt; const under = !!s.mw.def.underslung, edge = under ? altEdge : fireEdge, want = (under ? alt : fire && this.active(s)) && !this.reloading && !this.vm.busy;
       if (st.spinup) { s.spin = clamp(s.spin + (want ? dt / st.spinup : -dt * 0.8)); s.gun.setSpin(s.i, s.spin); anySpin = Math.max(anySpin, s.spin); }
       if (!want) { s.charge = 0; s.burst = 0; continue; }
-      if (s.ammo <= 0) { if (edge) this.audio.play('dry_fire', { gain: 0.7 }); s.dry += dt; if (edge || s.dry > 0.35) { if (this.slots.filter((x) => this.active(x)).every((x) => x.ammo <= 0) || s.i === 0) this.reload(); } continue; }
-      const root = s.i === 0;
+      if (s.ammo <= 0) { if (edge) this.audio.play('dry_fire', { gain: 0.7 }); s.dry += dt; if (edge || s.dry > 0.35) { if (under) this.reload(s.i); else if (this.slots.filter((x) => this.active(x)).every((x) => x.ammo <= 0) || s.i === 0) this.reload(); } continue; }
+      const root = s.i === 0 || under;
       if (st.charge) { if (s.charge === 0) this.audio.play('charge_up', { gain: 0.8 }); s.charge += dt; this.charge = Math.max(this.charge, clamp(s.charge / st.charge)); if (s.charge < st.charge) continue; }
       if (st.spinup && s.spin < 0.95) continue;
       if (st.projectile === 'flame') flaming = true;
       const holdFires = st.auto || !root || autoFire || !!st.charge, trigger = holdFires || edge || s.burst > 0;
       if (!trigger || s.cd > 0) continue;
       // Dual wield alternates hands for semi-autos.
-      if (this.slots.some((x) => x.hand === 'left') && !st.auto && root && (s.hand === 'left') !== (this.alt % 2 === 1) && edge) continue;
+      if (!under && this.slots.some((x) => x.hand === 'left') && !st.auto && root && (s.hand === 'left') !== (this.alt % 2 === 1) && edge) continue;
       if (st.burst && s.burst <= 0) s.burst = st.burst;
       const gap = 60 / st.rpm; let n = 0;
       do { this.shoot(s, w, pl, proj, aim01); s.ammo--; s.cd = Math.max(s.cd, -dt) + gap; n++; } while (s.cd <= 0 && s.ammo > 0 && n < 4 && holdFires);
       if (st.burst && --s.burst <= 0) s.cd += 0.22;
-      if (root && !st.auto) this.alt++;
+      if (s.i === 0 && !st.auto) this.alt++;
       s.charge = st.charge ? 0.0001 : 0; s.gun.setAmmo(s.i, s.ammo);
     }
     if (anySpin > 0.03) { this.spinLoop ??= this.audio.loop('minigun_spin', { gain: 0.6 }); this.spinLoop.set({ pitch: 0.4 + anySpin * 0.8, gain: anySpin * 0.6 }); } else if (this.spinLoop) { this.spinLoop.stop(); this.spinLoop = null; }
