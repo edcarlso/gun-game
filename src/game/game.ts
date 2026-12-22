@@ -4,7 +4,7 @@ import { DesktopInput, makeInput } from '../core/input';
 import { freshSave, loadSave, writeSave } from '../core/save';
 import { actOf, AKIMBO, costOf, forSale, isOpen, openInvasion, openLevels, ownedOf, recordOf, shortfall, type Need } from '../core/shop';
 import { ATTACHMENT_IDS, INVASION_PAY, LEVEL_IDS, LEVEL_PAY, PRICES, RANKS, WEAPON_IDS, type Act, type LevelId, type News, type PropId, type WeaponId } from '../core/catalog';
-import type { AudioApi, BuiltGun, FightHud, FxApi, GameApi, GameMode, GameState, GunBuild, GunNode, GunsmithApi, HitInfo, HudState, InputAction, InvasionDef, LevelDef, PartZone, Quality, Results, SaveData, StanceId, UiApi, ViewModelApi } from '../core/types';
+import type { AudioApi, BuiltGun, Checkpoint, FightHud, FxApi, GameApi, GameMode, GameState, GunBuild, GunNode, GunsmithApi, HitInfo, HudState, InputAction, InvasionDef, LevelDef, PartZone, Quality, Results, SaveData, StanceId, UiApi, ViewModelApi } from '../core/types';
 import { clamp, damp } from '../core/math';
 import { mats } from '../core/mats';
 import { World, type PropImpl } from './world';
@@ -149,27 +149,31 @@ export class Game implements GameApi {
     if (!this.right || !this.vm.stancesFor(this.right, this.pair()).includes(s)) return; this.build.stance = s; this.vm.cancel();
     this.left = AKIMBO.has(s) ? this.left ?? this.gun(this.build, 'L') : null; this.vm.setStance(s, this.left); this.gunner.setGuns(this.right, this.left); this.trimGuns(); this.commit();
   }
-  play(id: LevelId, mode: GameMode, act: Act = 1) {
+  play(id: LevelId, mode: GameMode, act: Act = 1, over = false) {
     act = actOf(id, act); const inv = this.robots(id, act); if (inv ? mode === 'rampage' : mode === 'invasion') mode = inv ? 'invasion' : 'rampage';
-    this.mode = mode; this.act = act; if (!this.world || !this.fresh || this.level?.id !== id || this.builtAct !== act) this.loadLevel(id, act); this.fresh = false; this.save.lastLevel = id; this.save.lastAct = act; this.enlist(inv); this.bar = recordOf(this.save, id, act)?.best ?? 0; this.comboRoom = COMBO_BURST; this.bonusAt.clear(); this.score = this.combo = this.comboT = this.topCombo = this.shots = this.kills = 0; this.biggest = null; this.runNews = []; this.endT = -1; this.timeLeft = mode === 'rampage' ? RUN_SECONDS : null; this.slow.t = 0; this.lastTick = 0;
+    this.mode = mode; this.act = act; if (!this.world || !this.fresh || this.level?.id !== id || this.builtAct !== act) this.loadLevel(id, act); this.fresh = false; this.save.lastLevel = id; this.save.lastAct = act; if (over && mode === 'invasion') this.forget(id); const from = this.checkAt(id, mode); this.enlist(inv, from); this.bar = recordOf(this.save, id, act)?.best ?? 0; this.comboRoom = COMBO_BURST; this.bonusAt.clear(); this.score = this.combo = this.comboT = this.topCombo = this.shots = this.kills = 0; this.score = from?.score ?? 0; this.biggest = null; this.runNews = []; this.endT = -1; this.timeLeft = mode === 'rampage' ? RUN_SECONDS : null; this.slow.t = 0; this.lastTick = 0;
     this.audio.setBoss(false); this.gunner.refill(); this.equipBuild(this.build); this.setState('playing'); this.desktop.lock(); this.prebuild();
-    const hello = () => this.ui.announce(this.level!.name, mode === 'rampage' ? 'Wreck everything. 90 seconds.' : inv && !inv.calm ? inv.hello ?? (mode === 'free' ? 'They are back. You cannot die.' : 'They are back. Every wave of them.') : inv ? 'Wreck everything. Take your time.' : 'No clock. No rules.', 'star');
+    const hello = () => this.ui.announce(this.level!.name, from ? 'Checkpoint. He is still here.' : mode === 'rampage' ? 'Wreck everything. 90 seconds.' : inv && !inv.calm ? inv.hello ?? (mode === 'free' ? 'They are back. You cannot die.' : 'They are back. Every wave of them.') : inv ? 'Wreck everything. Take your time.' : 'No clock. No rules.', 'star');
     if (this.warming) { this.ui.setState('loading'); this.ui.setLoading(0.8, 'LOADING AMMO'); this.onWarm = () => { if (this.state === 'playing') { this.ui.setState('playing'); hello(); } }; } else hello();
   }
   /** Who turns up here, if anybody. */
   private robots(id: LevelId, act: Act): InvasionDef | null { return LEVELS.find((x) => x.id === id)?.invasion ?? (act === 2 ? INVASIONS[id] ?? null : null); }
-  private enlist(inv: InvasionDef | null) {
+  /** Only a run that can be lost has checkpoints. */
+  private checkAt(id: LevelId, mode: GameMode) { const c = this.save.invasion.check; return c?.level === id && mode !== 'free' && this.robots(id, actOf(id, 2))?.waves[c.wave]?.checkpoint ? c : null; }
+  checkpoint(id: LevelId, mode: GameMode) { return !!this.checkAt(id, mode); }
+  private forget(id: LevelId) { if (this.save.invasion.check?.level === id) this.save.invasion.check = undefined; }
+  private enlist(inv: InvasionDef | null, from: Checkpoint | null) {
     this.fight = this.health = null; this.died = false; this.fightHud.boss = null; this.fightHud.threatN = 0; if (!inv) return; const w = this.world!, [cap] = BOTS[this.engine.quality], ui = () => this.ui;
     this.health = new Health(this.mode === 'free', {
       hurt: (n) => { this.fight?.stir(); ui().hurt(n); this.audio.play('player_hurt', { gain: clamp(0.4 + n / 40, 0.4, 1) }); this.player!.trauma = Math.min(1.3, this.player!.trauma + 0.18 + n * 0.018); this.player!.recoilPitch.kick(-clamp(n * 0.03, 0.1, 1)); },
       dead: () => { this.died = true; this.endT = 2.6; this.slow = { t: 2.6, k: 0.22 }; this.gunner.stopLoops(); ui().announce('YOU GOT SCRAPPED', 'The money is still yours.', 'end'); this.audio.play('scrapped'); },
       beat: (k) => this.audio.play('heartbeat', { gain: 0.5 + k * 0.5 }),
     });
-    this.fight = new Invasion(w, inv, { cap, indoor: this.level!.space === 'indoor', hooks: {
+    this.fight = new Invasion(w, inv, { cap, indoor: this.level!.space === 'indoor', ...(from ? { from } : {}), hooks: {
       alarm: () => { this.save.invasion.seen = true; this.commit(); this.audio.music(this.tune(), this.level!.id); this.audio.play('invasion_siren'); if (inv.cry) w.after(2.1, () => ui().announce(inv.cry![0], inv.cry![1], 'warn')); },
       wave: (n, x) => { ui().announce(x.boss ? `WARNING: ${x.title}` : `WAVE ${n + 1}: ${x.title}`, x.sub, x.boss ? 'warn' : 'star'); this.audio.play(x.boss ? 'invasion_siren' : 'airhorn', { gain: 0.5 }); this.commit(); },
-      cleared: (n) => { const v = this.pay(WAVE_BONUS * (n + 1), true); this.award(v); ui().announce('WAVE CLEARED', `+$${v.toLocaleString('en-US')}. Breathe.`, 'star'); this.audio.play('ui_fanfare', { gain: 0.7 }); },
-      won: () => { if (this.died) return; const v = this.pay(WIN_BONUS, true); this.award(v); const r = this.record(); Object.assign(r, { stars: 3, best: Math.max(r.best, this.score), bestPct: 1, cleared: true }); this.commit(); /* it counts even if he quits during the fireworks */ const boss = !!inv.waves.at(-1)!.boss; this.endT = boss ? 7.5 : 5; /* a boss takes four seconds to fall over and no banner may cover it, then it rains */ this.slow = { t: 1.2, k: 0.3 }; w.after(boss ? 3.9 : 0.01, () => { ui().announce('INVASION CANCELLED', `Every last robot. +$${v.toLocaleString('en-US')}`, 'star'); this.audio.play('ui_fanfare'); }); },
+      cleared: (n) => { const v = this.pay(WAVE_BONUS * (n + 1), true); this.award(v); const at = this.mode === 'invasion' && !!inv.waves[n + 1]?.checkpoint; if (at) { this.save.invasion.check = { level: this.level!.id, wave: n + 1, score: this.score, kills: this.fight!.kills }; this.commit(); } ui().announce(at ? 'CHECKPOINT' : 'WAVE CLEARED', `+$${v.toLocaleString('en-US')}. ${at ? 'Lose from here and you start from here.' : 'Breathe.'}`, 'star'); this.audio.play('ui_fanfare', { gain: 0.7 }); },
+      won: () => { if (this.died) return; const v = this.pay(WIN_BONUS, true); this.award(v); const r = this.record(); Object.assign(r, { stars: 3, best: Math.max(r.best, this.score), bestPct: 1, cleared: true }); if (this.mode === 'invasion') this.forget(this.level!.id); this.commit(); /* it counts even if he quits during the fireworks */ const boss = !!inv.waves.at(-1)!.boss; this.endT = boss ? 7.5 : 5; /* a boss takes four seconds to fall over and no banner may cover it, then it rains */ this.slow = { t: 1.2, k: 0.3 }; w.after(boss ? 3.9 : 0.01, () => { ui().announce('INVASION CANCELLED', `Every last robot. +$${v.toLocaleString('en-US')}`, 'star'); this.audio.play('ui_fanfare'); }); },
     } });
   }
   private died = false;
@@ -201,7 +205,7 @@ export class Game implements GameApi {
   private showcase() { const { lastLevel: l, lastAct: a = 1 } = this.save, ok = !!l && isOpen(this.save, l, a); this.loadLevel(ok ? l : LEVEL_IDS[0], ok ? actOf(l, a) : 1); }
   pause() { if (this.state === 'playing') this.setState('paused'); }
   resume() { if (this.state === 'paused') { this.setState('playing'); this.desktop.lock(); } }
-  restart() { if (this.level) this.play(this.level.id, this.mode, this.act); }
+  restart(over = false) { if (this.level) this.play(this.level.id, this.mode, this.act, over); }
   toMenu() { this.commit(); this.setState('menu'); this.showcase(); }
   private record() { return ((this.act === 2 ? this.save.invasion.levels : this.save.levels)[this.level!.id] ??= { stars: 0, best: 0, bestPct: 0 }); }
   finish() {

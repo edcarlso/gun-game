@@ -17,8 +17,9 @@ export interface InvasionHooks { alarm(): void; wave(n: number, w: Wave): void; 
 export class Invasion {
   phase: 'calm' | 'break' | 'fight' | 'won' = 'calm'; n = 0; /** Weight killed and planned: this is what the stars count. */ done = 0; readonly total: number; kills = 0; beaten = 0;
   private t: number; private clock = 0; private jobs: Job[] = []; private crew = new Set<PropImpl>(); private pods: Pod[] = []; private falling = 0; private points: Arrival[]; private last = -1; private dir = new THREE.Vector3(0, 1, 0); private dull = 0; private fetched = 0; private sumT = 0; private sum = 0;
-  constructor(private w: World, private def: InvasionDef, private o: { cap: number; indoor: boolean; hooks: InvasionHooks }) {
-    this.total = def.waves.reduce((a, x) => a + x.groups.reduce((b, g) => b + g.count * weight(g.bot), 0), 0); this.points = def.arrivals ?? []; this.t = def.calm ?? 0; if (!this.t) { this.phase = 'break'; this.t = 4.5; }
+  constructor(private w: World, private def: InvasionDef, private o: { cap: number; indoor: boolean; hooks: InvasionHooks; /** Go on from here: waves already beaten, robots already scrapped. */ from?: { wave: number; kills: number } }) {
+    this.total = def.waves.reduce((a, x) => a + weigh(x), 0); this.points = def.arrivals ?? []; this.t = def.calm ?? 0; if (!this.t) { this.phase = 'break'; this.t = 4.5; }
+    if (o.from) { this.phase = 'break'; this.t = 4.5; this.n = this.beaten = o.from.wave; this.kills = o.from.kills; this.done = def.waves.slice(0, this.n).reduce((a, x) => a + weigh(x), 0); for (let i = 0; i < this.n; i++) def.onWave?.(i, w); /* the sky has been through all that */ }
   }
   /** Robots about at once. */ set cap(n: number) { this.o.cap = n; }
   /** Nothing has happened yet and nobody is to know. */ get calm() { return this.phase === 'calm'; } /** Something is badly wrong, but it has not got here yet: no health bar, no countdown. */ get eve() { return this.phase === 'break' && !this.n && !!this.def.calm && this.t > 3.3; } get cleared() { return this.phase === 'won'; } get hudWaves() { return this.def.waves.length; }
@@ -99,4 +100,4 @@ export class Invasion {
     let boss: PropImpl | null = null; for (const b of this.w.bots) if (b.def.bot!.boss && (!boss || b.hp > boss.hp)) boss = b; h.boss = boss ? { name: boss.def.bot!.boss!, hp: clamp(boss.hp / boss.def.hp) } : null;
   }
 }
-const weight = (id: BotId) => getProp(id).bot?.weight ?? 1;
+const weight = (id: BotId) => getProp(id).bot?.weight ?? 1, weigh = (x: Wave) => x.groups.reduce((a, g) => a + g.count * weight(g.bot), 0);

@@ -477,7 +477,7 @@ export interface WaveGroup {
   /** Seconds between robots of this group. Default 1.1. */ gap?: number;
   /** Index into `arrivals`. Default: anywhere sensible. */ at?: number;
 }
-export interface Wave { title: string; sub?: string; groups: WaveGroup[]; /** Boss music, and the title gets a warning. */ boss?: boolean }
+export interface Wave { title: string; sub?: string; groups: WaveGroup[]; /** Boss music, and the title gets a warning. */ boss?: boolean; /** Reach this wave and dying brings you back to it, not to the first one. */ checkpoint?: boolean }
 export interface Arrival { p: V3; /** 'pod' falls out of the sky, 'beam' is a flash of light (indoors), 'walk' is just there (a hatch, a doorway). Default pod outdoors, beam indoors. */ how?: 'pod' | 'beam' | 'walk' }
 export interface InvasionDef {
   waves: Wave[];
@@ -510,11 +510,13 @@ export type GameMode = 'rampage' /* 90 s score attack */ | 'free' /* no clock; w
 export type FireGroup = 'all' | 'main' | 'mounted';
 
 export interface Settings { master: number; music: number; sens: number; invertY: boolean; quality: Quality | 'auto'; aimAssist: boolean; autoFire: boolean; leftHanded: boolean; shake: number; unlockAll: boolean }
+/** Where to go on from in a long invasion: `wave` counts from 0, with what the run had earned and scrapped by then. */
+export interface Checkpoint { level: LevelId; wave: number; score: number; kills: number }
 export interface LevelRecord { stars: number; best: number; bestPct: number; /** Every wave beaten. */ cleared?: boolean }
 export interface SaveData {
   v: 1; ladder?: 2 | 3 /* 3 = guns are bought, see core/shop.ts */; career: number /* earned in all */; cash: number /* left to spend */; owned: Partial<Record<PartId, number>> /* copies */; opened: LevelId[]; shots: number; destroyed: number;
   builds: GunBuild[]; shelved?: GunBuild[] /* builds from "unlock everything" that need parts you have not bought */; equipped: string; settings: Settings;
-  levels: Partial<Record<LevelId, LevelRecord>>; /** Act two. Downtown counts as act one. */ invasion: { opened: LevelId[]; levels: Partial<Record<LevelId, LevelRecord>>; /** The interlude has been shown. */ met?: boolean; /** The aliens have turned up downtown. Until then no menu says so. */ seen?: boolean }; seen: string[]; biggestCombo: number; recent?: string[] /* build ids, latest in hand first */; lastLevel?: LevelId; lastAct?: Act;
+  levels: Partial<Record<LevelId, LevelRecord>>; /** Act two. Downtown counts as act one. */ invasion: { opened: LevelId[]; levels: Partial<Record<LevelId, LevelRecord>>; /** The interlude has been shown. */ met?: boolean; /** The aliens have turned up downtown. Until then no menu says so. */ seen?: boolean; check?: Checkpoint }; seen: string[]; biggestCombo: number; recent?: string[] /* build ids, latest in hand first */; lastLevel?: LevelId; lastAct?: Act;
 }
 
 /** Filled in by keyboard/mouse (core/input.ts) and by touch controls (ui/). Look deltas are accumulated radians, consumed by the game each frame. */
@@ -557,10 +559,11 @@ export interface GameApi {
   readonly state: GameState; readonly save: SaveData; readonly input: InputState; readonly audio: AudioApi;
   readonly levels: readonly LevelDef[];
   /** Act two = with robots. Downtown and mars know their own act. 'rampage' where there are waves means 'invasion'. */
-  play(level: LevelId, mode: GameMode, act?: Act): void;
+  play(level: LevelId, mode: GameMode, act?: Act, /** Forget the checkpoint and start from the first wave. */ over?: boolean): void;
+  /** The next go at this place starts at a checkpoint. */ checkpoint(level: LevelId, mode: GameMode): boolean;
   /** What is being played now. */
   readonly act: Act; readonly mode: GameMode;
-  resume(): void; pause(): void; restart(): void; finish(): void /* end run → results */; toMenu(): void;
+  resume(): void; pause(): void; restart(over?: boolean): void; finish(): void /* end run → results */; toMenu(): void;
   openGunsmith(buildId?: string): void; closeGunsmith(): void;
   equip(buildId: string): void;
   /** Freeze the run while the gun rack is open. */
