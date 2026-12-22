@@ -44,7 +44,7 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 - Anything that must not outlive the level (audio loops, private geometry) goes through `w.own(handle)`. Geometry and unshared materials given to `statics` are freed on unload.
 - Economy: a kill pays `(value + (multiplier - 1) * min(value, 120)) * LEVEL_PAY[level]`, multiplier 1 to 5. The combo gains at most 3 at once and 3.5 per second. A bonus label pays once per 0.35 s. Damage adds to `career` (never spent: rank, opening places) and `cash` (spent in the shop).
 - Shop: a build is legal when `shortfall(save, tree)` is empty. Builds are loadouts, so one Uzi may be in several of them, but each copy on one gun must be owned; akimbo needs two of everything. Gunsmith edits go through `Smith.pay()`: free if owned, otherwise the first tap names the price and the second pays. "Unlock everything" makes every count infinite; builds it leaves behind wait in `save.shelved`.
-- Places are never bought. The next in `LEVEL_IDS` opens at 90% destruction of the one before, or at `LEVEL_GOAL` career. Release version: `package.json`, shown bottom left.
+- Places are never bought. The next in `LEVEL_IDS` opens at 90% destruction of the one before, or at `LEVEL_GOAL` career. Release version: `package.json`, shown bottom left. Every release needs an entry in `core/changelog.ts` (the build checks); players see it once after updating (`ui/whatsnew.ts`).
 - Ammo stays with a gun that is put away (`Gunner.stash`); a run starts with everything full. Built guns are cached in `Game.guns`, so never dispose one you were handed.
 - `play()` is synchronous, but the clock and picture hold (`game.warming > 0`, loading screen up) until shaders have compiled. Direct `step()` calls ignore that.
 

@@ -11,6 +11,7 @@ import { createSoundChip } from './sound';
 import { createRack } from './rack';
 import { holdThumbs, warmOwned, warmUpcoming } from './thumbs';
 import { createTouch } from './touch';
+import { createWhatsNew } from './whatsnew';
 import './base.css';
 import './screens.css';
 import './hud.css';
@@ -19,8 +20,8 @@ const BASE: Partial<Record<GameState, ScreenId>> = { menu: 'home', paused: 'paus
 
 export function createUi(root: HTMLElement, game: GameApi): UiApi {
   setSfx((n) => game.audio.play(n));
-  const hud = createHud(game), feed = createFeed(game), touch = createTouch(game), rack = createRack(game), bar = h('i'), lbl = h('p', 'ld-l'), mark = h('div', 'ld-logo'); mark.innerHTML = logo();
-  const loading = h('div', 'loading', mark, h('div', 'bar', bar), lbl), menus = h('div', 'menus'), play = h('div', 'play', hud.el, touch.el, feed.el, rack.el), el = h('div', 'gg', play, menus, loading); play.hidden = menus.hidden = loading.hidden = true; root.append(el, createSoundChip(game.audio));
+  const hud = createHud(game), feed = createFeed(game), touch = createTouch(game), rack = createRack(game), news = createWhatsNew(), bar = h('i'), lbl = h('p', 'ld-l'), mark = h('div', 'ld-logo'); mark.innerHTML = logo();
+  const loading = h('div', 'loading', mark, h('div', 'bar', bar), lbl), menus = h('div', 'menus'), play = h('div', 'play', hud.el, touch.el, feed.el, rack.el), el = h('div', 'gg', play, menus, loading, news.el); play.hidden = menus.hidden = loading.hidden = true; root.append(el, createSoundChip(game.audio));
   let stack: ScreenId[] = [], state: GameState = 'loading', cameFrom: ScreenId | null = null, wanted: ScreenId | null = null, wantedArg: string | undefined, stance = '', keys = false, touchOn = false, clicked = false;
 
   const nav: Nav & { levels(): void; shop(id?: string): void } = {
@@ -28,7 +29,7 @@ export function createUi(root: HTMLElement, game: GameApi): UiApi {
     back() { if (stack.length < 2) return; screens[stack.pop()!].hide?.(); open(stack[stack.length - 1]!); },
     levels() { wanted = 'levels'; game.toMenu(); }, shop(id) { wanted = 'guns'; wantedArg = id; game.toMenu(); },
   };
-  const screens: Record<ScreenId, Screen> = { home: homeScreen(game, nav), levels: levelsScreen(game, nav), guns: gunsScreen(game, nav), settings: settingsScreen(game, nav, touch.measure), how: howScreen(game, nav), pause: pauseScreen(game, nav, () => stance), results: resultsScreen(game, nav) };
+  const screens: Record<ScreenId, Screen> = { home: homeScreen(game, nav), levels: levelsScreen(game, nav), guns: gunsScreen(game, nav), settings: settingsScreen(game, nav, touch.measure, news.open), how: howScreen(game, nav), pause: pauseScreen(game, nav, () => stance), results: resultsScreen(game, nav) };
   for (const s of Object.values(screens)) { s.el.hidden = true; menus.append(s.el); }
   function open(id: ScreenId, arg?: unknown) {
     for (const k in screens) screens[k as ScreenId].el.hidden = k !== id; const s = screens[id]; s.el.dataset.kb = keys ? '1' : ''; s.show(arg); menus.dataset.on = id;
@@ -45,11 +46,13 @@ export function createUi(root: HTMLElement, game: GameApi): UiApi {
     }
     touch.reset(); if (s !== 'paused') feed.clear(); const base = BASE[s]; if (!base) return;
     stack.push(base); const extra = s === 'menu' ? (wanted ?? (was === 'gunsmith' && cameFrom === 'guns' ? 'guns' : null)) : null; wanted = null; if (extra) stack.push(extra); open(stack[stack.length - 1]!, extra ? wantedArg : data); wantedArg = undefined; if (s !== 'paused') { warmOwned(game.save.builds); warmUpcoming(game.save); }
+    if (s === 'menu') news.check(game.save.shots > 0 || game.save.career > 0);
   }
 
   // ── keyboard navigation ──
   addEventListener('pointerdown', (e) => { keys = false; if (state === 'playing') clicked = true; if (e.pointerType === 'touch' && state !== 'gunsmith') { game.input.touch = true; } }, true);
   addEventListener('keydown', (e) => {
+    if (news.isOpen) { if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); news.close(); } return; }
     if (!BASE[state]) return; const id = stack[stack.length - 1]!, s = screens[id], c = e.code;
     if (c === 'Escape' || (c === 'KeyP' && state === 'paused')) {
       // Stop here: core/input would see the same key press after we resume and pause again.
