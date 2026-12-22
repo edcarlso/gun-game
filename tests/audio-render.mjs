@@ -27,7 +27,8 @@ for (const [id, r] of Object.entries(RECIPES)) {
     const c = (num / den) * (rate / N), loop = id.startsWith('loop:'), row = { id, v, ms, sec: d.length / rate, peak, rms: Math.sqrt(m / w), energy: sum / rate, dc, centroid: c, low: low / den }; rows.push(row); takes.push({ id, v, d, rate });
     const fail = (why) => bad.push(`${id}#${v}: ${why}`);
     if (nan) fail(`${nan} NaN`); if (peak > 1.0001) fail('peak ' + peak); if (Math.abs(dc) > 0.006) fail('dc ' + dc.toFixed(4)); if (peak < 0.2) fail('quiet ' + peak); if (row.sec > (id === 'sfx:boom_nuke' ? 7.2 : 4.6) || row.sec < 0.025) fail('duration ' + row.sec);
-    if (!loop) { if (Math.abs(d[0]) > 0.001 || Math.abs(d.at(-1)) > 0.001) fail('click at ends'); }
+    if (r.hold) { const h = Math.round(r.hold * rate); let md = 0; for (let i = h; i < d.length; i++) md = Math.max(md, Math.abs(d[i] - d[i - 1])); if (Math.abs(d[h] - d.at(-1)) > md) fail('hold seam'); if (Math.abs(d[0]) > 0.001) fail('click at start'); }
+    else if (!loop) { if (Math.abs(d[0]) > 0.001 || Math.abs(d.at(-1)) > 0.001) fail('click at ends'); }
     else { let md = 0; for (let i = 1; i < d.length; i++) md = Math.max(md, Math.abs(d[i] - d[i - 1])); if (Math.abs(d[0] - d.at(-1)) > md) fail('loop seam'); }
   }
 }

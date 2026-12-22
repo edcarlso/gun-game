@@ -47,6 +47,8 @@ npm run build
 npm test                       # plays every level once, about half a minute
 node tests/audio-start.mjs     # breaks audio the way phones do and checks it recovers, about two minutes
 node tests/audio-render.mjs    # renders and measures every sound
+node dev/tunes.mjs lint        # checks every song: bars that do not add up, wrong notes, clashes
+node dev/tunes.mjs mars --heat 0.1,0.9 --mode both --png .shots  # renders a song and measures it, with a piano roll
 ```
 
 `tests/shot.mjs` takes screenshots; see `ARCHITECTURE.md`, which also explains how the code is laid out.

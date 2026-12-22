@@ -78,7 +78,7 @@ export class Game implements GameApi {
   private setState(s: GameState, d?: Results) {
     this.state = s; this.choosing = false; if (s !== 'playing') { this.desktop.unlock(); this.desktop.reset(); this.input.queue.length = 0; this.input.lookX = this.input.lookY = 0; this.gunner.stopLoops(); }
     if (s !== 'playing' && s !== 'paused') { for (let k = 0; k < this.laserMax; k++) this.fx.laser(k, _w, _w, 0, false); this.laserMax = 0; if (this.tierCap && this.tierCap !== this.engine.quality) this.applyQuality(); }
-    this.audio.music(s === 'playing' ? (this.mode === 'rampage' ? 'rampage' : 'play') : s === 'paused' ? 'off' : 'menu'); this.audio.suspend(s === 'paused'); this.ui.setState(s, d);
+    this.audio.music(s === 'playing' ? (this.mode === 'rampage' ? 'rampage' : 'play') : s === 'paused' ? 'off' : 'menu', this.level?.id); this.audio.suspend(s === 'paused'); this.ui.setState(s, d);
   }
   buy(need: Need) {
     const s = this.save, cost = costOf(need); if (!need.size || cost > s.cash) return false; s.cash -= cost; for (const [id, n] of need) s.owned[id] = (s.owned[id] ?? 0) + n;
@@ -141,7 +141,7 @@ export class Game implements GameApi {
   }
   play(id: LevelId, mode: GameMode) {
     this.mode = mode; if (!this.world || !this.fresh || this.level?.id !== id) this.loadLevel(id); this.fresh = false; this.save.lastLevel = id; this.comboRoom = COMBO_BURST; this.bonusAt.clear(); this.score = this.combo = this.comboT = this.topCombo = this.shots = this.kills = 0; this.biggest = null; this.runNews = []; this.endT = -1; this.timeLeft = mode === 'rampage' ? RUN_SECONDS : null; this.slow.t = 0; this.lastTick = 0;
-    this.gunner.refill(); this.equipBuild(this.build); this.setState('playing'); this.desktop.lock(); this.prebuild();
+    this.audio.setBoss(false); this.gunner.refill(); this.equipBuild(this.build); this.setState('playing'); this.desktop.lock(); this.prebuild();
     const hello = () => this.ui.announce(this.level!.name, mode === 'rampage' ? 'Wreck everything. 90 seconds.' : 'No clock. No rules.', 'star');
     if (this.warming) { this.ui.setState('loading'); this.ui.setLoading(0.8, 'LOADING AMMO'); this.onWarm = () => { if (this.state === 'playing') { this.ui.setState('playing'); hello(); } }; } else hello();
   }

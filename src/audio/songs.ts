@@ -1,15 +1,12 @@
 /**
- * The score. One bar is 16 steps. Riff tokens are two characters: semitones above low E (0-9, a=10, b=11, c=12 ...) and an
- * articulation: o = let it ring, m = palm mute. "--" sustains, ".." is silence. Drum rows: X accent, x normal, o ghost.
+ * Every song in the game. How to write one: score.ts. The level songs live in scores/, keyed by level id; the three here are older
+ * and use a shorthand: riff tokens are two characters, semitones above low E (0-9, a=10, b=11, c=12 ...) and an articulation:
+ * o = let it ring, m = palm mute. "--" sustains, ".." is silence. Drum rows: X accent, x normal, o ghost.
  */
-export type Kitline = Partial<Record<'kick' | 'snare' | 'hat' | 'hat_open' | 'ride' | 'crash' | 'tom_hi' | 'tom_lo' | 'stomp' | 'tamb' | 'anvil', string>>;
-export interface Section {
-  /** One riff string per bar, cycled. */ riff: string[]; bars: number; drums: Kitline;
-  /** Which voices carry the riff: guitar, bass, twang (clean surf guitar). */ by: string;
-  /** Extra melody on clean guitar or lead: [step, midi, length in steps] per bar. */ tune?: [number, number, number][][]; tuneBy?: 'twang' | 'lead';
-  /** Organ note per bar, semitones above low E. */ organ?: number[]; level?: number;
-}
-export interface Score { bpm: number; level: number; /** Seconds before a kick is damped; fast double-kick needs dry drums. */ kick: number; swing: number; order: string[]; sections: Record<string, Section>; /** Added as combo heat rises: [threshold, drum rows]. */ heat: [number, Kitline][]; fills: Kitline[]; leads: [number, number, number][][]; tremolo: number }
+import { compile, type Kitline, type Score, type Tune } from './score';
+import { A } from './scores/a';
+import { B } from './scores/b';
+import { C } from './scores/c';
 
 const PENT_FILLS: Kitline[] = [
   { snare: '........x.xoX.X.', tom_lo: '..............x.', kick: 'x.......x.....x.' },
@@ -53,4 +50,8 @@ const RAMPAGE: Score = {
   heat: [[0.3, { hat_open: '..x...x...x...x.' }], [0.55, { kick: 'xxxxxxxxxxxxxxxx' }], [0.8, { anvil: '....x..x....x..x', tom_lo: 'x.......x.......' }]],
   leads: [[[0, 88, 2], [2, 86, 2], [4, 83, 2], [6, 81, 2], [8, 79, 2], [10, 76, 2], [12, 79, 4]], [[0, 76, 1], [1, 79, 1], [2, 83, 1], [3, 79, 1], [4, 76, 1], [5, 79, 1], [6, 83, 1], [7, 79, 1], [8, 77, 1], [9, 81, 1], [10, 84, 1], [11, 81, 1], [12, 77, 1], [13, 81, 1], [14, 84, 1], [15, 81, 1]], [[0, 88, 8], [8, 89, 4], [12, 88, 4]], [[0, 82, 4], [4, 81, 4], [8, 79, 4], [12, 77, 2], [14, 76, 2]]],
 };
-export const SONGS = { menu: MENU, play: PLAY, rampage: RAMPAGE };
+export const SONGS: Record<string, Score> = { menu: MENU, play: PLAY, rampage: RAMPAGE, ...A, ...B, ...C };
+const tunes = new Map<string, Tune>();
+export function tune(name: string): Tune { let t = tunes.get(name); if (!t) { tunes.set(name, (t = compile(SONGS[name]!))); if (t.errors.length) console.warn(`song ${name}:`, t.errors); } return t; }
+/** What to play, and whether to play it hot. A level without a song of its own gets the old pair. */
+export function pick(mode: 'menu' | 'play' | 'rampage', level?: string): [song: string, hot: boolean] { return mode === 'menu' ? ['menu', false] : level && level !== 'boss' && level in SONGS && !(level in { menu: 1, play: 1, rampage: 1 }) ? [level, mode === 'rampage'] : [mode, false]; }

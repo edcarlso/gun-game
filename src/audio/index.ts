@@ -3,7 +3,8 @@ import type * as THREE from 'three';
 import { claimMediaChannel, releaseMediaChannel } from './ios';
 import type { AudioApi, GunSound, LoopHandle, LoopName, PlayOpts, SfxName } from '../core/types';
 import { type BankId, BankRenderer, type Take } from './bank';
-import { Band, type Song } from './music';
+import { Band } from './music';
+import { pick, tune } from './songs';
 import { type Bus, Mixer, type Voice, type VoiceOpts } from './mixer';
 
 /** Playback level, reverb send, music duck depth, suppressed flavour [take, pitch, gain]; null = just muffle it. */
@@ -123,10 +124,10 @@ export class Sound {
 export function createAudio(): AudioApi {
   const Ctx: typeof AudioContext | undefined = typeof window === 'undefined' ? undefined : window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   const takes = new Map<BankId, AudioBuffer[]>(), lite = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  let ctx: AudioContext | null = null, snd: Sound | null = null, dead = false, vol: [number, number] = [0.8, 0.5], space: 'outdoor' | 'indoor' = 'outdoor', song: Song | 'off' = 'off', heat = 0, paused = false, unlockedAt = -1e9;
+  let ctx: AudioContext | null = null, snd: Sound | null = null, dead = false, vol: [number, number] = [0.8, 0.5], space: 'outdoor' | 'indoor' = 'outdoor', mode: 'menu' | 'play' | 'rampage' | 'off' = 'off', place: string | undefined, boss = false, heat = 0, paused = false, unlockedAt = -1e9;
   /** Has this context ever played; when a real gesture first failed to start it; how many contexts in a row came to nothing. */
   let ran = false, triedAt = 0, builtAt = -1e9, fails = 0, clock = -1, clockAt = 0, frozen = 0;
-  const early: Take[] = [];
+  let early: Take[] = [];
   const store = (t: Take) => {
     let b: AudioBuffer, d: Float32Array = t.data;
     // Old iPhones refuse buffers below 44.1 kHz or so: double the rate until one is accepted.
@@ -137,7 +138,11 @@ export function createAudio(): AudioApi {
     b.getChannelData(0).set(d); const a = takes.get(t.id); if (a) a.push(b); else takes.set(t.id, [b]); snd?.arrived(t.id);
   };
   // Rendering starts before the first tap, so the first shot is ready when it comes.
-  const bank = !Ctx ? null : new BankRenderer((t) => { if (ctx) store(t); else early.push(t); }, typeof Worker === 'function' ? () => new Worker(new URL('./render.worker.ts', import.meta.url), { type: 'module' }) : null, lite ? 3 : undefined);
+  const bank = !Ctx ? null : new BankRenderer((t) => { if (ctx) store(t); else early.push(t); }, (id) => { takes.delete(id); early = early.filter((t) => t.id !== id); }, typeof Worker === 'function' ? () => new Worker(new URL('./render.worker.ts', import.meta.url), { type: 'module' }) : null, tune('menu').uses, lite ? 3 : undefined);
+  /** The song for right now, and whether to play it hot. */
+  const track = (): [string, boolean] | null => (mode === 'off' ? null : boss && mode !== 'menu' ? ['boss', mode === 'rampage'] : pick(mode, place));
+  /** Only the menu's instruments and this level's are kept. A pause or a visit to the gunsmith changes nothing. */
+  const cast = () => { const t = track(); if (t && mode !== 'menu') bank?.setBand([...new Set([...tune(t[0]).uses, ...tune(pick(mode as 'play', place)[0]).uses, ...tune('menu').uses])]); };
   /** The first gesture both unlocks audio and makes a noise; let that noise through while the context wakes up. */
   const ok = () => !!snd && !dead && (ctx!.state === 'running' || performance.now() - unlockedAt < 300);
   const safe = <T,>(f: () => T, fallback: T): T => { try { return f(); } catch (e) { if (!dead) console.warn('audio', e); return fallback; } };
@@ -154,7 +159,7 @@ export function createAudio(): AudioApi {
     ctx = c; c.onstatechange = () => { if (c !== ctx) return; if (c.state === 'running') { ran = true; triedAt = 0; } else if (ran && !hidden()) setTimeout(() => { if (c === ctx && c.state !== 'running' && !hidden()) resume(); }, 250); };
     try { snd = new Sound(c, takes, (id) => bank?.want(id), lite); } catch (e) { console.warn('audio', e); dead = true; bank?.dispose(); return; }
     const s = snd; for (const t of early.splice(0)) store(t);
-    for (const f of [() => s.mix.setVolume(...vol), () => s.mix.setSpace(space), () => s.band.setHeat(heat), () => { if (paused) s.pause(true); }, () => { if (song !== 'off') s.band.play(song); }]) safe(f, undefined);
+    for (const f of [() => s.mix.setVolume(...vol), () => s.mix.setSpace(space), () => s.band.setHeat(heat), () => { if (paused) s.pause(true); }, () => { const t = track(); if (t) s.band.play(...t); }]) safe(f, undefined);
   }
   // Watches the clock: after a lock screen iOS can report "running" while time stands still. Also retries quietly after a call.
   if (bank) setInterval(() => {
@@ -185,7 +190,11 @@ export function createAudio(): AudioApi {
     gun: (s, o) => { if (ok()) safe(() => snd!.gun(s, o), undefined); },
     play: (n, o) => { if (ok()) safe(() => snd!.play(n, o), undefined); },
     loop: (n, o) => (ok() ? safe(() => snd!.loop(n, o), NOOP) : NOOP),
-    music: (m) => { if (song === m) return; song = m; safe(() => (m === 'off' ? snd?.band.stop() : snd?.band.play(m)), undefined); },
+    music: (m, level) => {
+      const lv = m === 'play' || m === 'rampage' ? level : place; if (mode === m && place === lv) return; if (lv !== place) boss = false; mode = m; place = lv;
+      safe(() => { cast(); const t = track(); if (t) snd?.band.play(...t); else snd?.band.stop(); }, undefined);
+    },
+    setBoss: (on) => { const now = mode === 'play' || mode === 'rampage'; if (!on && !now) snd?.band.fresh(); /* a new run is about to begin */ if (boss === on) return; boss = on; if (now) safe(() => { if (on) cast(); snd?.band.cue(...track()!); }, undefined); },
     setIntensity: (v) => { heat = v; snd?.band.setHeat(v); },
     suspend: (b) => {
       paused = b; safe(() => snd?.pause(b), undefined); if (!ctx) return;
