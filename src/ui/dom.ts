@@ -31,7 +31,7 @@ export function seg<T extends string>(label: string, opts: [T, string, string?][
   sync(); return { el, sync };
 }
 export interface Screen { el: HTMLElement; show(arg?: unknown): void; hide?(): void; /** Return true when Escape was used up inside the screen. */ back?(): boolean }
-export type ScreenId = 'home' | 'levels' | 'guns' | 'settings' | 'how' | 'pause' | 'results';
+export type ScreenId = 'home' | 'levels' | 'guns' | 'settings' | 'how' | 'pause' | 'results' | 'interlude';
 export interface Nav { go(id: ScreenId, arg?: unknown): void; back(): void }
 
 /** Title bar + scrolling body used by every sub-screen. */

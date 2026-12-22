@@ -7,7 +7,7 @@ import { partCtx } from '../guns/finishes';
 
 const W = 232, H = 136, IDLE_MS = 5000, MAX = 220;
 /** Which way each part looks best. [yaw, pitch] of the camera around it. */
-const VIEW: Partial<Record<PartId, [number, number]>> = { grip_vertical: [0.6, 0.25], fuzzy_dice: [-0.9, 0.15], rubber_duck: [-0.75, 0.2], cup_holder: [0.9, 0.35], flag: [0.15, 0.1], mount_hydra: [0.95, 0.4], mount_t: [0.95, 0.4], mount_y: [0.95, 0.4], bipod: [1, 0.2], mag_belt_box: [0.6, 0.3], scope_huge: [0.7, 0.2], scope_thermal: [0.7, 0.25], red_dot: [0.8, 0.25] };
+const VIEW: Partial<Record<PartId, [number, number]>> = { grip_vertical: [0.6, 0.25], fuzzy_dice: [-0.9, 0.15], rubber_duck: [-0.75, 0.2], cup_holder: [0.9, 0.35], flag: [0.15, 0.1], eagle: [0.95, 0.12], flag_usa: [-1.15, 0.08], apple_pie: [-0.8, 0.42], mount_hydra: [0.95, 0.4], mount_t: [0.95, 0.4], mount_y: [0.95, 0.4], bipod: [1, 0.2], mag_belt_box: [0.6, 0.3], scope_huge: [0.7, 0.2], scope_thermal: [0.7, 0.25], red_dot: [0.8, 0.25] };
 
 type Job = { key: string; make: () => { o: THREE.Object3D; free: () => void; yaw: number; pitch: number; flip?: boolean } };
 /** Renders one picture per idle slot with a throwaway renderer, caches data URLs, then lets the GL context go. */

@@ -1,6 +1,8 @@
 import type { GameApi, GameState, HudState, Results, UiApi } from '../core/types';
 import { h, isCoarse, setSfx, type Nav, type Screen, type ScreenId } from './dom';
 import { createFeed } from './feed';
+import { createFight } from './fight';
+import { interludeScreen } from './interlude';
 import { gunsScreen } from './guns';
 import { createHud } from './hud';
 import { logo } from './logo';
@@ -20,16 +22,16 @@ const BASE: Partial<Record<GameState, ScreenId>> = { menu: 'home', paused: 'paus
 
 export function createUi(root: HTMLElement, game: GameApi): UiApi {
   setSfx((n) => game.audio.play(n));
-  const hud = createHud(game), feed = createFeed(game), touch = createTouch(game), rack = createRack(game), news = createWhatsNew(), bar = h('i'), lbl = h('p', 'ld-l'), mark = h('div', 'ld-logo'); mark.innerHTML = logo();
-  const loading = h('div', 'loading', mark, h('div', 'bar', bar), lbl), menus = h('div', 'menus'), play = h('div', 'play', hud.el, touch.el, feed.el, rack.el), el = h('div', 'gg', play, menus, loading, news.el); play.hidden = menus.hidden = loading.hidden = true; root.append(el, createSoundChip(game.audio));
-  let stack: ScreenId[] = [], state: GameState = 'loading', cameFrom: ScreenId | null = null, wanted: ScreenId | null = null, wantedArg: string | undefined, stance = '', keys = false, touchOn = false, clicked = false;
+  const fight = createFight(() => play), hud = createHud(game), feed = createFeed(game), touch = createTouch(game), rack = createRack(game), news = createWhatsNew(), bar = h('i'), lbl = h('p', 'ld-l'), mark = h('div', 'ld-logo'); mark.innerHTML = logo();
+  const loading = h('div', 'loading', mark, h('div', 'bar', bar), lbl), menus = h('div', 'menus'), play = h('div', 'play', hud.el, fight.el, touch.el, feed.el, rack.el), el = h('div', 'gg', play, menus, loading, news.el); play.hidden = menus.hidden = loading.hidden = true; root.append(el, createSoundChip(game.audio));
+  let stack: ScreenId[] = [], state: GameState = 'loading', cameFrom: ScreenId | null = null, wanted: ScreenId | null = null, wantedArg: string | undefined, stance = '', keys = false, touchOn = false, clicked = false, robots = false;
 
   const nav: Nav & { levels(): void; shop(id?: string): void } = {
     go(id, arg) { const top = stack[stack.length - 1]; if (top) screens[top].hide?.(); stack.push(id); open(id, arg); },
     back() { if (stack.length < 2) return; screens[stack.pop()!].hide?.(); open(stack[stack.length - 1]!); },
     levels() { wanted = 'levels'; game.toMenu(); }, shop(id) { wanted = 'guns'; wantedArg = id; game.toMenu(); },
   };
-  const screens: Record<ScreenId, Screen> = { home: homeScreen(game, nav), levels: levelsScreen(game, nav), guns: gunsScreen(game, nav), settings: settingsScreen(game, nav, touch.measure, news.open), how: howScreen(game, nav), pause: pauseScreen(game, nav, () => stance), results: resultsScreen(game, nav) };
+  const screens: Record<ScreenId, Screen> = { home: homeScreen(game, nav), levels: levelsScreen(game, nav), guns: gunsScreen(game, nav), settings: settingsScreen(game, nav, touch.measure, news.open), how: howScreen(game, nav), pause: pauseScreen(game, nav, () => stance, () => robots), results: resultsScreen(game, nav), interlude: interludeScreen(game, nav) };
   for (const s of Object.values(screens)) { s.el.hidden = true; menus.append(s.el); }
   function open(id: ScreenId, arg?: unknown) {
     for (const k in screens) screens[k as ScreenId].el.hidden = k !== id; const s = screens[id]; s.el.dataset.kb = keys ? '1' : ''; s.show(arg); menus.dataset.on = id;
@@ -41,7 +43,7 @@ export function createUi(root: HTMLElement, game: GameApi): UiApi {
     const top = stack[stack.length - 1]; if (top) screens[top].hide?.(); if (s === 'gunsmith') cameFrom = top ?? null; const was = state; state = s; rack.close(true);
     el.hidden = s === 'gunsmith'; loading.hidden = s !== 'loading'; play.hidden = s !== 'playing'; menus.hidden = !BASE[s]; holdThumbs(s === 'playing' || s === 'gunsmith'); stack = [];
     if (s === 'playing') {
-      (document.activeElement as HTMLElement | null)?.blur?.(); if (isCoarse() && !document.pointerLockElement) game.input.touch = true; touch.reset(); touch.measure(); showTouch(); clicked = false; hud.start(); hud.needClick(false); if (was !== 'paused' && was !== 'gunsmith') { feed.clear(); hud.reset(); }
+      (document.activeElement as HTMLElement | null)?.blur?.(); if (isCoarse() && !document.pointerLockElement) game.input.touch = true; touch.reset(); touch.measure(); showTouch(); clicked = false; hud.start(); hud.needClick(false); if (was !== 'paused' && was !== 'gunsmith') { feed.clear(); hud.reset(); fight.reset(); robots = false; }
       return;
     }
     touch.reset(); if (s !== 'paused') feed.clear(); const base = BASE[s]; if (!base) return;
@@ -75,8 +77,9 @@ export function createUi(root: HTMLElement, game: GameApi): UiApi {
   return {
     setLoading(p, label) { bar.style.transform = `scaleX(${p})`; lbl.textContent = label; },
     setState,
-    hud(s: HudState) { hud.update(s); stance = s.stanceName; if (touchOn) touch.update(s); const n = performance.now(); if (n > nextCheck) { nextCheck = n + 200; showTouch(); hud.needClick(!touchOn && !clicked && !document.pointerLockElement); } },
+    hud(s: HudState) { hud.update(s); fight.update(s.fight); robots = !!s.fight; stance = s.stanceName; if (touchOn) touch.update(s); const n = performance.now(); if (n > nextCheck) { nextCheck = n + 200; showTouch(); hud.needClick(!touchOn && !clicked && !document.pointerLockElement); } },
     hit(k) { hud.hit(k); touch.hit(k === 'kill'); },
+    hurt(n) { fight.hurt(); touch.hurt(n); },
     pop(x, y, t, tier) { feed.pop(x, y, t, tier); if (tier === 3) touch.boom(); },
     announce: feed.announce, news: feed.news, rack() { touch.reset(); rack.show(); },
   };

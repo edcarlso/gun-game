@@ -2,19 +2,19 @@ import type * as THREE from 'three';
 import type { ColliderSpec, PropDef } from '../../core/types';
 import type { Sculpt, Surf } from '../../core/sculpt';
 import { rand } from '../../core/math';
-import { allow, brag, every, puff, sc, smoulder, strut, toss, v3, world, wrapSign } from '../boom/kit';
-import { ballSign, bang, BLACK, brace, BULB, BEACON, burnJet, CONC, counting, DARK, deck, flange, lit, mushroom, PIPE, RED, spill, STEEL, torch, wheelV, whine, WHITE, YEL } from './refinery-kit';
+import { allow, brag, every, sc, smoulder, strut, toss, v3, world, wrapSign } from '../boom/kit';
+import { ballSign, bang, BLACK, brace, BULB, BEACON, burnJet, CONC, counting, DARK, deck, flange, lit, mushroom, PIPE, puff, RED, spill, STEEL, torch, wheelV, whine, WHITE, YEL } from './refinery-kit';
 
 // ───────────────────────── storage tank ─────────────────────────
 const R = 2.2, H = 3.5, TRIM = ['#e8622a', '#1f8f9a', '#d3230f'], TXT = ['BIG\nDRINK', 'DO NOT\nBARBECUE', 'EXTRA\nREGULAR'];
 const roof = (v: number) => () => {
-  const s = sc(), c: Surf = ['paint', TRIM[v]!]; s.cone(WHITE, R + 0.06, 0.5, { p: [0, H + 0.25, 0] }, 'y', 28).cyl(c, R + 0.07, R + 0.07, 0.12, { p: [0, H - 0.03, 0] }, 'y', 28).cyl(DARK, 0.2, 0.2, 0.34, { p: [0.5, H + 0.5, 0.3] }, 'y', 10).cyl(RED, 0.27, 0.27, 0.07, { p: [0.5, H + 0.68, 0.3] }, 'y', 10).cyl(PIPE, 0.05, 0.05, 1, { p: [-0.6, H + 0.8, 0] }, 'y', 6).box(BEACON, 0.12, 0.12, 0.12, { p: [-0.6, H + 1.34, 0] });
+  const s = sc(), c: Surf = ['paint', TRIM[v]!]; s.cone(WHITE, R + 0.06, 0.5, { p: [0, H + 0.25, 0] }, 'y', 26).cyl(c, R + 0.07, R + 0.07, 0.12, { p: [0, H - 0.03, 0] }, 'y', 26).cyl(DARK, 0.2, 0.2, 0.34, { p: [0.5, H + 0.5, 0.3] }, 'y', 10).cyl(RED, 0.27, 0.27, 0.07, { p: [0.5, H + 0.68, 0.3] }, 'y', 10).cyl(PIPE, 0.05, 0.05, 1, { p: [-0.6, H + 0.8, 0] }, 'y', 6).box(BEACON, 0.12, 0.12, 0.12, { p: [-0.6, H + 1.34, 0] });
   s.tube(YEL, R + 0.05, R + 0.01, 0.04, { p: [0, H + 0.75, 0] }, 'y', 24); for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283; s.box(YEL, 0.035, 0.75, 0.035, { p: [Math.cos(a) * (R + 0.03), H + 0.38, Math.sin(a) * (R + 0.03)] }); }
   return s.build();
 };
 const tankModel = (v: number) => {
-  const s = sc(), c: Surf = ['paint', TRIM[v]!]; s.cyl(CONC, R + 0.3, R + 0.38, 0.16, { p: [0, 0.08, 0] }, 'y', 28).cyl(WHITE, R, R, H - 0.1, { p: [0, H / 2 + 0.05, 0] }, 'y', 32, true).cyl(c, R + 0.012, R + 0.012, 0.34, { p: [0, 0.4, 0] }, 'y', 32, true);
-  for (const y of [1.15, 2.05, 2.95]) s.cyl(['paint', '#d6d3c8'], R + 0.02, R + 0.02, 0.06, { p: [0, y, 0] }, 'y', 32, true);
+  const s = sc(), c: Surf = ['paint', TRIM[v]!]; s.cyl(CONC, R + 0.3, R + 0.38, 0.16, { p: [0, 0.08, 0] }, 'y', 26).cyl(WHITE, R, R, H - 0.1, { p: [0, H / 2 + 0.05, 0] }, 'y', 26, true).cyl(c, R + 0.012, R + 0.012, 0.34, { p: [0, 0.4, 0] }, 'y', 26, true);
+  for (const y of [1.15, 2.05, 2.95]) s.cyl(['paint', '#d6d3c8'], R + 0.02, R + 0.02, 0.06, { p: [0, y, 0] }, 'y', 26, true);
   s.add(roof(v)()); // stair winds up the back
   for (let i = 0; i < 17; i++) { const a = 1.9 + i * 0.155, y = 0.3 + i * 0.195, x = Math.sin(a), z = Math.cos(a); s.box(DARK, 0.5, 0.04, 0.3, { p: [x * (R + 0.26), y, z * (R + 0.26)], r: [0, a - Math.PI / 2, 0] }).box(YEL, 0.03, 0.85, 0.03, { p: [x * (R + 0.5), y + 0.42, z * (R + 0.5)] }).box(YEL, 0.05, 0.035, 0.42, { p: [x * (R + 0.5), y + 0.86, z * (R + 0.5)], r: [-0.52, a, 0] }); }
   s.cyl(PIPE, 0.13, 0.13, 0.8, { p: [0.9, 0.5, R + 0.15] }, 'z', 10); flange(s, STEEL, 0.13, [0.9, 0.5, R + 0.52], 'z'); wheelV(s, 0.9, 0.86, R + 0.3, 0.17); s.cyl(DARK, 0.03, 0.03, 0.3, { p: [0.9, 0.7, R + 0.25] }, 'y', 6).cyl(DARK, 0.42, 0.42, 0.08, { p: [-1.05, 0.75, R - 0.22], r: [0, -0.5, 0] }, 'z', 14);
@@ -60,7 +60,8 @@ const ball = () => {
 const sphere: PropDef = {
   id: 'sphere_tank', name: 'Sphere Of Influence', value: 3500, hp: 3000, armor: 30, material: 'metal', mass: 12000, fixed: true, burns: true,
   model: () => { const s = sphereLegs(sc()); s.pipe(PIPE, [[0, SY - SR, 0], [0, 0.7, 0], [0.5, 0.45, 0.5], [1.2, 0.45, 2.7]], 0.12, 14, 7); wheelV(s, 0, 0.95, 0.24, 0.2); return s.add(ball(), { p: [0, SY, 0] }).build(); },
-  colliders: [{ k: 'ball', r: SR, p: [0, SY, 0] }, ...Array.from({ length: 6 }, (_, i): ColliderSpec => { const [x, z] = legXZ(i); return { k: 'cyl', r: 0.14, h: 3, p: [x, 1.5, z] }; })],
+  // The bracing is solid at the bottom: anyone who squeezed in under the ball got wedged between it and the floor.
+  colliders: [{ k: 'ball', r: SR, p: [0, SY, 0] }, ...Array.from({ length: 6 }, (_, i): ColliderSpec[] => { const [x, z] = legXZ(i), [x2, z2] = legXZ(i + 1); return [{ k: 'cyl', r: 0.14, h: 3, p: [x, 1.5, z] }, { k: 'box', half: [Math.hypot(x2 - x, z2 - z) / 2, 0.6, 0.05], p: [(x + x2) / 2, 0.6, (z + z2) / 2], ry: Math.atan2(z - z2, x2 - x) }]; }).flat()],
   onHit(p, h, w) {
     torch(p, h, w); brace(h); if (h.source === 'bullet' && h.damage >= 30 && (p.state.leaks = (p.state.leaks ?? 0) + 1) < 4) burnJet(w, h.point, h.normal, 2.6, 0.55);
     if (lit(p, h, 2.9)) { w.ignite(p); return true; }
@@ -96,7 +97,7 @@ const tanker = (v: number) => {
 };
 const railTanker: PropDef = {
   id: 'rail_tanker', name: 'Replacement Bus Service', value: 2200, hp: 1500, armor: 24, material: 'metal', mass: 20000, fixed: true, burns: true, variants: 3, model: tanker,
-  colliders: [{ k: 'cyl', r: TR, h: TL, p: [0, TY, 0], axis: 'z' }, { k: 'box', half: [0.95, 0.55, TL / 2 + 0.2], p: [0, 0.58, 0] }],
+  colliders: [{ k: 'cyl', r: TR, h: TL, p: [0, TY, 0], axis: 'z' }, { k: 'box', half: [1.15, 0.55, TL / 2 + 0.2], p: [0, 0.58, 0] }],
   onHit(p, h, w) { torch(p, h, w); brace(h); if (h.source === 'bullet' && h.damage >= 24 && (p.state.leaks = (p.state.leaks ?? 0) + 1) < 5) spill(w, h.point, h.normal, 10); if (lit(p, h, 1.8)) { w.ignite(p); return true; } },
   onUpdate(p, dt, w) {
     const k = counting(p, dt, w, 1.8); if (k < 0) return; if (p.object) { p.object.position.y = p.pos.y + Math.abs(Math.sin(p.state.doom * 27)) * 0.12 * k; p.object.rotation.z = Math.sin(p.state.doom * 19) * 0.035 * k; }

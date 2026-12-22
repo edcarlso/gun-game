@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import type { ColliderSpec, ExplosionStyle, HitInfo, Prop, WorldApi } from '../../core/types';
+import type { ColliderSpec, ExplosionStyle, HitInfo, Prop, PropDef, WorldApi } from '../../core/types';
 import type { Sculpt, Surf } from '../../core/sculpt';
 import { signMaterial, signTexture, type SignStyle } from '../../core/mats';
 import { rand } from '../../core/math';
-import { allow, boom, char, doom, every, ticking, v3 } from '../boom/kit';
+import { allow, boom, char, doom, every, puff as rawPuff, ticking, v3 } from '../boom/kit';
 import { compact } from '../boom/compact';
 
 export const STEEL: Surf = ['steel', '#c9ced4'], PIPE: Surf = ['steel', '#aeb6bd'], DARK: Surf = ['gunmetal', '#34373d'], CONC: Surf = ['matte', '#97928a'], YEL: Surf = ['paint', '#ffc21a'], RED: Surf = ['paint', '#e02d18'], WHITE: Surf = ['paint', '#f3f1ea'], BLACK: Surf = ['matte', '#141416'];
@@ -22,9 +22,12 @@ export function pace(w: WorldApi) {
   };
 }
 export function bang(w: WorldApi, at: THREE.Vector3, radius: number, damage: number, force: number, style: ExplosionStyle = 'fuel') { pace(w); boom(w, at, radius, damage, force, style); }
+/** Fireballs for show only. In a big chain most are skipped: nobody misses them and the phone has enough to draw. */
+const room = (w: WorldApi) => allow(w, 'rf-show', 2, 0.12);
+export function puff(w: WorldApi, at: THREE.Vector3, r: number, style: ExplosionStyle) { if (room(w)) rawPuff(w, at, r, style); }
 /** Cosmetic fireballs climbing out of a big one. */
 export function mushroom(w: WorldApi, at: THREE.Vector3, r: number, n = 3) {
-  for (let i = 1; i <= n; i++) w.after(i * 0.16, () => { if (allow(w, 'rf-mush', 4, 0.6)) w.fx.explosion(v3(at.x + rand(-1, 1), at.y + i * r * 0.55, at.z + rand(-1, 1)), 'fuel', r * (0.75 - i * 0.12)); });
+  for (let i = 1; i <= n; i++) w.after(i * 0.16, () => { if (allow(w, 'rf-mush', 4, 0.6) && room(w)) w.fx.explosion(v3(at.x + rand(-1, 1), at.y + i * r * 0.55, at.z + rand(-1, 1)), 'fuel', r * (0.75 - i * 0.12)); });
 }
 
 const jets = new WeakMap<WorldApi, { n: number }>();
@@ -105,4 +108,21 @@ export const flange = (s: Sculpt, c: Surf, r: number, p: readonly [number, numbe
 /** Label painted on a ball, facing +Z (turned by ry), `up` radians above the equator. */
 export function ballSign(text: string, r: number, w: number, h: number, style: SignStyle, ry = 0, up = 0) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 6, Math.PI / 2 - w / 2, w, Math.PI / 2 - up - h / 2, h), signMaterial(signTexture(text, { w: 512, h: Math.round((512 * h) / w), ...style }))); m.rotation.y = ry; return m;
+}
+
+// ───────────────────────── rehearsal ─────────────────────────
+let rehearsed = false;
+/**
+ * Wreckage is modelled the first time it is thrown, which would be in the middle of the biggest bang. So blow each prop up once
+ * at load in a world where nothing happens, and every piece is already cached when it matters.
+ */
+export function rehearse(defs: readonly PropDef[]) {
+  if (rehearsed) return; rehearsed = true; let deep = false;
+  const nil: unknown = new Proxy(() => {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : nil), apply: () => nil });
+  const own: Record<string, unknown> = { time: 0, scene: new THREE.Group(), near: () => [], debris: () => {}, explode: () => {}, after: (_t: number, fn: () => void) => { if (deep) return; deep = true; fn(); deep = false; } };
+  for (const def of defs) for (let v = 0; v < (def.variants ?? 1); v++) {
+    const w = new Proxy(own, { get: (t, k) => (k in t ? t[k as string] : nil), set: () => true }) as unknown as WorldApi;
+    const p = { def, variant: v, uid: 1, pos: v3(), quat: new THREE.Quaternion(), center: v3(0, 1, 0), size: v3(1, 1, 1), hp: 1, alive: false, burning: false, state: {}, object: null } as unknown as Prop;
+    def.onDestroy?.(p, { damage: 1, source: 'script', point: v3(), dir: v3(0, 0, -1), normal: v3(0, 0, 1) } as HitInfo, w);
+  }
 }

@@ -62,6 +62,7 @@ export function createTouch(game: GameApi) {
     const r = s.ammo[0], l = !!r && r.cur <= r.max * 0.25 && !s.reloading; if (l !== low) { low = l; b.reload.classList.toggle('need', l); } if (input.aim !== aim) { aim = input.aim; b.aim.classList.toggle('lit', aim); }
   }
   let buzzed = 0; const hit = (kill: boolean) => { const n = performance.now(); if (input.touch && kill && n - buzzed > 70) { buzzed = n; buzz(12); } }, boom = () => { if (input.touch) { buzzed = performance.now() + 120; buzz([28, 20, 40]); } };
+  const hurt = (n: number) => { if (input.touch) { buzzed = performance.now() + 150; buzz(n > 15 ? [60, 30, 60] : 45); } };
   addEventListener('resize', measure); measure();
-  return { el, update, reset, measure, hit, boom };
+  return { el, update, reset, measure, hit, boom, hurt };
 }

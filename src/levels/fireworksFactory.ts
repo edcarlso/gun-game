@@ -33,6 +33,7 @@ function rack(f: Frame, load: ('crate' | 'box' | 'rocket' | 'none')[]) {
   const w = 3.6, d = 1.1, Y = [0.1, 1.7, 3.3];
   f.art((s) => { for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) s.box(['paint', '#2a62c8'], 0.09, 4.8, 0.09, { p: [x, 2.4, z] }); for (const y of Y) { for (const z of [-d / 2, d / 2]) s.box(BEAM, w, 0.12, 0.05, { p: [0, y - 0.07, z] }); for (let i = 0; i < 6; i++) s.box(['wood', '#b98a58'], 0.5, 0.03, d, { p: [-1.5 + i * 0.6, y - 0.016, 0] }); } });
   for (const y of Y) f.solid(w, 0.08, d, 0, y - 0.08, 0, 'wood'); for (const x of [-w / 2, w / 2]) f.solid(0.09, 4.8, d, x, 0, 0, 'metal');
+  f.solid(w, 0.3, 0.7, 0, 0.3, -d / 2 - 0.3, 'metal'); // the slot between rack and wall is 4 cm too narrow for a person, and people got in anyway
   load.forEach((k, i) => { const y = Y[i]!; if (k === 'crate') f.fill([['firework_crate']], w - 0.3, y, 0, { pad: 0.5, max: 2, clear: 1.45, depth: 1.05 }); else if (k === 'box') f.fill([['firework_box', 0], ['firework_box', 1], ['firework_box', 2]], w - 0.3, y, 0, { pad: 0.1, max: 6, clear: 1.45, depth: 1 }); else if (k === 'rocket') f.fill([['firework_rocket', 0], ['firework_rocket', 1]], w - 0.5, y, 0, { pad: 0.2, max: 6, clear: 1.4 }); });
 }
 function conveyor(st: Stage, x: number, z0: number, z1: number) {

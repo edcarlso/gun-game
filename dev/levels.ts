@@ -9,7 +9,7 @@ import type { AudioApi, FxApi, LevelDef, Quality } from '../src/core/types';
 const nop = () => {}, h = () => ({ stop: nop, move: nop });
 const fx = { muzzleFlash: nop, tracer: nop, beam: nop, casing: nop, impact: nop, explosion: nop, shatter: nop, burst: nop, flame: nop, smoke: nop, fire: h, jet: h, laser: nop, light: nop, update: nop, setQuality: nop, clear: nop } as unknown as FxApi;
 
-const audio = { unlock: nop, setVolume: nop, setListener: nop, setSpace: nop, gun: nop, play: nop, loop: () => ({ set: nop, stop: nop }), music: nop, setIntensity: nop, suspend: nop } as unknown as AudioApi;
+const audio = { unlock: nop, setVolume: nop, setListener: nop, setSpace: nop, gun: nop, play: nop, loop: () => ({ set: nop, stop: nop }), music: nop, setBoss: nop, setIntensity: nop, suspend: nop } as unknown as AudioApi;
 await RAPIER.init();
 const e = new Engine(document.getElementById('c') as HTMLCanvasElement); e.setQuality('medium');
 let w: World | null = null, lv: LevelDef | null = null, dead: string[] = [];

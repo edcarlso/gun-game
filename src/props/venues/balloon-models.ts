@@ -29,7 +29,7 @@ const noShadow = <T extends THREE.Object3D>(o: T) => { o.traverse((c) => { c.cas
 const clusters = new Map<string, Cluster>();
 export const clusterOf = (id: string, v: number) => clusters.get(`${id}:${v}`)!;
 function cluster(key: string, spots: (Spot & { to: V3; col: string })[], extra: (s: Sculpt) => void, seg = 9) {
-  const s = sc(); let verts = 0; for (const o of spots) verts = bal(s, o.col, o.x, o.y, o.z, o.r, o.to, seg); extra(s); const root = s.build(); if (key.startsWith('balloon_bunch')) noShadow(root); clusters.set(key, { root, verts, spots: spots.map(({ x, y, z, r, c }) => ({ x, y, z, r, c })) }); return root;
+  const s = sc(); let verts = 0; for (const o of spots) verts = bal(s, o.col, o.x, o.y, o.z, o.r, o.to, seg); extra(s); const root = s.build(); noShadow(root); clusters.set(key, { root, verts, spots: spots.map(({ x, y, z, r, c }) => ({ x, y, z, r, c })) }); return root;
 }
 const MIX = [BRIGHT, ['#ff5fb4', '#ffffff', '#ffb0d8', '#ffc83a', '#ff2f7a'], ['#1f9bff', '#ffffff', '#19d0c0', '#7fd0ff', '#5a5cff'], BRIGHT, ['#ffc800', '#ff8a1f', '#ff2f4f', '#ffffff', '#ff5fb4']];
 /** 0-2 stand on the floor on strings; 3-4 are caught in a net under the ceiling. No real shadows: the floor has a soft one painted on. */
@@ -64,7 +64,7 @@ export function arch(v: number) {
 // ───────── modelling balloons ─────────
 /** Sausage between two points with pinched ends. */
 function link(s: Sculpt, surf: Surf, a: V3, b: V3, r: number, seg = 10) {
-  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), g = new THREE.SphereGeometry(1, seg, Math.max(6, seg - 2)); const p = g.attributes.position as THREE.BufferAttribute;
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), g = new THREE.SphereGeometry(1, seg, Math.max(5, seg - 2)); const p = g.attributes.position as THREE.BufferAttribute;
   // Fatter shoulders than an ellipsoid, or it reads as a rugby ball.
   for (let i = 0; i < p.count; i++) { const y = p.getY(i), f = Math.max(0, 1 - y * y), k = f > 0 ? f ** 0.32 / Math.sqrt(f) : 0; p.setXYZ(i, p.getX(i) * k * r, y * (L / 2 + r * 0.45), p.getZ(i) * k * r); } g.computeVertexNormals();
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(_u, B.clone().sub(A).normalize())); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); s.geo(surf, g);
@@ -143,7 +143,7 @@ export function tank(v: number) {
 const NOZ: V3 = [0, 1.72, 0.05]; export const NOZZLE = NOZ;
 export function inflator(v: number) {
   const body = [RED, TEAL, PURP][v]!, col = ['#ffd000', '#ff4fb0', '#3fd06a'][v]!, s = sc(), g = new THREE.Group();
-  s.rbox(body, 1.05, 0.85, 0.8, 0.14, { p: [0, 0.56, 0] }, 2).rbox(CREAM, 1.09, 0.16, 0.84, 0.07, { p: [0, 0.4, 0] }, 1); for (const x of [-0.4, 0.4]) for (const z of [-0.28, 0.28]) s.cyl(DARK, 0.07, 0.09, 0.14, { p: [x, 0.07, z] }, 'y', 8);
+  s.rbox(body, 1.05, 0.85, 0.8, 0.14, { p: [0, 0.56, 0] }, 1).rbox(CREAM, 1.09, 0.16, 0.84, 0.07, { p: [0, 0.4, 0] }, 1); for (const x of [-0.4, 0.4]) for (const z of [-0.28, 0.28]) s.cyl(DARK, 0.07, 0.09, 0.14, { p: [x, 0.07, z] }, 'y', 8);
   s.cyl(STEEL, 0.17, 0.24, 0.22, { p: [0, 1.07, 0.05] }, 'y', 14).cyl(YEL, 0.1, 0.13, 0.34, { p: [0, 1.33, 0.05] }, 'y', 12).torus(STEEL, 0.115, 0.022, { p: [0, 1.42, 0.05], r: [1.571, 0, 0] }, 6.3, 14).cyl(DARK, 0.05, 0.09, 0.2, { p: [0, 1.59, 0.05] }, 'y', 10);
   s.capsule(STEEL, 0.15, 0.5, { p: [0, 1.0, -0.34] }, 'x').pipe(DARK, [[0.38, 1, -0.34], [0.5, 1.2, -0.2], [0.34, 1.34, 0.02], [0.1, 1.3, 0.05]], 0.032, 14, 6); for (const x of [-0.2, 0.2]) s.torus(BRASS, 0.153, 0.014, { p: [x, 1, -0.34], r: [0, 1.571, 0] }, 6.3, 12);
   s.cyl(CREAM, 0.17, 0.17, 0.05, { p: [-0.24, 0.7, 0.41] }, 'z', 18).torus(BRASS, 0.17, 0.022, { p: [-0.24, 0.7, 0.435] }, 6.3, 18).box(['glow', '#ff3a2a'], 0.018, 0.13, 0.01, { p: [-0.21, 0.74, 0.44], r: [0, 0, -0.6] }); for (let i = 0; i < 5; i++) { const a = -2.1 + i * 1.05; s.box(i > 3 ? RED : DARK, 0.014, 0.035, 0.008, { p: [-0.24 + Math.sin(a) * 0.13, 0.7 + Math.cos(a) * 0.13, 0.438], r: [0, 0, -a] }); }
@@ -156,8 +156,8 @@ export function vat(v: number) {
   const c = shine(GOO[v]!), s = sc(), rng = makeRng(v + 3);
   s.lathe(STEEL, [[0, 0.3], [0.7, 0.32], [0.9, 0.45], [0.95, 0.6], [0.95, 1.42], [1.02, 1.44], [1.02, 1.5], [0.9, 1.5], [0.88, 1.36]], undefined, 20).lathe([ 'paint', GOO[v]!], [[0.955, 0.75], [0.965, 0.76], [0.965, 1.12], [0.955, 1.13]], undefined, 20);
   for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785; s.box(DARK, 0.13, 0.5, 0.13, { p: [Math.sin(a) * 0.78, 0.25, Math.cos(a) * 0.78], r: [0, a, 0] }); }
-  s.cyl(c, 0.9, 0.9, 0.03, { p: [0, 1.38, 0] }, 'y', 20); for (let i = 0; i < 9; i++) { const a = i * 2.4, d = 0.25 + rng() * 0.45, r = 0.07 + rng() * 0.12; s.sphere(c, r, { p: [Math.cos(a) * d, 1.39, Math.sin(a) * d], s: [1, 0.6, 1] }, 8); }
-  for (let i = 0; i < 9; i++) { const a = i * 0.698 + rng() * 0.3, l = 0.12 + rng() * 0.4; s.cyl(c, 0.05, 0.05, l, { p: [Math.sin(a) * 1.0, 1.49 - l / 2, Math.cos(a) * 1.0] }, 'y', 6).sphere(c, 0.075, { p: [Math.sin(a) * 1.0, 1.47 - l, Math.cos(a) * 1.0] }, 8).sphere(c, 0.09, { p: [Math.sin(a) * 0.96, 1.51, Math.cos(a) * 0.96], s: [1, 0.5, 1] }, 8); }
+  s.cyl(c, 0.9, 0.9, 0.03, { p: [0, 1.38, 0] }, 'y', 20); for (let i = 0; i < 9; i++) { const a = i * 2.4, d = 0.25 + rng() * 0.45, r = 0.07 + rng() * 0.12; s.sphere(c, r, { p: [Math.cos(a) * d, 1.39, Math.sin(a) * d], s: [1, 0.6, 1] }, 6); }
+  for (let i = 0; i < 9; i++) { const a = i * 0.698 + rng() * 0.3, l = 0.12 + rng() * 0.4; s.cyl(c, 0.05, 0.05, l, { p: [Math.sin(a) * 1.0, 1.49 - l / 2, Math.cos(a) * 1.0] }, 'y', 6).sphere(c, 0.075, { p: [Math.sin(a) * 1.0, 1.47 - l, Math.cos(a) * 1.0] }, 7).sphere(c, 0.09, { p: [Math.sin(a) * 0.96, 1.51, Math.cos(a) * 0.96], s: [1, 0.5, 1] }, 6); }
   s.box(YEL, 2.1, 0.09, 0.2, { p: [0, 1.6, 0] }).cyl(TEAL, 0.16, 0.16, 0.36, { p: [0, 1.83, 0] }, 'y', 12).cyl(STEEL, 0.03, 0.03, 0.4, { p: [0, 1.5, 0] }, 'y', 8).box(DARK, 0.2, 0.1, 0.12, { p: [0.16, 1.85, 0] });
   s.add(wrapSign('LIQUID BALLOON\nNOT A SMOOTHIE', 0.968, 0.34, 1.05, 0.94, { bg: '#fff3dc', fg: '#33363f' })); return s.build();
 }

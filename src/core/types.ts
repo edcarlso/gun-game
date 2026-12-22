@@ -6,7 +6,7 @@
  * Prop space: origin at bottom centre, front faces +Z.
  */
 import type * as THREE from 'three';
-import type { LevelId, News, PartId, PropId, WeaponId } from './catalog';
+import type { Act, BotId, LevelId, News, PartId, PropId, WeaponId } from './catalog';
 import type { Need } from './shop';
 import type { Sculpt, Surf } from './sculpt';
 
@@ -244,11 +244,13 @@ export type SfxName =
   | 'ding' | 'bell' | 'ricochet' | 'pop' | 'splash' | 'zap' | 'piano_crash' | 'car_alarm' | 'jackpot' | 'glass_rain' | 'squeak' | 'party_horn' | 'arcade_death' | 'quack' | 'airhorn' | 'clank' | 'thud' | 'firework_whistle' | 'firework_crackle' | 'fuse' | 'hiss'
   // explosions
   | 'boom_small' | 'boom_big' | 'boom_huge' | 'boom_nuke'
+  // robots
+  | 'laser' /* a robot's pistol */ | 'laser_big' /* boss gun or shotgun spread */ | 'bot_talk' /* bleepy "there he is" */ | 'bot_step' /* small metal foot */ | 'bot_stomp' /* huge metal foot */ | 'bot_hurt' /* servo yelp */ | 'bot_die' /* powering down */ | 'bot_swipe' /* claws through air */ | 'bot_beep' /* roller about to go */ | 'bot_arm' /* charging up, telegraph for anything big */ | 'rocket_warn' /* lock-on tone */ | 'pod_fall' | 'pod_land' | 'invasion_siren' | 'player_hurt' | 'heartbeat' | 'scrapped'
   // gun foley
   | 'mag_out' | 'mag_in' | 'mag_drop' | 'slide_back' | 'slide_release' | 'bolt_open' | 'bolt_close' | 'bolt22_open' | 'bolt22_close' | 'pump' | 'shell_in' | 'cylinder_open' | 'cylinder_close' | 'cylinder_spin' | 'break_open' | 'break_close' | 'lever_cock' | 'belt_rattle' | 'cover_open' | 'cover_slam' | 'rocket_in' | 'charge_up' | 'dry_fire' | 'whoosh' | 'slap' | 'casing' | 'toast_pop' | 'twirl' | 'servo'
   // ui
   | 'ui_click' | 'ui_back' | 'ui_attach' | 'ui_detach' | 'ui_unlock' | 'ui_star' | 'ui_fanfare' | 'hitmarker' | 'cash' | 'combo_up' | 'tick' | 'footstep' | 'land';
-export type LoopName = 'fire' | 'flame' | 'minigun_spin' | 'chainsaw' | 'hum' | 'rocket_fly' | 'gas_leak' | 'gau8' /* the BRRRT itself: ripping ~65 Hz growl. stop() releases into a long rolling echo tail */;
+export type LoopName = 'fire' | 'flame' | 'minigun_spin' | 'chainsaw' | 'hum' | 'rocket_fly' | 'gas_leak' | 'saw' /* bot_saw's blade */ | 'gau8' /* the BRRRT itself: ripping ~65 Hz growl. stop() releases into a long rolling echo tail */;
 export interface PlayOpts { pos?: THREE.Vector3; gain?: number; pitch?: number; delay?: number }
 export interface LoopHandle { set(o: { gain?: number; pitch?: number; pos?: THREE.Vector3 }): void; stop(): void }
 export interface AudioApi {
@@ -259,8 +261,9 @@ export interface AudioApi {
   gun(s: GunSound, o?: PlayOpts & { suppressed?: boolean; loudness?: number }): void;
   play(n: SfxName, o?: PlayOpts): void;
   loop(n: LoopName, o?: PlayOpts): LoopHandle;
-  music(mode: 'menu' | 'play' | 'rampage' | 'off', level?: string): void; // each level id has its own song; play and rampage are two ways of playing it
-  setBoss(on: boolean): void;           // the robot theme takes over at the next barline, and hands back the same way. Ends by itself with the level
+  /** Each level has its own song (audio/scores). 'play', 'rampage' and 'invasion' are ways of playing it; 'boss' is the boss's theme, in and out at a barline. */
+  music(mode: 'menu' | 'play' | 'rampage' | 'invasion' | 'boss' | 'off', level?: string): void;
+  setBoss(on: boolean): void;           // what 'boss' uses. Call with false when a new run begins, so songs start from the top
   setIntensity(v: number): void;        // 0..1 combo heat, layers the music
   suspend(b: boolean): void;            // pause
 }
@@ -276,6 +279,50 @@ export interface HitInfo {
   damage: number; impulse: number;
   source: 'bullet' | 'blast' | 'fire' | 'impact' | 'chain' | 'script';
   incendiary?: boolean;
+  /** Name of the hit zone (PropDef.parts) that was struck. Undefined = the body, or a blast. */
+  part?: string;
+  /** A robot did this, not the player: breaking crockery this way pays nothing. Killing a robot always pays. */
+  foe?: boolean;
+}
+/**
+ * Makes a prop a robot: a kinematic body the core moves for it. `onUpdate` is the brain and only states wishes (w.walk, w.fly, w.face); see "How to write a robot" in ARCHITECTURE.md.
+ * Robots are drawn in batches, one draw call per named moving part per robot TYPE however many are about, so animate the nodes in p.object freely but never swap their
+ * materials or geometry. Their colliders are only for being shot at: robots pass through loose debris and never push anything by themselves.
+ */
+export interface BotDef {
+  /** Share of the progress bar, 1 = one bot_claw. */ weight: number;
+  /** Body circle and height in metres. r keeps robots apart and at arm's length from the player. */ r: number; h: number;
+  /** Metres per second. The player walks at 4.7 and runs at 7.4. */ speed: number;
+  /** Turn rate, radians per second. Default 6. */ turn?: number;
+  /** Hover height above the floor. Makes it a flyer: use w.fly. */ fly?: number;
+  /** Where it looks and is seen from, model space. Default [0, h * 0.85, 0]. */ eye?: V3;
+  /** Tramples loose props with up to this many hp and shoves the rest aside. Default 40. */ crush?: number;
+  /** Bosses: walks through anything but scenery, breaking it, and keeps to wide routes. */ big?: boolean;
+  /** Damage within half a second that makes it stagger. Default 40% of hp. Infinity = never. */ stagger?: number;
+  /** Scales how far bullets and blasts throw it. Default 1, bosses 0. */ knock?: number;
+  /** Name on the boss health bar. */ boss?: string;
+  /** Never moves: a drop pod. */ still?: boolean;
+}
+/** Live robot state, on prop.bot. Brains may read all of it and write `tint` and `aimY`. */
+export interface BotState {
+  /** Actual velocity after walls and separation. */ readonly vel: THREE.Vector3;
+  /** World position of its eye. */ readonly eye: THREE.Vector3;
+  /** Seconds of stagger left. While > 0 the core holds it still; stop attacking and flail. */ readonly stun: number;
+  /** On the floor (always false for flyers). */ readonly grounded: boolean;
+  /** Seconds since it arrived. */ readonly age: number;
+  /** Walking distance to the player in metres, round obstacles; Infinity when there is no way through. */ readonly path: number;
+  /** Facing, radians. 0 looks down +Z. Set by w.walk / w.face. */ readonly yaw: number;
+  /** Multiplies its colour, above 1 glows. Use it for telegraphs; put it back to 1,1,1. Hits flash white on their own. */ readonly tint: THREE.Color;
+}
+/** A hit zone with its own hp: a shield, an arm gun, a rocket rack, a weak spot. */
+export interface PartZone {
+  name: string; hp: number /* Infinity = cannot be shot off */; colliders: ColliderSpec[];
+  /** Named group in the model. It falls off as debris when the part is destroyed, and the colliders follow it when `follow` is set. */ node?: string;
+  follow?: boolean;
+  /** How much of the damage also reaches the body: 0 a shield, 1 plain, 2.5 a weak spot. Default 1. */ mult?: number;
+  /** Less damage than this is ignored, as PropDef.armor. */ armor?: number;
+  /** Share 0..1 of a blast from the front that it soaks up instead of the body. Shields. */ cover?: number;
+  /** Money and words when it comes off: "DISARMED". */ value?: number; label?: string;
 }
 export interface PropDef {
   id: PropId; name: string;
@@ -310,6 +357,12 @@ export interface PropDef {
   onDestroy?(p: Prop, h: HitInfo, w: WorldApi): boolean | void;
   /** Called every frame while alive. Only define when needed. */
   onUpdate?(p: Prop, dt: number, w: WorldApi): void;
+  /** Robots only. */
+  bot?: BotDef;
+  /** Extra hit zones. Works on any prop, robots or not. `colliders` stays the body. */
+  parts?: PartZone[];
+  /** A part was just shot off (its node is already debris). */
+  onPart?(p: Prop, part: string, h: HitInfo, w: WorldApi): void;
 }
 export interface Prop {
   readonly uid: number; readonly def: PropDef; readonly variant: number;
@@ -321,6 +374,8 @@ export interface Prop {
   readonly scale: number;                 // spawn scale; model space * scale = world size
   object: THREE.Object3D | null;          // null when instanced
   state: Record<string, any>;             // free scratch space for behaviours
+  readonly bot: BotState | null;          // null unless def.bot
+  readonly parts: Readonly<Record<string, { hp: number; alive: boolean }>>; // by PartZone.name
 }
 export interface DebrisOpts {
   vel?: THREE.Vector3; spin?: THREE.Vector3; mass?: number; life?: number; // life seconds, default 12
@@ -332,14 +387,16 @@ export interface SpawnOpts { ry?: number; variant?: number; scale?: number; asle
 export interface WorldApi {
   readonly scene: THREE.Scene; readonly time: number;
   readonly fx: FxApi; readonly audio: AudioApi;
-  readonly playerPos: THREE.Vector3;
+  readonly playerPos: THREE.Vector3;      // feet
+  /** Where the player looks from, and how fast they are moving. Lead shots with it, but not perfectly. */
+  readonly playerEye: THREE.Vector3; readonly playerVel: THREE.Vector3;
   spawn(id: PropId, p: V3 | THREE.Vector3, o?: SpawnOpts): Prop;
   damage(p: Prop, h: Partial<HitInfo> & { damage: number }): void;
   /** Destroy regardless of hp. */
   destroy(p: Prop, h?: Partial<HitInfo>): void;
   ignite(p: Prop): void;
   /** Hurts/shoves props in radius, does fx + sound + camera shake. */
-  explode(p: THREE.Vector3, o: { style: ExplosionStyle; radius: number; damage: number; force: number }): void;
+  explode(p: THREE.Vector3, o: BlastOpts): void;
   push(p: Prop, impulse: THREE.Vector3, at?: THREE.Vector3): void;
   /** Detached physical chunk (tank turret, car door, wheel). The object is re-parented into the scene at its current world transform. */
   debris(o: THREE.Object3D, d?: DebrisOpts): void;
@@ -352,6 +409,46 @@ export interface WorldApi {
   shake(amount: number): void; // 0.1 tap .. 2 nuke
   slowmo(seconds: number, scale?: number): void;
   bonus(p: THREE.Vector3, label: string, value: number): void; // extra $ with a floating label, e.g. "BULLSEYE"
+
+  // ── robots ── (p must have def.bot)
+  /** Living robots, pods included. Do not keep the array. */
+  readonly bots: readonly Prop[];
+  /**
+   * Wish for this frame: go to `to` (default: the player), round scenery, turning on the way. Call it every frame you want to move; stop calling and it stops.
+   * Returns the straight horizontal distance left. The core does gravity, steps, walls, keeping apart, trampling light props and getting unstuck.
+   */
+  walk(p: Prop, to?: THREE.Vector3, o?: { speed?: number /* default bot.speed */; stop?: number /* stay this far off */; face?: THREE.Vector3 | null /* look here while walking: strafe, back off */ }): number;
+  /** Same for flyers. `height` above the floor, default bot.fly. Goes over furniture, slides along walls. Returns the 3D distance left. */
+  fly(p: Prop, to?: THREE.Vector3, o?: { speed?: number; height?: number; face?: THREE.Vector3 | null }): number;
+  /** Turn towards a point without moving. Returns how far off it still is, radians. */
+  face(p: Prop, at?: THREE.Vector3): number;
+  /** A point `dist` metres from the player it could stand on and see him from, near where it is now, or null. For shooters looking for a spot. Cheap, but not every frame. */
+  spot(p: Prop, dist: number): THREE.Vector3 | null;
+  /** Nothing solid between its eye and the player's (small stuff does not count). Cached for 0.15 s. */
+  sees(p: Prop): boolean;
+  /**
+   * May it attack now? Only 2 or 3 robots at a time get a yes; it lasts `hold` seconds from the last ask, then somebody else's turn. Ask before the wind-up, not before the shot.
+   * Bosses never need it.
+   */
+  mayAttack(p: Prop, kind: 'shoot' | 'melee', hold?: number): boolean;
+  /** Hurt the player directly: claws, saws, stomps. `from` turns the damage arrow. The player has 100; a claw is about 10. Returns false when it was shrugged off (dead, or too much at once). */
+  hurt(amount: number, from: THREE.Vector3, o?: { knock?: number /* shove, m/s */ }): boolean;
+  /** Glowing hostile laser bolt. Sidestep-able below about 18 m/s. Hurts the player, breaks light props, flies past robots. */
+  bolt(from: THREE.Vector3, dir: THREE.Vector3, o?: { speed?: number /* 15 */; damage?: number /* 8 */; color?: number; size?: number /* 1 = pistol */ }): void;
+  /** Slow smoking rocket that can be shot down (it is a bot_rocket prop). Direct hits and its blast hurt the player. */
+  missile(from: THREE.Vector3, dir: THREE.Vector3, o?: { speed?: number /* 9 */; damage?: number /* 26 at the centre */; radius?: number /* 3.6 */; homing?: number /* rad/s, 0.7 */; by?: Prop }): Prop;
+  /** Red ring on the floor that fills up over `seconds`: something is about to land here. */
+  warn(at: THREE.Vector3, radius: number, seconds: number, color?: number): void;
+  /** Up to `n` open, reachable places away from the player, none of them inside anything. Works on every map. */
+  arrivals(n: number, minDist?: number): THREE.Vector3[];
+  /** Drop a robot in at once, outside the waves (a boss calling for help). It counts for nothing on the progress bar. */
+  summon(id: BotId, at: THREE.Vector3): Prop;
+}
+export interface BlastOpts {
+  style: ExplosionStyle; radius: number; damage: number; force: number;
+  /** A robot's explosion: this much damage to the player at the centre, less further out. Leave it out for everything else: the player's own bangs never hurt him. */
+  hurt?: number;
+  /** Not damaged by it (the boss that fired). */ by?: Prop;
 }
 
 // ───────────────────────── Levels ─────────────────────────
@@ -370,6 +467,28 @@ export interface LevelBuilder extends WorldApi {
   /** Non-shadowed ambience light. Max ~4 per level. */
   lamp(p: V3, color: number, intensity: number, distance: number): void;
   tick(fn: (dt: number, time: number) => void): void;
+  /** Change the sky, fog and light over a few seconds. Only what you name changes. */
+  skyTo(d: Partial<SkyDef>, seconds: number): void;
+}
+// ── Invasions ──
+export interface WaveGroup {
+  bot: BotId; count: number;
+  /** Seconds after the wave starts. */ delay?: number;
+  /** Seconds between robots of this group. Default 1.1. */ gap?: number;
+  /** Index into `arrivals`. Default: anywhere sensible. */ at?: number;
+}
+export interface Wave { title: string; sub?: string; groups: WaveGroup[]; /** Boss music, and the title gets a warning. */ boss?: boolean }
+export interface Arrival { p: V3; /** 'pod' falls out of the sky, 'beam' is a flash of light (indoors), 'walk' is just there (a hatch, a doorway). Default pod outdoors, beam indoors. */ how?: 'pod' | 'beam' | 'walk' }
+export interface InvasionDef {
+  waves: Wave[];
+  /** Hand-placed ways in. Without them the core finds open floor by itself. */ arrivals?: Arrival[];
+  /** Act two only: extra scenery and props on top of the level's own, before it settles. */ extras?(b: LevelBuilder): void;
+  /** Sky for act two, over the level's own. Default: the usual one gone wrong. */ sky?: Partial<SkyDef>;
+  /** Seconds of ordinary peaceful wrecking before anything happens. No health bar, no hint. Default 0. */ calm?: number;
+  /** The moment the peace ends. Do the big surprise here. Returns seconds until the first wave (default 3). */ alarm?(b: LevelBuilder): number | void;
+  /** Called as each wave starts (n from 0) and when the last one is beaten. */ onWave?(n: number, b: LevelBuilder): void; onWin?(b: LevelBuilder): void;
+  /** Banner under the level name at the start. */ hello?: string;
+  /** Shouted two seconds into the alarm, for anybody looking the other way: title, small print. */ cry?: readonly [string, string];
 }
 export interface LevelDef {
   id: LevelId; name: string; blurb: string;
@@ -380,20 +499,22 @@ export interface LevelDef {
   /** CSS background for the menu card. */
   poster: string; accent: string;
   build(b: LevelBuilder): void;
+  /** Downtown and mars carry their own. Every other place gets its robots from levels/invasion.ts, and only in act two. */
+  invasion?: InvasionDef;
 }
 
 // ───────────────────────── Game ⇄ UI ─────────────────────────
 export type Quality = 'low' | 'medium' | 'high';
 export type GameState = 'loading' | 'menu' | 'playing' | 'paused' | 'results' | 'gunsmith';
-export type GameMode = 'rampage' /* 90 s score attack */ | 'free' /* no clock */;
+export type GameMode = 'rampage' /* 90 s score attack */ | 'free' /* no clock; with robots: you cannot die */ | 'invasion' /* waves of robots, no clock, you can die */;
 export type FireGroup = 'all' | 'main' | 'mounted';
 
 export interface Settings { master: number; music: number; sens: number; invertY: boolean; quality: Quality | 'auto'; aimAssist: boolean; autoFire: boolean; leftHanded: boolean; shake: number; unlockAll: boolean }
-export interface LevelRecord { stars: number; best: number; bestPct: number }
+export interface LevelRecord { stars: number; best: number; bestPct: number; /** Every wave beaten. */ cleared?: boolean }
 export interface SaveData {
   v: 1; ladder?: 2 | 3 /* 3 = guns are bought, see core/shop.ts */; career: number /* earned in all */; cash: number /* left to spend */; owned: Partial<Record<PartId, number>> /* copies */; opened: LevelId[]; shots: number; destroyed: number;
   builds: GunBuild[]; shelved?: GunBuild[] /* builds from "unlock everything" that need parts you have not bought */; equipped: string; settings: Settings;
-  levels: Partial<Record<LevelId, LevelRecord>>; seen: string[]; biggestCombo: number; recent?: string[] /* build ids, latest in hand first */; lastLevel?: LevelId;
+  levels: Partial<Record<LevelId, LevelRecord>>; /** Act two. Downtown counts as act one. */ invasion: { opened: LevelId[]; levels: Partial<Record<LevelId, LevelRecord>>; /** The interlude has been shown. */ met?: boolean; /** The aliens have turned up downtown. Until then no menu says so. */ seen?: boolean }; seen: string[]; biggestCombo: number; recent?: string[] /* build ids, latest in hand first */; lastLevel?: LevelId; lastAct?: Act;
 }
 
 /** Filled in by keyboard/mouse (core/input.ts) and by touch controls (ui/). Look deltas are accumulated radians, consumed by the game each frame. */
@@ -418,14 +539,27 @@ export interface HudState {
   spread: number;                                       // crosshair gap, px-ish 0..60
   onTarget: boolean;
   fps: number;
+  /** Null unless robots are about. In downtown it stays null until they are. */
+  fight?: FightHud | null;
 }
-export interface Results { level: LevelId; mode: GameMode; score: number; pct: number; stars: number; best: boolean; destroyed: number; shots: number; topCombo: number; biggest: { name: string; value: number } | null; news: News[] }
+export interface FightHud {
+  hp: number /* 0..1 */; immortal: boolean;
+  wave: number /* from 1 */; waves: number; title: string; left: number /* robots still to kill in this wave */;
+  /** Seconds until the next wave, or null during one. */ breather: number | null;
+  boss: { name: string; hp: number /* 0..1 */ } | null;
+  /** Robots out of view: angle clockwise from straight ahead, radians, and whether it is about to attack. Reused array, `threatN` are valid. */ threats: { a: number; hot: boolean }[]; threatN: number;
+  /** Recent damage: where from, and 1 fresh .. 0 gone. Fixed length. */ hits: { a: number; t: number }[];
+}
+export interface Results { level: LevelId; act?: Act; mode: GameMode; /** Set when there were robots. */ fight?: { killed: number; waves: number; beaten: number; cleared: boolean; died: boolean }; score: number; pct: number; stars: number; best: boolean; destroyed: number; shots: number; topCombo: number; biggest: { name: string; value: number } | null; news: News[] }
 
 /** What UI modules can ask the game to do. */
 export interface GameApi {
   readonly state: GameState; readonly save: SaveData; readonly input: InputState; readonly audio: AudioApi;
   readonly levels: readonly LevelDef[];
-  play(level: LevelId, mode: GameMode): void;
+  /** Act two = with robots. Downtown and mars know their own act. 'rampage' where there are waves means 'invasion'. */
+  play(level: LevelId, mode: GameMode, act?: Act): void;
+  /** What is being played now. */
+  readonly act: Act; readonly mode: GameMode;
   resume(): void; pause(): void; restart(): void; finish(): void /* end run → results */; toMenu(): void;
   openGunsmith(buildId?: string): void; closeGunsmith(): void;
   equip(buildId: string): void;
@@ -447,8 +581,9 @@ export interface UiApi {
   setState(s: GameState, data?: Results): void;
   hud(h: HudState): void;                               // every frame while playing; must be cheap
   hit(kind: 'hit' | 'kill' | 'armor'): void;            // hitmarker
+  hurt(amount: number): void;                           // red flash, phone buzz
   pop(x: number, y: number, text: string, tier: 0 | 1 | 2 | 3): void; // floating $ at screen px
-  announce(title: string, sub?: string, kind?: 'combo' | 'style' | 'warn' | 'star'): void;
+  announce(title: string, sub?: string, kind?: 'combo' | 'style' | 'warn' | 'star' | 'end' /* warn, and nothing that was queued follows it */): void;
   news(n: News): void;                                  // toast during play
   rack(): void;                                         // open the gun picker
 }
@@ -459,4 +594,4 @@ export interface GunsmithApi {
   update(dt: number, time: number): void;
   resize(w: number, h: number): void;
 }
-export type { WeaponId };
+export type { Act, BotId, WeaponId };

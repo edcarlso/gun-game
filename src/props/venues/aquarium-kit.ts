@@ -95,15 +95,16 @@ export function dead(o: THREE.Object3D) { o.traverse((c) => { const m = c as THR
 /** Wind-up fish loose on the floor: real targets that thrash until the spring runs out. */
 export function flop(w: WorldApi, from: THREE.Vector3, vel: THREE.Vector3, sp = Math.floor(rand(4)), hops = 7, scale = 1.2): Prop | null {
   if (!allow(w, 'flop', 14, 6)) return null; // they came out with the wave, so it and the landing do not count: see fishHit
-  const q = w.spawn('robot_fish', from, { variant: 4 + sp, ry: rand(TAU), scale, asleep: false, state: { loose: w.time + 1 } }); w.push(q, vel.clone().multiplyScalar(q.def.mass));
-  for (let i = 0; i < hops; i++) w.after(1.1 + i * 0.55 + rand(0.3), () => { if (!q.alive) return; w.push(q, v3(rand(-1.2, 1.2), 2.6 - i * 0.2, rand(-1.2, 1.2)).multiplyScalar(q.def.mass), q.center.clone().add(v3(rand(-0.12, 0.12), 0, rand(-0.12, 0.12)))); w.fx.burst(q.center, 'sparks', 6, 0.7); if (i % 2) w.audio.play(i % 3 ? 'squeak' : 'zap', { pos: q.center, gain: 0.35, pitch: rand(1.2, 1.7) }); });
+  const q = w.spawn('robot_fish', from, { variant: 4 + sp, ry: rand(TAU), scale, asleep: false, state: { loose: w.time + 1 } }); const m = q.def.mass * scale ** 3; w.push(q, vel.clone().multiplyScalar(m)); // a bigger fish weighs its volume
+  for (let i = 0; i < hops; i++) w.after(1.1 + i * 0.55 + rand(0.3), () => { if (!q.alive) return; w.push(q, v3(rand(-1.2, 1.2), 2.6 - i * 0.2, rand(-1.2, 1.2)).multiplyScalar(m), q.center.clone().add(v3(rand(-0.12, 0.12), 0, rand(-0.12, 0.12)))); w.fx.burst(q.center, 'sparks', 6, 0.7); if (i % 2) w.audio.play(i % 3 ? 'squeak' : 'zap', { pos: q.center, gain: 0.35, pitch: rand(1.2, 1.7) }); });
   return q;
 }
 
 // ───────────────────────── water ─────────────────────────
 /** Run fn(k 0..1, dt) every frame for `secs`. */
 export function during(w: WorldApi, secs: number, fn: (k: number, dt: number) => void, done?: () => void) { const t0 = w.time; let last = t0; const step = () => { const k = Math.min(1, (w.time - t0) / secs); fn(k, w.time - last); last = w.time; k < 1 ? w.after(0, step) : done?.(); }; step(); }
-const keep = (o: THREE.Object3D) => { o.traverse((c) => { const g = (c as THREE.Mesh).geometry; if (g) g.userData.shared = true; }); return o; };
+/** Reused by every round: World must not free these. */
+export const keep = (o: THREE.Object3D) => { o.traverse((c) => { const g = (c as THREE.Mesh).geometry; if (g) g.userData.shared = true; }); return o; };
 let surf: THREE.Object3D | null = null, pool: THREE.Object3D | null = null;
 /** Breaker 1 m wide, 1 m tall, curling toward +Z. */
 const breaker = () => {
@@ -125,7 +126,7 @@ export function wave(w: WorldApi, from: THREE.Vector3, dir: THREE.Vector3, width
 /** Lasting puddle. Only the big spills leave one. */
 export function puddle(w: WorldApi, at: THREE.Vector3, r: number, sx = 1, ry = 0) {
   if (!allow(w, 'puddle', 7, 1e9)) return;
-  pool ??= keep(kit().geo(['glass', '#1c7fc0'], new THREE.ShapeGeometry(new THREE.Shape(Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * TAU, q = 1 + 0.13 * Math.sin(a * 3 + 1) + 0.09 * Math.sin(a * 7) + 0.05 * Math.sin(a * 11 + 2); return new THREE.Vector2(Math.cos(a) * q, Math.sin(a) * q); }))).rotateX(-Math.PI / 2)).build());
+  pool ??= keep(kit().geo(['glass', '#8fe4ff'], new THREE.ShapeGeometry(new THREE.Shape(Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * TAU, q = 1 + 0.13 * Math.sin(a * 3 + 1) + 0.09 * Math.sin(a * 7) + 0.05 * Math.sin(a * 11 + 2); return new THREE.Vector2(Math.cos(a) * q, Math.sin(a) * q); }))).rotateX(-Math.PI / 2)).build());
   const o = pool.clone(true); o.position.copy(at).setY(0.03 + rand(0.008)); o.rotation.y = ry; w.scene.add(o); during(w, 1.6, (k) => { const s = r * (0.15 + 0.85 * (1 - (1 - k) ** 3)); o.scale.set(s * sx, 1, s); });
 }
 const stumps: (THREE.Object3D | undefined)[] = [];

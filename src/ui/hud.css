@@ -79,3 +79,23 @@
 .no-snd{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);translate:-50%;z-index:30;min-height:40px;padding:0 16px;border:0;display:flex;gap:8px;align-items:center;pointer-events:auto;cursor:pointer;touch-action:manipulation;white-space:nowrap;font:italic 900 15px/1 Impact,"Arial Black",sans-serif;color:#1a0b04;background:#ffd21f;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}.no-snd[hidden]{display:none}.no-snd .ico{width:20px;height:20px;flex:none}
 .gg:has(+ .no-snd:not([hidden])) .play:not(.touchy) .hint{bottom:calc(var(--sb) + 58px)}
 .gg:has(>.play:not([hidden]))+.no-snd{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 8px)}
+
+/* ── fight: only where something shoots back. --ft is how much the top stack grows, so everything below it moves down. ── */
+.play{--ft:0px}.fight{position:absolute;inset:0;--thr:min(36vh,38vw)}
+.veil{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 42%,rgba(200,12,20,.3) 80%,rgba(160,0,12,.66));transition:opacity .25s}.veil.hit{transition:none;background:radial-gradient(ellipse at center,rgba(255,40,30,.12) 30%,rgba(255,30,20,.72))}
+.fight.low .veil:not(.hit){animation:gg-throb .8s ease-in-out infinite}@keyframes gg-throb{50%{filter:brightness(1.5)}}
+.h-hp{position:absolute;left:calc(var(--sl) + var(--px));bottom:calc(var(--sb) + var(--px));display:grid;gap:5px}.hp-n{font-size:clamp(40px,8vmin,64px);line-height:.9;color:#7dff8a}.h-hp .bar{width:clamp(150px,26vmin,230px);height:12px}.h-hp .bar i{background:linear-gradient(90deg,#1fa84a,#8dff6a)}
+.low .hp-n{color:#ff4a3a}.low .h-hp .bar i{background:linear-gradient(90deg,#a30d1c,#ff4a3a)}
+.h-wv{position:absolute;left:50%;translate:-50%;top:calc(var(--st) + var(--px) + 19px);width:clamp(170px,30vw,360px);padding-left:54px;display:flex;justify-content:space-between;gap:10px;font-size:19px;white-space:nowrap}.wv-l{color:var(--acid)}
+.h-bs{position:absolute;left:50%;translate:-50%;top:calc(var(--st) + var(--px) + 48px);width:clamp(240px,46vw,620px);display:none;gap:4px;justify-items:center}.h-bs.on{display:grid}.bs-n{font-size:22px;color:#ffb9a0}.h-bs .bar{width:100%;height:14px}.h-bs .bar i{background:linear-gradient(90deg,#8d1220,#ff4a3a)}
+.inv .ds-t{right:auto;left:0}.bossy .banner{top:calc(var(--st) + 118px)}
+.dm{position:absolute;width:220px;height:220px;left:-110px;top:-110px;color:#ff3524;stroke:#ff3524;filter:drop-shadow(0 0 2px #000)}.dm svg,.th svg{display:block;width:100%;height:100%}
+.th{position:absolute;width:28px;height:20px;left:-14px;top:-10px;fill:#ffd21f;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000);transition:opacity .15s}.th.hot{fill:#ff3524}.th.hot svg{scale:1.35}
+.touchy.inv{--ft:36px}.touchy.inv.bossy{--ft:68px}.touchy .dm{width:180px;height:180px;left:-90px;top:-90px}
+.touchy .h-hp{bottom:auto;top:calc(var(--st) + var(--px) + 40px);left:50%;translate:-50%;width:clamp(150px,25vw,300px);grid-template-columns:auto 1fr;align-items:center;gap:8px}.touchy .hp-n{font-size:22px;line-height:1;min-width:34px}.touchy .h-hp .bar{width:100%;height:10px}
+.touchy .h-wv{top:calc(var(--st) + var(--px) + 18px);width:clamp(150px,25vw,300px);font-size:15px;padding-left:48px;gap:6px}.touchy .h-bs{top:calc(var(--st) + var(--px) + 68px);width:clamp(150px,25vw,300px)}.touchy .bs-n{font-size:15px}.touchy .h-bs .bar{height:10px}
+@media (orientation:landscape){.touchy.inv .banner{top:calc(var(--st) + 60px + var(--ft));max-width:52vw}.touchy.inv .banner>b{font-size:24px}.touchy.inv .banner>span:last-child:not(.un-t){font-size:13px}}
+@media (orientation:portrait){
+  .touchy .h-wv,.touchy .h-hp,.touchy .h-bs{left:calc(var(--sl) + var(--px));right:calc(var(--sr) + var(--px));translate:none;width:auto}.touchy .h-wv{top:calc(var(--st) + var(--px) + 100px);padding-left:44px}.touchy .h-hp{top:calc(var(--st) + var(--px) + 122px)}.touchy .h-bs{top:calc(var(--st) + var(--px) + 150px)}
+  .touchy.inv .h-cb{top:calc(var(--st) + var(--px) + 144px + var(--ft))}.touchy.inv .banner{top:max(29%,calc(var(--st) + 244px + var(--ft)))}.touchy.inv .hint{top:calc(var(--st) + 244px + var(--ft))}.touchy.inv .bonuses{top:calc(var(--st) + 326px + var(--ft))}.touchy.inv.bossy .bonuses{top:calc(50% + 48px)}.touchy.inv .am-l{top:calc(100% + 78px + var(--ft))}
+}

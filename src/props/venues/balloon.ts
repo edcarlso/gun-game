@@ -28,20 +28,24 @@ function zip(p: Prop, h: HitInfo, w: WorldApi, colors: number[], secs: number, n
 }
 
 // ───────── bottled gas ─────────
-const HYDRO = 3;
+const HYDRO = 3, _a = v3(), _b = v3(), _up = v3();
 function gasHit(p: Prop, h: HitInfo, w: WorldApi): boolean | void {
   if (p.state.doom !== undefined) return h.source === 'impact' || h.source === 'fire' || w.time - p.state.lit < 0.8; // let it get off the ground before the same burst finishes it
- 
   if (h.source === 'script' || h.source === 'impact' || (h.source !== 'bullet' && h.damage < 24)) return;
   const bad = p.variant === HYDRO; if (!allow(w, 'torpedo', 7, 2.5)) return; // too many in the air already: this one just bursts
   p.state.lit = w.time; p.state.doom = bad ? rand(1.1, 1.7) : rand(2.4, 3.4); p.state.ex = v3(rand(-0.12, 0.12), 1, rand(-0.12, 0.12)).normalize(); p.state.wob = rand(0.02, 0.05) * (Math.random() < 0.5 ? -1 : 1);
   // Knock it off its feet, or it would only try to drill through the floor.
   const m = p.def.mass, d = v3(h.dir.x + rand(-0.4, 0.4), 0, h.dir.z + rand(-0.4, 0.4)).normalize(); w.push(p, d.multiplyScalar(m * 2.4).setY(m * 3.2), world(p, 0, 1.15, 0));
-  w.audio.play('clank', { pos: p.center, pitch: 1.3 }); w.audio.play('hiss', { pos: p.center, pitch: bad ? 0.8 : 1.6 }); return true;
+  w.audio.play('clank', { pos: p.center, pitch: 1.3 }); w.audio.play('hiss', { pos: p.center, pitch: bad ? 0.8 : 1.6 });
+  // The flame that comes out of a hydrogen bottle is pointed at the next hydrogen bottle.
+  if (bad) { const c = p.center.clone(); w.after(rand(0.22, 0.4), () => { for (const q of w.near(c, 0.75)) if (q !== p && q.def === p.def && q.variant === HYDRO && q.state.doom === undefined) w.damage(q, { damage: 25, source: 'chain', impulse: 0, dir: q.center.clone().sub(c).normalize() }); }); }
+  return true;
 }
 function gasFly(p: Prop, dt: number, w: WorldApi) {
   if (!ticking(p, dt, w)) return;
   const s = p.state, bad = p.variant === HYDRO, e = thrust(p, dt, w, s.ex, 44, 13, s.wob);
+  // Standing on its base it would drill into the floor: haul the nose up and over until it points somewhere interesting.
+  if (p.center.y < 1.7 && e.y > -0.35) { _up.set(0, p.def.mass * Math.min(dt, 0.033) * 78, 0); w.push(p, _up, world(p, 0.05, 0.05, 0.03, _b)); }
   // A slow-moving leash: it may cross the whole hall, just not all at once.
   if (s.home) { s.home.lerp(p.pos, Math.min(1, dt * 1.6)); s.home.x = clamp(s.home.x, -ARENA.x + 4, ARENA.x - 4); s.home.z = clamp(s.home.z, ARENA.z0 + 4, ARENA.z1 - 4); }
   if (every(p, 'a', 0.045, dt)) { const at = world(p, 0, 1.28, 0); if (bad) w.fx.flame(at, v3(e.x * 8, e.y * 8, e.z * 8), 0.45); else w.fx.smoke(at, v3(e.x * 7, e.y * 7, e.z * 7), 0.3, 0xffffff, 0.6); }
@@ -100,7 +104,6 @@ function pressDie(p: Prop, h: HitInfo, w: WorldApi): true {
 }
 
 // ───────── static ─────────
-const _a = v3(), _b = v3();
 function zapAll(p: Prop, w: WorldApi, r: number, gen: number, max: number) {
   const c = world(p, BALL[0], BALL[1], BALL[2]), l = w.near(c, r).filter(isSoft).sort((a, b) => a.center.distanceToSquared(c) - b.center.distanceToSquared(c)).slice(0, max);
   l.forEach((q, i) => w.after(0.02 + q.center.distanceTo(c) * 0.075 + rand(0.05), () => {

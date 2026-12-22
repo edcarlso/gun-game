@@ -2,9 +2,9 @@ import type * as THREE from 'three';
 import type { Prop, PropDef, WorldApi } from '../../core/types';
 import type { Surf } from '../../core/sculpt';
 import { rand } from '../../core/math';
-import { allow, brag, every, fling, puff, sc, strut, toss, v3, world } from '../boom/kit';
+import { allow, brag, every, fling, sc, strut, toss, v3, world } from '../boom/kit';
 import { compact } from '../boom/compact';
-import { bang, BEACON, BLACK, brace, BULB, burnJet, counting, DARK, lit, RED, spill, STEEL, YEL } from './refinery-kit';
+import { bang, BEACON, BLACK, brace, BULB, burnJet, counting, DARK, lit, puff, RED, spill, STEEL, YEL } from './refinery-kit';
 import { PLANT } from './refinery-plant';
 import { TANKS } from './refinery-tanks';
 import { TOWERS } from './refinery-towers';
@@ -42,7 +42,7 @@ const desk: PropDef = {
 const GOO: Surf[] = [['glow', '#58d818'], ['glow', '#e03fb8']], HEX = [0x7fe81e, 0xff4fc8];
 const toteModel = (v: number) => {
   const s = sc(), g = GOO[v]!, b: Surf = ['steel', '#c3c9cf']; for (const x of [-0.5, 0, 0.5]) s.box(BLACK, 0.12, 0.12, 0.98, { p: [x, 0.06, 0] }); s.box(DARK, 1.16, 0.04, 0.98, { p: [0, 0.14, 0] }).box(g, 1.06, 0.72, 0.88, { p: [0, 0.52, 0] }).box(['polymer', '#e8ecdf'], 1.02, 0.2, 0.84, { p: [0, 0.96, 0] }).cyl(BLACK, 0.12, 0.12, 0.07, { p: [0, 1.08, 0] }, 'y', 8);
-  for (const y of [0.3, 0.62, 0.94]) { for (const z of [-0.47, 0.47]) s.box(b, 1.16, 0.028, 0.028, { p: [0, y, z] }); for (const x of [-0.57, 0.57]) s.box(b, 0.028, 0.028, 0.96, { p: [x, y, 0] }); } for (let i = 0; i < 5; i++) { const t = i / 4 - 0.5; for (const k of [-1, 1]) { s.box(b, 0.028, 0.92, 0.028, { p: [t * 1.14, 0.62, k * 0.475] }); s.box(b, 0.028, 0.92, 0.028, { p: [k * 0.575, 0.62, t * 0.94] }); } }
+  for (const y of [0.3, 0.62, 0.94]) { for (const z of [-0.47, 0.47]) s.box(b, 1.16, 0.028, 0.028, { p: [0, y, z] }); for (const x of [-0.57, 0.57]) s.box(b, 0.028, 0.028, 0.96, { p: [x, y, 0] }); } for (let i = 0; i < 4; i++) { const t = i / 3 - 0.5; for (const k of [-1, 1]) { s.box(b, 0.028, 0.92, 0.028, { p: [t * 1.14, 0.62, k * 0.475] }); s.box(b, 0.028, 0.92, 0.028, { p: [k * 0.575, 0.62, t * 0.94] }); } }
   for (const x of [-0.4, 0.4]) s.box(b, 0.05, 0.03, 0.98, { p: [x, 1.09, 0] }); s.cyl(RED, 0.05, 0.05, 0.12, { p: [-0.3, 0.24, 0.48] }, 'z', 8);
   for (const k of [1, -1]) s.sign(v ? 'NOT\nPUNCH' : 'NOT\nLIME', 0.5, 0.36, { bg: '#f6f5ef', fg: '#17120f', border: v ? '#d0309a' : '#4aa312' }, { p: [0.14, 0.64, k * 0.495], r: [0, k > 0 ? 0 : Math.PI, 0] }); return s.build();
 };

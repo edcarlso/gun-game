@@ -1,8 +1,8 @@
 import type { PropDef } from '../../core/types';
 import type { Sculpt, Surf } from '../../core/sculpt';
 import { rand } from '../../core/math';
-import { allow, brag, every, puff, sc, smoulder, toLocal, toss, v3, world, wrapSign } from '../boom/kit';
-import { bang, BEACON, BLACK, brace, BULB, burnJet, CONC, counting, DARK, flange, lit, mushroom, PIPE, RED, STEEL, wheelV, whine, YEL } from './refinery-kit';
+import { allow, brag, every, sc, smoulder, toLocal, toss, v3, world, wrapSign } from '../boom/kit';
+import { bang, BEACON, BLACK, brace, BULB, burnJet, CONC, counting, DARK, flange, lit, mushroom, PIPE, puff, RED, STEEL, wheelV, whine, YEL } from './refinery-kit';
 
 // ───────────────────────── pipe rack ─────────────────────────
 /** [y, z, radius, colour] of each line running along X. */
@@ -76,7 +76,7 @@ const boiler: PropDef = {
 const vwheel = (s: Sculpt, x: number) => { wheelV(s, x, 1.42, 0.42, 0.33, x ? RED : YEL); return s; };
 const valveModel = () => {
   const s = sc(); s.box(CONC, 2.6, 0.16, 1.1, { p: [0, 0.08, 0] }).cyl(PIPE, 0.19, 0.19, 2.5, { p: [0, 0.55, -0.12] }, 'x', 12); for (const x of [-1.24, 1.24]) flange(s, DARK, 0.19, [x, 0.55, -0.12], 'x');
-  [-0.8, 0, 0.8].forEach((x, i) => { const c: Surf = i === 1 ? RED : i ? ['paint', '#1f8f9a'] : ['paint', '#e8622a']; s.cyl(c, 0.14, 0.14, 1.9, { p: [x, 1.4, -0.12] }, 'y', 10).sphere(c, 0.26, { p: [x, 1.42, -0.1] }, 8).cyl(c, 0.1, 0.12, 0.36, { p: [x, 1.42, 0.14] }, 'z', 8); flange(s, DARK, 0.14, [x, 0.85, -0.12], 'y'); flange(s, DARK, 0.14, [x, 2, -0.12], 'y'); vwheel(s, x); s.cyl(['gold', '#d9a441'], 0.14, 0.14, 0.08, { p: [x, 2.2, 0.06] }, 'z', 12).cyl(['ceramic', '#fff'], 0.115, 0.115, 0.02, { p: [x, 2.2, 0.105] }, 'z', 12).box(RED, 0.015, 0.1, 0.01, { p: [x + 0.03, 2.22, 0.12], r: [0, 0, -0.9] }); });
+  [-0.8, 0, 0.8].forEach((x, i) => { const c: Surf = i === 1 ? RED : i ? ['paint', '#1f8f9a'] : STEEL; s.cyl(c, 0.14, 0.14, 1.9, { p: [x, 1.4, -0.12] }, 'y', 10).sphere(c, 0.26, { p: [x, 1.42, -0.1] }, 8).cyl(c, 0.1, 0.12, 0.36, { p: [x, 1.42, 0.14] }, 'z', 8); flange(s, DARK, 0.14, [x, 0.85, -0.12], 'y'); flange(s, DARK, 0.14, [x, 2, -0.12], 'y'); vwheel(s, x); s.cyl(PIPE, 0.14, 0.14, 0.08, { p: [x, 2.2, 0.06] }, 'z', 12).cyl(BLACK, 0.115, 0.115, 0.02, { p: [x, 2.2, 0.105] }, 'z', 12).box(YEL, 0.015, 0.1, 0.01, { p: [x + 0.03, 2.22, 0.12], r: [0, 0, -0.9] }); });
   s.cyl(PIPE, 0.16, 0.16, 2, { p: [0, 2.36, -0.12] }, 'x', 10).box(BEACON, 0.12, 0.12, 0.12, { p: [0, 2.6, -0.12] });
   return s.sign('LEFTY BOOMY\nRIGHTY BOOMY', 1.5, 0.42, { bg: '#ffc21a', fg: '#17120f', border: '#17120f' }, { p: [0, 0.6, 0.47], r: [-0.2, 0, 0] }).box(DARK, 1.54, 0.46, 0.03, { p: [0, 0.6, 0.445], r: [-0.2, 0, 0] }).build();
 };

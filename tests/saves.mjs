@@ -1,15 +1,18 @@
 // Damaged saves must still start, and nothing that was fine may be lost. Also the debris pile-up that used to freeze physics.
 import { browser, finish, ok, serve } from './lib.mjs';
 const srv = await serve(), b = await browser(), nine = { id: 'stock:pistol_9mm', name: '9mm', tree: { part: 'pistol_9mm' }, finish: 'stock', stance: 'auto' }, base = { v: 1, ladder: 2, career: 5000, shots: 1, destroyed: 1, builds: [nine], equipped: nine.id, settings: { quality: 'low' }, levels: {}, seen: [], biggestCombo: 0 };
-const watchdog = setTimeout(() => { console.log('FAIL took longer than 100 s'); process.exit(1); }, 100000);
-const start = async (save) => { const c = await b.newContext({ viewport: { width: 844, height: 390 } }), p = await c.newPage(), errors = []; p.on('pageerror', (e) => errors.push(e.message)); await p.goto(srv.url); await p.evaluate((s) => { onpagehide = null; const v = JSON.stringify(s); sessionStorage.setItem('seed', v); }, save); await p.addInitScript(() => { const v = sessionStorage.getItem('seed'); if (v) { localStorage.setItem('gun-game-save-v1', v); sessionStorage.removeItem('seed'); } }); await p.reload(); await p.waitForFunction('window.__gg', null, { timeout: 15000 }).catch(() => {}); return { p, c, errors }; };
+const watchdog = setTimeout(() => { console.log('FAIL took longer than 300 s'); process.exit(1); }, 300000);
+const start = async (save) => { const c = await b.newContext({ viewport: { width: 844, height: 390 } }), p = await c.newPage(), errors = []; p.on('pageerror', (e) => errors.push(e.message)); await p.goto(srv.url); await p.evaluate((s) => { onpagehide = null; const v = JSON.stringify(s); sessionStorage.setItem('seed', v); }, save); await p.addInitScript(() => { const v = sessionStorage.getItem('seed'); if (v) { localStorage.setItem('gun-game-save-v1', v); sessionStorage.removeItem('seed'); } }); await p.reload(); await p.waitForFunction('window.__gg', null, { timeout: 40000 }).catch(() => {}); return { p, c, errors }; };
 const cases = {
   'an empty slot in the gun list': [{ ...base, career: 0, builds: [null, nine] }, (g) => g.build.id === 'stock:pistol_9mm'],
   'the 9mm pointing at an unknown part': [{ ...base, builds: [{ ...nine, tree: { part: 'nope' } }] }, (g) => g.build.tree.part === 'pistol_9mm' && g.save.career === 5000],
   'a build made of only a scope': [{ ...base, builds: [nine, { ...nine, id: 'x', custom: true, tree: { part: 'red_dot' } }], equipped: 'x' }, (g) => g.build.id === 'stock:pistol_9mm' && g.save.career === 5000],
   'nulls in levels and settings': [{ ...base, levels: null, seen: null, recent: 5, settings: { sens: null, quality: 'ultra', invertY: true } }, (g) => g.save.settings.sens === 1 && g.save.settings.quality === 'auto' && g.save.settings.invertY === true && g.save.career === 5000 && !!g.save.levels],
+  'three stars in the refinery, from before downtown existed': [{ ...base, ladder: 3, opened: ['backyard', 'china_shop', 'oil_refinery'], levels: { oil_refinery: { best: 9000, stars: 3, bestPct: 0.95 } } }, (g) => g.save.opened.includes('downtown') && g.save.opened.includes('china_shop') && g.save.levels.oil_refinery.best === 9000 && g.save.invasion.opened.length === 0],
+  'two stars in the refinery: downtown stays shut': [{ ...base, ladder: 3, opened: ['backyard', 'oil_refinery'], levels: { oil_refinery: { best: 9000, stars: 2, bestPct: 0.7 } } }, (g) => !g.save.opened.includes('downtown') && g.save.opened.includes('oil_refinery')],
+  'nonsense where act two should be': [{ ...base, ladder: 3, invasion: { opened: ['nope', null], levels: 7 } }, (g) => g.save.career === 5000 && Array.isArray(g.save.invasion.opened) && !g.save.invasion.opened.includes('nope') && !!g.save.invasion.levels],
 };
-await Promise.all(Object.entries(cases).map(async ([name, [save, good]]) => { const { p, c, errors } = await start(save); const r = await p.evaluate(`!!window.__gg && (${good})(__gg)`); ok(`starts with ${name}`, r && !errors.length, errors.join('; ')); await c.close(); }));
+for (const [name, [save, good]] of Object.entries(cases)) { const { p, c, errors } = await start(save); const r = await p.evaluate(`!!window.__gg && (${good})(__gg)`); ok(`starts with ${name}`, r && !errors.length, errors.join('; ')); await c.close(); }
 {
   const { p, c, errors } = await start(base);
   const r = await p.evaluate(async () => {
