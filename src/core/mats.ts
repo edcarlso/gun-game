@@ -16,7 +16,7 @@ export type MatId =
   | 'ceramic'   // glazed porcelain
   | 'rubber'
   | 'glass'     // transparent, tinted by colour
-  | 'glow';     // unlit emissive (blooms). Colours may exceed 1.
+  | 'glow';     // unlit emissive. Colours may exceed 1.
 
 export const mats: Record<MatId, THREE.Material> = {
   steel: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.95, roughness: 0.34 }),

@@ -237,7 +237,7 @@ export function tiles(g: CanvasRenderingContext2D, px: number, m: number, size: 
 export const beamMat = (color: number, k: number) => { const m = new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }); m.color.multiplyScalar(k); return m; };
 /** Colour a geometry white where f(x,y,z)=1 and black where 0. */
 export function fade(g: THREE.BufferGeometry, f: (x: number, y: number, z: number) => number) {
-  const p = g.attributes.position!, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.fill(Math.min(1, Math.max(0, f(p.getX(i), p.getY(i), p.getZ(i)))), i * 3, i * 3 + 3);
+  const p = g.attributes.position!, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const v = f(p.getX(i), p.getY(i), p.getZ(i)); c.fill(v > 0 ? Math.min(1, v) : 0 /* a hair below the floor ** 1.5 is not a number */, i * 3, i * 3 + 3); }
   g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
 }
 

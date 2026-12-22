@@ -13,13 +13,13 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quatern
 /** Fires every weapon in the current contraption. Yes, all of them. */
 export class Gunner {
   slots: Slot[] = []; group: FireGroup = 'all'; heat = 0; reloading = false;
-  private prev = false; private prevAlt = false; private spinLoop: LoopHandle | null = null; private flameLoop: LoopHandle | null = null; private brrtLoop: LoopHandle | null = null; private turn: 'right' | 'left' = 'right'; private reloadToken = 0; private idle = 0;
+  private prev = false; private prevAlt = false; private spinLoop: LoopHandle | null = null; private flameLoop: LoopHandle | null = null; private brrtLoop: LoopHandle | null = null; private turn: 'right' | 'left' = 'right'; private reloadToken = 0; private idle = 0; private spent = 0;
   /** Rounds left in guns that are put away. Swapping is not a reload. */
   private stash = new Map<string, number>(); private shotHit = 0;
   constructor(private e: Engine, private fx: FxApi, private audio: AudioApi, private vm: ViewModelApi, private hooks: GunnerHooks) {}
 
   setGuns(right: BuiltGun, left: BuiltGun | null) {
-    this.stopLoops(); this.reloading = false; this.reloadToken++; this.idle = 0; for (const s of this.slots) this.stash.set(s.key, s.ammo);
+    this.stopLoops(); this.reloading = false; this.reloadToken++; this.idle = this.spent = 0; for (const s of this.slots) this.stash.set(s.key, s.ammo);
     this.slots = (left ? [['right', right], ['left', left]] as const : [['right', right]] as const).flatMap(([hand, gun]) => gun.weapons.map((mw, i): Slot => {
       const key = `${gun.build.id}|${hand}|${mw.path}|${mw.def.id}`, ammo = Math.min(this.stash.get(key) ?? mw.stats.magSize, mw.stats.magSize);
       gun.setAmmo(i, ammo); gun.setSpin(i, 0); return { hand, gun, i, mw, ammo, cd: 0, spin: 0, burst: 0, dry: 0, key, under: i > 0 && !!mw.def.underslung };
@@ -33,9 +33,9 @@ export class Gunner {
   private active(s: Slot) { return !s.under && (this.group === 'all' || (this.group === 'main' ? s.i === 0 : s.i > 0)); }
   cycleGroup() { if (this.mounted) this.group = this.group === 'all' ? 'main' : this.group === 'main' ? 'mounted' : 'all'; return this.group; }
 
-  reload(only?: number) {
+  reload(only?: number | ReadonlySet<number>) {
     if (this.reloading || !this.slots.length) return;
-    const need = [...new Set(this.slots.filter((s) => (only === undefined || s.i === only) && s.ammo < s.mw.stats.magSize).map((s) => s.i))].sort((a, b) => a - b); if (!need.length) return;
+    const need = [...new Set(this.slots.filter((s) => (only === undefined || (typeof only === 'number' ? s.i === only : only.has(s.i))) && s.ammo < s.mw.stats.magSize).map((s) => s.i))].sort((a, b) => a - b); if (!need.length) return;
     this.reloading = true; const token = ++this.reloadToken; this.stopLoops();
     const name = this.vm.reload(need, 1, (i) => {
       if (token !== this.reloadToken) return;
@@ -76,6 +76,10 @@ export class Gunner {
     // Finger off and the main gun or the launcher is empty: get on with it. Never while something is still firing.
     const root = this.slots.every((s) => s.i > 0 || s.ammo <= 0), tube = this.slots.find((s) => s.under && s.ammo <= 0);
     this.idle = (empty || root || tube) && !fire && !alt && !this.reloading && !this.vm.busy ? this.idle + dt : 0; if (this.idle > (empty ? 0.45 : 0.8)) { this.idle = 0; this.reload(empty || root ? undefined : tube!.i); }
+    // A passenger that has run dry gets seen to between bursts, however much the main gun has left: nobody should empty a minigun to reload one nuke.
+    const dry = !empty && !root && this.slots.some((s) => s.i > 0 && !s.under && this.active(s) && s.ammo <= 0);
+    this.spent = dry && !this.reloading && !this.vm.busy ? this.spent + dt * (fire || alt ? 0.25 : 1) : 0;
+    if (this.spent > 0.8 && !fire && !alt) { this.spent = 0; this.reload(new Set(this.slots.filter((s) => s.i > 0 && !s.under && s.ammo <= 0).map((s) => s.i))); }
     if (anySpin > 0.03) { this.spinLoop ??= this.audio.loop('minigun_spin', { gain: 0.6 }); this.spinLoop.set({ pitch: 0.4 + anySpin * 0.8, gain: anySpin * 0.6 }); } else if (this.spinLoop) { this.spinLoop.stop(); this.spinLoop = null; }
     if (brrt) this.brrtLoop ??= this.audio.loop('gau8', { gain: 1 }); else if (this.brrtLoop) { this.brrtLoop.stop(); this.brrtLoop = null; }
     if (flaming) this.flameLoop ??= this.audio.loop('flame', { gain: 0.9 }); else if (this.flameLoop) { this.flameLoop.stop(); this.flameLoop = null; }
