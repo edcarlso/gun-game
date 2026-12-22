@@ -26,5 +26,5 @@ export const ROCKET: RobotDef = {
   id: 'bot_rocket', name: 'Return to Sender', value: 60, hp: 14, material: 'metal', mass: 12, counts: false, bot: { weight: 0, r: 0.2, h: 0.3, speed: 9, stagger: Infinity, knock: 0 },
   model: () => new Sculpt().cyl(['paint', '#7a2230'], 0.1, 0.1, 0.62, undefined, 'z', 10).cone(['paint', '#e8e2d2'], 0.1, 0.24, { p: [0, 0, 0.43], r: [Math.PI / 2, 0, 0] }).box(['gunmetal', '#5a5f66'], 0.44, 0.015, 0.18, { p: [0, 0, -0.24] }).box(['gunmetal', '#5a5f66'], 0.015, 0.44, 0.18, { p: [0, 0, -0.24] }).sphere(['glow', '#ffb347'], 0.09, { p: [0, 0, -0.34] }, 8).build(),
   colliders: [{ k: 'ball', r: 0.3 }], // generous: hitting one should feel clever, not lucky
-  onDestroy(p, _h, w) { w.explode(p.center, { style: 'he', radius: 2.6, damage: 160, force: 7 }); return true; },
+  onDestroy(p, _h, w) { w.explode(p.center, { style: 'rocket', radius: 2.6, damage: 160, force: 7 }); return true; },
 };

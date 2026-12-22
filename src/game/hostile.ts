@@ -57,9 +57,9 @@ export class Hostile {
       // Turns only so fast, and gives up close in: a step to the side beats it.
       if (far > 2.5) { const a = _d.angleTo(_t), k = a > 1e-3 ? Math.min(1, (m.homing * dt) / a) : 1; _d.lerp(_t, k).normalize(); } const sp = Math.min(m.speed, m.v.length() + m.speed * 1.2 * dt), len = sp * dt; m.v.copy(_d).multiplyScalar(sp);
       const h = w.raycast(p.pos, _d, len + 0.15, undefined, SOLID | GROUP.LIGHT), hit = this.grazes(p.pos, _d, len, 0.6) >= 0;
-      if (h || hit || m.life <= 0) { const at = (h && !hit ? h.point.addScaledVector(h.normal, 0.1) : p.pos.clone().addScaledVector(_d, len)); this.lose(m); w.vanish(p); w.explode(at, { style: at.distanceTo(eye) < 6 ? 'small' : 'he', /* a big flash in his face is a white screen, six times a salvo */ radius: m.radius, damage: 260, force: 9, hurt: m.dmg, by: m.by }); continue; }
+      if (h || hit || m.life <= 0) { const at = (h && !hit ? h.point.addScaledVector(h.normal, 0.1) : p.pos.clone().addScaledVector(_d, len)); this.lose(m); w.vanish(p); w.explode(at, { style: 'rocket', radius: m.radius, damage: 260, force: 9, hurt: m.dmg, by: m.by }); continue; }
       p.pos.addScaledVector(_d, len); p.quat.setFromUnitVectors(Z, _d); w.place(p); w.mech.draw(p); m.loop.set({ pos: p.pos, gain: 0.5 });
-      if ((m.puff -= dt) <= 0) { m.puff = 0.06; w.fx.smoke(p.pos, _t.set(rand(-0.3, 0.3), 0.4, rand(-0.3, 0.3)), 0.42, 0xb8b8b8, 1.3); w.fx.flame(p.pos, _t.copy(m.v).multiplyScalar(-0.2), 0.2); }
+      if ((m.puff -= dt) <= 0) { m.puff = 0.07; w.fx.smoke(p.pos, _t.set(rand(-0.2, 0.2), 0.3, rand(-0.2, 0.2)), 0.2, 0xb8b8b8, 0.6); /* thin: eight of these in a row hid whoever fired them, for as long as you were meant to shoot him */ w.fx.flame(p.pos, _t.copy(m.v).multiplyScalar(-0.2), 0.2); }
     }
   }
   private lose(m: Missile) { const i = this.missiles.indexOf(m); if (i >= 0) this.missiles.splice(i, 1); m.loop.stop(); }
