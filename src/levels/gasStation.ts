@@ -8,7 +8,7 @@ import { cactus, mesa, powerLine, ridge, rock, stockShelf, grass } from './scene
 type Item = readonly [PropId, number?];
 const RED: Surf = ['paint', '#d8342b'], CREAM: Surf = ['paint', '#f3dfb6'], TEAL: Surf = ['paint', '#1f9c94'], STEEL: Surf = ['steel', '#b9bec4'], DARK: Surf = ['matte', '#2b2a30'];
 
-/** Brighter than white, so only the tubes themselves bloom on 'high'. */
+/** Brighter than white, so tubes stay white under tone mapping. */
 const NEON: Surf = ['glow', new Color(2.6, 0.75, 0.22) as never];
 
 function canopy(st: Stage) {

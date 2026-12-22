@@ -7,7 +7,7 @@ export type RGB = readonly [number, number, number];
 export interface Style {
   spr: number; n: number;            // sprite index, random variants
   s0: number; s1: number; grow: number; // size over life; grow<1 = fast start
-  c0: RGB; c1: RGB;                  // colour over life, multiplied by tint. >1 blooms
+  c0: RGB; c1: RGB;                  // colour over life, multiplied by tint. >1 burns to white
   a: number; fin: number; fout: number; // alpha, fade-in end, fade-out start (fractions of life)
   add: number;                       // 0 = alpha blended, 1 = additive
   heat: number; cool: number;        // fire ramp: starting heat (-1 = extra soft smoke, no fire), life fraction at which it is all smoke

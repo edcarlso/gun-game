@@ -13,14 +13,14 @@ try {
   for (const [i, id] of (await p.evaluate(() => __gg.levels.map((l) => l.id))).entries()) {
     const before = errors.length, r = await p.evaluate(([id, i]) => {
       const g = __gg, out = {}, run = (n) => { for (let k = 0; k < n && g.state === 'playing'; k++) g.step(1 / 60, false); }, s = g.save.builds;
-      g.equip(s[(i * 4) % s.length].id); g.input.touch = true; g.play(id, i % 2 ? 'free' : 'rampage'); run(10); out.playing = g.state === 'playing';
+      g.equip(s[(i * 4) % s.length].id); g.input.touch = true; g.play(id, i % 2 ? 'free' : 'rampage'); run(10); out.finite = true; g.world.scene.traverse((o) => { for (const k in o.geometry?.attributes ?? {}) for (const v of o.geometry.attributes[k].array ?? []) if (!Number.isFinite(v)) { out.finite = false; return; } }); out.playing = g.state === 'playing';
       g.input.fire = g.input.alt = true; for (let k = 0; k < 12; k++) { g.input.lookX = k < 6 ? 0.05 : -0.05; run(6); } g.input.fire = g.input.alt = false; out.shots = g.shots; run(20);
       const was = g.save.equipped; g.input.queue.push('next'); run(2); out.swapped = g.save.equipped !== was; run(40);
       /* a blast can leave the game in slow motion, so wait for the new gun to come up */ for (let k = 0; k < 240 && g.vm.busy; k++) run(1); out.up = !g.vm.busy; g.input.fire = true; run(20); g.input.fire = false; run(5); g.input.queue.push('reload'); let saw = false; for (let k = 0; k < 40; k++) { run(1); saw ||= g.gunner.reloading; } out.reloaded = saw; run(60); g.step(1 / 60, true);
       g.input.queue.push('gunsmith'); g.step(1 / 60, false); out.smith = g.state === 'gunsmith'; for (let k = 0; k < 5; k++) g.step(1 / 60, k === 4); g.closeGunsmith(); out.back = g.state === 'playing'; run(5);
       g.finish(); g.step(1 / 60, false); out.done = g.state === 'results' && !!document.querySelector('.screen.results')?.offsetParent; return out;
     }, [id, i]);
-    ok(id, r.playing && r.shots > 0 && r.swapped && r.reloaded && r.smith && r.back && r.done && errors.length === before, JSON.stringify(r) + errors.slice(before).join('\n'));
+    ok(id, r.playing && r.finite && r.shots > 0 && r.swapped && r.reloaded && r.smith && r.back && r.done && errors.length === before, JSON.stringify(r) + errors.slice(before).join('\n'));
   }
   await p.evaluate(() => __gg.toMenu()); await p.waitForTimeout(300); ok('something was destroyed', await p.evaluate(() => __gg.save.destroyed > 0)); ok('no page errors', !errors.length, errors.slice(0, 3).join('\n'));
 } catch (e) { ok('ran to the end', false, `${e.message}\n${errors.join('\n')}`); }

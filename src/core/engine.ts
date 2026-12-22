@@ -1,8 +1,4 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Quality, SkyDef } from './types';
 import { clamp, DEG } from './math';
@@ -32,8 +28,6 @@ export class Engine {
   quality: Quality = 'medium';
   roomEnv!: THREE.Texture;
   private pmrem!: THREE.PMREMGenerator;
-  private composer: EffectComposer | null = null;
-  private worldPass!: RenderPass; private vmPass!: RenderPass; private bloom!: UnrealBloomPass;
   private vmSun: THREE.DirectionalLight; private vmHemi: THREE.HemisphereLight;
   private sky: THREE.Mesh | null = null; private sun: THREE.DirectionalLight | null = null; private sunDir = new THREE.Vector3(0.4, 1, 0.3);
   private envRT: THREE.WebGLRenderTarget | null = null; private room: THREE.WebGLRenderTarget | null = null; private skyFor: [THREE.Scene, SkyDef, boolean] | null = null;
@@ -61,7 +55,7 @@ export class Engine {
     addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe(canvas);
     // After three's own handlers, which rebuild its state. Rendered textures are gone for good and have to be drawn again.
     canvas.addEventListener('webglcontextlost', () => this.onLost?.());
-    canvas.addEventListener('webglcontextrestored', () => { this.composer?.dispose(); this.composer = null; this.bakeRoom(); if (this.skyFor) this.bakeSky(...this.skyFor); this.lastScene = null; this.onRestored?.(); });
+    canvas.addEventListener('webglcontextrestored', () => { this.bakeRoom(); if (this.skyFor) this.bakeSky(...this.skyFor); this.lastScene = null; this.onRestored?.(); });
     this.resize();
   }
   /**
@@ -80,7 +74,6 @@ export class Engine {
   }
   setQuality(q: Quality) {
     this.quality = q; this.scale = 1; this.trial = null; this.slow = this.fast = this.struggle = this.calm = 0; this.fps = 60;
-    this.composer?.dispose(); this.composer = null;
     if (this.sun) this.setupShadow(this.sun);
     this.resize();
   }
@@ -89,9 +82,9 @@ export class Engine {
     const w = (this.w = Math.max(1, this.canvas.clientWidth || innerWidth)), h = (this.h = Math.max(1, this.canvas.clientHeight || innerHeight)), q = this.quality, phone = this.coarse;
     // A phone at 1x is mush, at 3x a furnace: allow 2x but budget the pixels.
     const cap = q === 'high' ? 2 : q === 'medium' ? (phone ? 2 : 1.5) : phone ? 1.4 : 1, budget = q === 'high' ? 8e6 : q === 'medium' ? (phone ? 1.4e6 : 3.5e6) : phone ? 0.65e6 : 1.5e6;
-    const dpr = Math.max(0.6, Math.min(devicePixelRatio || 1, cap, Math.sqrt(budget / (w * h))) * this.scale), key = `${w},${h},${dpr.toFixed(3)}`;
+    // High on a plain 1x monitor draws 1.5x and scales down: cleaner edges are the point of it. `scale` takes it back if the GPU cannot keep up.
+    const dpr = Math.max(0.6, Math.min(q === 'high' && !phone ? Math.max(1.5, devicePixelRatio || 1) : devicePixelRatio || 1, cap, Math.sqrt(budget / (w * h))) * this.scale), key = `${w},${h},${dpr.toFixed(3)}`;
     this.dpr = dpr; if (key !== this.sized) { this.sized = key; this.renderer.setDrawingBufferSize(w, h, dpr); }
-    if (this.composer) { this.composer.setPixelRatio(this.dpr); this.composer.setSize(w, h); }
     this.vmCamera.aspect = w / h; this.vmCamera.fov = w < h ? 64 : 55; this.vmCamera.updateProjectionMatrix();
     this.applyFov(); this.onResize?.(w, h);
   }
@@ -128,21 +121,10 @@ export class Engine {
   }
   /** Compile every shader both scenes need without drawing. Resolves when the first frame can be drawn without a stall. */
   async warm(scene: THREE.Scene) {
-    const r = this.renderer; if (this.quality === 'high') this.compose(scene, this.camera);
-    r.setRenderTarget(this.composer?.renderTarget1 ?? null); // tone mapping is baked into the programs, and differs per target
-    const jobs = [r.compileAsync(scene, this.camera), r.compileAsync(this.vmScene, this.vmCamera)]; r.setRenderTarget(null);
+    const r = this.renderer;
+    r.setRenderTarget(null);
+    const jobs = [r.compileAsync(scene, this.camera), r.compileAsync(this.vmScene, this.vmCamera)];
     await Promise.race([Promise.all(jobs), new Promise((ok) => setTimeout(ok, 6000))]);
-  }
-  private compose(scene: THREE.Scene, camera: THREE.Camera) {
-    if (this.composer) return; const rt = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, samples: 4 });
-    this.composer = new EffectComposer(this.renderer, rt); this.composer.setPixelRatio(this.dpr); this.composer.setSize(this.w, this.h);
-    this.worldPass = new RenderPass(scene, camera); this.vmPass = new RenderPass(this.vmScene, this.vmCamera); this.vmPass.clear = false; this.vmPass.clearDepth = true;
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(this.w / 2, this.h / 2), 0.5, 0.5, 1.3);
-    // Glow by how far a pixel is above the threshold, not all or nothing: sunlit porcelain sits at 1.1 and used to fog the whole china shop.
-    // The cap keeps a one-pixel glint (they reach 130) from lighting up half the screen.
-    this.bloom.materialHighPassFilter.fragmentShader = `uniform sampler2D tDiffuse; uniform float luminosityThreshold; varying vec2 vUv;
-      void main(){ vec3 c = min(texture2D(tDiffuse, vUv).rgb, vec3(64.)); float l = dot(c, vec3(.299,.587,.114)); gl_FragColor = vec4(c * clamp(l - luminosityThreshold, 0., 3.) / max(l, 1e-3), 1.); }`;
-    for (const p of [this.worldPass, this.vmPass, this.bloom, new OutputPass()]) this.composer.addPass(p);
   }
   /** Keep shadows centred on the player; swing viewmodel light as they turn. */
   follow(p: THREE.Vector3, yaw: number) {
@@ -164,14 +146,9 @@ export class Engine {
     // Phones redraw the shadow map every other frame; the map keeps its own matrix, so shadows trail by 16 ms instead of tearing.
     r.shadowMap.autoUpdate = this.quality === 'high' || !this.coarse; if (scene !== this.lastScene || ++this.frameNo % 2 === 0) r.shadowMap.needsUpdate = true; this.lastScene = scene;
     const vm = withVm && !this.hideVm;
-    if (this.quality === 'high') {
-      this.compose(scene, camera);
-      this.worldPass.scene = scene; this.worldPass.camera = camera as THREE.PerspectiveCamera; this.vmPass.enabled = vm;
-      this.composer!.render(dt);
-    } else {
-      r.setRenderTarget(null); r.clear(); r.render(scene, camera);
-      if (vm) { r.clearDepth(); r.render(this.vmScene, this.vmCamera); }
-    }
+    // No bloom pass on purpose: it hazed bright rooms and dulled the fire. 'high' is the same picture, cleaner.
+    r.setRenderTarget(null); r.clear(); r.render(scene, camera);
+    if (vm) { r.clearDepth(); r.render(this.vmScene, this.vmCamera); }
   }
   /** Drop resolution when the frame rate suffers; recover slowly. */
   adapt(dt: number) {

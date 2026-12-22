@@ -62,7 +62,7 @@ Object.assign(window, {
     }
     t.sort((a, b) => a - b); return { median: t[120], p95: t[228], max: t[239] };
   },
-  /** One effect full screen through the high quality (bloom) path. */
+  /** One effect full screen through the high quality path. */
   __one(id: string, t: number, o: { dark?: boolean; q?: 'low' | 'medium' | 'high' } = {}) {
     const s = lit[+!!o.dark]!; s.add(host); r.setScissorTest(false); eng.setQuality(o.q ?? 'high'); fx.setQuality(o.q ?? 'high'); const e = make(id); fx.clear(); eng.camera.position.set(...e.cam); eng.camera.lookAt(...e.at); eng.camera.updateMatrixWorld(); fx.update(0, eng.camera);
     step(Math.max(1, Math.round(t * 60)), eng.camera, e.go(), 0); eng.render(s, eng.camera, true, 0.016);
