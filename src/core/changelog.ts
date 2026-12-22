@@ -1,0 +1,22 @@
+/** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
+export interface Release { v: string; title: string; items: [name: string, what: string][] }
+export const RELEASES: Release[] = [
+  { v: '1.5.2', title: 'NOW WITH PAPERWORK', items: [
+    ['This list', 'After an update, the game tells you what changed. You can read it again any time in Settings.'],
+  ] },
+  { v: '1.5.1', title: 'WE FIXED THE LIGHTS', items: [
+    ['Balloon factory', 'No more black boxes and white fog on computers.'],
+    ['High quality', 'Now actually looks better: cleaner edges, sharper shadows, no haze.'],
+    ['Guns on guns', 'Mounted guns that run dry reload as soon as you let go of the trigger. Yes, including the nukes.'],
+  ] },
+  { v: '1.5', title: 'THE GUN SHOP IS OPEN', items: [
+    ['Gun shop', 'Spend your money on the guns you want, one copy at a time. Guns you already earned are still yours.'],
+    ['Four new places', 'Museum, aquarium, balloon factory and oil refinery. All of them breakable.'],
+    ['Three stars', 'Wreck nearly everything and the next place opens right away.'],
+    ['Mini nuke', 'Flies straight, like a rocket.'],
+    ['More to break', 'The giant boot and tires at the gas station, and the stands in the piñata plaza.'],
+  ] },
+];
+const num = (v: string) => { const [a = 0, b = 0, c = 0] = v.split('.').map(Number); return a * 1e6 + b * 1e3 + c; };
+/** Releases after `from`, up to and including `to`. */
+export const releasesBetween = (from: string, to: string) => RELEASES.filter((r) => num(r.v) > num(from) && num(r.v) <= num(to));
