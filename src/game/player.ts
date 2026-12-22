@@ -24,7 +24,7 @@ export class Player {
     let mx = i.moveX, my = i.moveY; const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
     const tx = (mx * c - my * s) * sp, tz = (-mx * s - my * c) * sp, a = this.grounded ? 14 : 4;
     this.vel.x = damp(this.vel.x, tx, a, dt); this.vel.z = damp(this.vel.z, tz, a, dt);
-    if (this.grounded && i.jump) { this.vel.y = 5.2; this.grounded = false; } else this.vel.y -= 13 * dt;
+    this.vel.y -= 13 * dt;
     this.ctl.computeColliderMovement(this.col, { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt });
     const m = this.ctl.computedMovement(), g = this.ctl.computedGrounded();
     if (g && !this.grounded && this.vel.y < -3) { this.dip.kick(this.vel.y * 0.25); this.onLand?.(); }

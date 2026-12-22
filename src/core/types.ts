@@ -391,7 +391,7 @@ export interface SaveData {
 export interface InputState {
   moveX: number; moveY: number;          // -1..1, +y = forward
   lookX: number; lookY: number;          // radians since last consume
-  fire: boolean; alt: boolean /* under-barrel launcher */; aim: boolean; jump: boolean; sprint: boolean;
+  fire: boolean; alt: boolean /* under-barrel launcher */; aim: boolean; sprint: boolean;
   /** Edge-triggered actions, drained each frame. */
   queue: InputAction[];
   touch: boolean;                        // last used input was touch

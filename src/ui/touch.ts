@@ -3,10 +3,10 @@ import { icon, type IconName } from './icons';
 import { attrs, h } from './dom';
 import { gunImg } from './thumbs';
 
-type Btn = 'fire' | 'fire2' | 'alt' | 'aim' | 'reload' | 'jump' | 'stance' | 'swap' | 'flourish' | 'group' | 'pause';
+type Btn = 'fire' | 'fire2' | 'alt' | 'aim' | 'reload' | 'stance' | 'swap' | 'flourish' | 'group' | 'pause';
 type Role = 'move' | 'look' | Btn;
 interface Ptr { role: Role; x: number; y: number; t: number; ox: number; oy: number }
-const DEFS: [Btn, IconName, string, string?][] = [['fire', 'fire', 'Fire'], ['fire2', 'fire', 'Fire'], ['alt', 'grenade', 'Launcher', 'BOOM'], ['aim', 'aim', 'Aim', 'AIM'], ['reload', 'reload', 'Reload', 'LOAD'], ['jump', 'jump', 'Jump', 'JUMP'], ['swap', 'swap', 'Swap gun', 'SWAP'], ['stance', 'hand', 'Change grip', 'GRIP'], ['flourish', 'spin', 'Show off'], ['group', 'group', 'Choose guns', 'ALL'], ['pause', 'pause', 'Pause']];
+const DEFS: [Btn, IconName, string, string?][] = [['fire', 'fire', 'Fire'], ['fire2', 'fire', 'Fire'], ['alt', 'grenade', 'Launcher', 'BOOM'], ['aim', 'aim', 'Aim', 'AIM'], ['reload', 'reload', 'Reload', 'LOAD'], ['swap', 'swap', 'Swap gun', 'SWAP'], ['stance', 'hand', 'Change grip', 'GRIP'], ['flourish', 'spin', 'Show off'], ['group', 'group', 'Choose guns', 'ALL'], ['pause', 'pause', 'Pause']];
 /** Holding one of these and dragging still turns the camera. */
 const DRAGS = new Set<Role>(['look', 'fire', 'fire2', 'alt', 'aim']);
 const R = 54, DEAD = 0.14, HOLD_MS = 360;
@@ -37,7 +37,7 @@ export function createTouch(game: GameApi) {
     try { layer.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
     const p: Ptr = { role, x: e.clientX, y: e.clientY, t: e.timeStamp, ox: e.clientX, oy: e.clientY }; ptrs.set(e.pointerId, p); if (id) b[id].classList.add('dn');
     if (role === 'move') { joy = p; base.classList.add('on'); base.style.translate = `${p.ox}px ${p.oy}px`; stick(p); }
-    else if (role === 'fire' || role === 'fire2') { fires++; input.fire = true; } else if (role === 'alt') input.alt = true; else if (role === 'aim') setAim(!input.aim); else if (role === 'jump') input.jump = true;
+    else if (role === 'fire' || role === 'fire2') { fires++; input.fire = true; } else if (role === 'alt') input.alt = true; else if (role === 'aim') setAim(!input.aim);
     else if (role === 'reload' || role === 'stance' || role === 'flourish' || role === 'pause') { push(role); buzz(8); } else if (role === 'group') { push('firegroup'); buzz(8); }
     else if (role === 'swap') { clearTimeout(hold); hold = window.setTimeout(() => { hold = 0; if (p.role === 'swap' && ptrs.has(e.pointerId)) { openQuick(); buzz(15); } }, HOLD_MS); }
   }
@@ -47,7 +47,7 @@ export function createTouch(game: GameApi) {
   }
   function up(e: PointerEvent) {
     const p = ptrs.get(e.pointerId); if (!p) return; ptrs.delete(e.pointerId); if (p.role !== 'move' && p.role !== 'look') b[p.role].classList.remove('dn');
-    if (p.role === 'move') endStick(); else if (p.role === 'fire' || p.role === 'fire2') { fires = Math.max(0, fires - 1); if (!fires) input.fire = false; } else if (p.role === 'alt') input.alt = false; else if (p.role === 'jump') input.jump = false;
+    if (p.role === 'move') endStick(); else if (p.role === 'fire' || p.role === 'fire2') { fires = Math.max(0, fires - 1); if (!fires) input.fire = false; } else if (p.role === 'alt') input.alt = false;
     else if (p.role === 'swap' && hold) { clearTimeout(hold); hold = 0; if (e.type === 'pointerup') { push('next'); buzz(8); } }
   }
   layer.addEventListener('pointerdown', down); layer.addEventListener('pointermove', move); layer.addEventListener('pointerup', up); layer.addEventListener('pointercancel', up);
@@ -58,7 +58,7 @@ export function createTouch(game: GameApi) {
     quick.replaceChildren(...game.save.builds.map((g, i) => { const e = h('button', `qk ${g.id === game.save.equipped ? 'on' : ''}`, gunImg(g), h('span', '', g.name)); e.type = 'button'; e.onclick = () => { push({ slot: i }); closeQuick(); }; return e; })); quick.hidden = false; quick.querySelector('.on')?.scrollIntoView({ block: 'center' });
   }
   const closeQuick = () => { quick.hidden = true; quick.replaceChildren(); };
-  function reset() { ptrs.clear(); fires = 0; clearTimeout(hold); hold = 0; endStick(); input.fire = input.alt = input.jump = false; setAim(false); for (const e of Object.values(b)) e.classList.remove('dn'); closeQuick(); }
+  function reset() { ptrs.clear(); fires = 0; clearTimeout(hold); hold = 0; endStick(); input.fire = input.alt = false; setAim(false); for (const e of Object.values(b)) e.classList.remove('dn'); closeQuick(); }
 
   let alt = false, grp = false, low = false, aim = false, mode = '';
   function update(s: HudState) {
