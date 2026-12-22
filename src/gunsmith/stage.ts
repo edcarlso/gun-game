@@ -3,6 +3,7 @@ import type { AudioApi, BuiltGun, GunBuild, LoopHandle, SocketInstance } from '.
 import { clamp, damp, ease, Spring } from '../core/math';
 import { buildGun } from '../guns';
 import { buildShop, buildTurntable, Flashes, glowTex, Sparks } from './shop';
+import { carries, GLORY } from '../guns/perks';
 
 interface Fly { items: { o: THREE.Object3D; rest: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3; out: THREE.Vector3; dist: number }[]; t: number; delay: number; mount: THREE.Object3D }
 interface Shed { o: THREE.Object3D; v: THREE.Vector3; w: THREE.Vector3; t: number; gun: BuiltGun; s: THREE.Vector3 }
@@ -106,7 +107,7 @@ export class Stage {
       if (!want) return; any = true; if (st.spinup && s.spin < 0.95) return; if (st.sound === 'gau8') brrt = true; if (st.projectile === 'flame') flame = true; if (s.cd > 0) return;
       s.cd = Math.max(60 / st.rpm, 0.034); if (s.left > 0) s.left--; g.cycle(i); const mz = w.built.muzzles ?? [], m = mz[s.left % Math.max(1, mz.length)] ?? w.group; m.getWorldPosition(_v); _n.set(0, 0, -1).applyQuaternion(m.getWorldQuaternion(_q));
       if (st.projectile === 'flame') this.sparks.burst(_v, 5, 0.35, 0xff7a1a, _n.clone().multiplyScalar(2.4));
-      else { this.flashes.fire(m, st.flash * (w.suppressed ? 0.3 : 1)); this.flashLight.position.copy(_v); this.flashLight.intensity = Math.min(26, 4 + st.flash * 4); this.sparks.burst(_v, 3, 0.5, st.tracer, _n.clone().multiplyScalar(2)); }
+      else { const usa = carries(g.build.tree, 'flag_usa'); this.flashes.fire(m, st.flash * (w.suppressed ? 0.3 : 1), usa ? GLORY : undefined); this.flashLight.position.copy(_v); this.flashLight.intensity = Math.min(26, 4 + st.flash * 4); this.sparks.burst(_v, 3, 0.5, usa ? GLORY[s.left % 3]! : st.tracer, _n.clone().multiplyScalar(2)); }
       if (st.casing !== 'none' && w.built.ejector) { w.built.ejector.getWorldPosition(_v); this.sparks.burst(_v, 1, 0.5, 0xd9942a, _p.set(1, 1.2, 0).applyQuaternion(w.built.ejector.getWorldQuaternion(_q))); }
       if (st.magSize <= 4 || st.projectile === 'rocket') { g.setAmmo(i, 0); s.empty = 0.9; }
       if (sounds++ < 5) this.audio.gun(st.sound, { suppressed: w.suppressed, loudness: w.loudness, gain: i ? 0.6 : 0.9, pitch: 0.96 + Math.random() * 0.08 });

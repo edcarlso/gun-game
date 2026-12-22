@@ -113,6 +113,7 @@ export interface PartDef {
   build(ctx: PartBuildCtx): BuiltPart;
   weapon?: WeaponStats;
   mods?: StatMods;
+  /** What a trinket does for you, in a few words for the shop. The rules themselves live in guns/perks.ts. */ perk?: string;
   /** Relative heft 0.2 (dice) .. 10 (minigun). Drives sway, stance choice. 9mm = 1. */
   weight: number;
   /** 'handgun' fits one hand. 'longarm' two hands. 'heavy' hip-carried (minigun, LMG). 'shoulder' tube on the shoulder. */
@@ -215,8 +216,8 @@ export interface ShatterOpts {
 }
 export interface FxApi {
   /** space 'view' = coordinates in the viewmodel scene; 'world' otherwise. */
-  muzzleFlash(p: THREE.Vector3, dir: THREE.Vector3, size: number, color: number, space: 'view' | 'world'): void;
-  tracer(from: THREE.Vector3, to: THREE.Vector3, color: number, width?: number): void;
+  muzzleFlash(p: THREE.Vector3, dir: THREE.Vector3, size: number, color: number, space: 'view' | 'world', /** Party colours: every piece of the flash takes the next one, and the main part takes `color`. */ kit?: readonly number[]): void;
+  tracer(from: THREE.Vector3, to: THREE.Vector3, color: number, width?: number, /** Solid colour, no white-hot core. */ pure?: boolean): void;
   beam(from: THREE.Vector3, to: THREE.Vector3, color: number, width: number, life: number): void; // straight glowing line
   casing(p: THREE.Vector3, vel: THREE.Vector3, kind: CasingKind): void;
   impact(p: THREE.Vector3, n: THREE.Vector3, m: MaterialKind, power: number): void; // particles + bullet hole decal

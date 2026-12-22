@@ -12,7 +12,7 @@ export type View = { k: 'none' } | { k: 'fit' | 'part' | 'move'; path: string } 
 export const TABS: [PartKind, string][] = [['weapon', 'Guns'], ['mount', 'Mounts'], ['optic', 'Optics'], ['laser', 'Lasers'], ['muzzle', 'Muzzle'], ['mag', 'Mags'], ['grip', 'Grips'], ['stock', 'Stocks'], ['bling', 'Trinkets']];
 const pct = (m: number) => `${m > 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
 
-function chips(d: PartDef) {
+function chips(d: PartDef, s: Smith) {
   const c = el('div', 'gs-chips'), add = (t: string, cls = '') => c.append(el('span', cls, t)), w = d.weapon, m = d.mods, rails = d.sockets.filter((s) => s.type === 'rail').length;
   if (w) { add(w.pellets > 1 ? `${Math.round(w.damage)}×${w.pellets} damage` : `${Math.round(w.damage + (w.splash?.damage ?? 0)).toLocaleString('en-US')} damage`); add(`${Math.round(w.rpm).toLocaleString('en-US')} rpm`); if (w.splash) add('Explosive', 'w'); if (w.incendiary || w.projectile === 'flame') add('Incendiary', 'w'); if (rails) add(rails === 1 ? '1 rail' : `${rails} rails`, 'g'); }
   if (d.kind === 'mount') add(rails === 1 ? '1 raised rail' : `Turns 1 rail into ${rails}`, 'g');
@@ -21,7 +21,7 @@ function chips(d: PartDef) {
     if (m.suppressed) add('Suppressed', 'g'); if (m.incendiary) add('Sets fires', 'w'); if (m.mag) add(`Ammo ×${m.mag}`, 'g'); if (m.spread) add(`Accuracy ${m.spread < 1 ? '+' : '−'}${Math.round(Math.abs(1 / m.spread - 1) * 100)}%`, m.spread < 1 ? 'g' : 'r');
     r(m.recoil, 'Recoil', true); r(m.damage, 'Damage', false); r(m.rpm, 'Fire rate', false); r(m.reload, 'Reload time', true); if (m.loudness && m.loudness > 1.1) add('Louder', 'w');
   }
-  if (d.kind === 'bling') add('Purely decorative'); return c;
+  if (d.perk) add(d.id === 'apple_pie' && !s.game.save.invasion.seen ? 'Good for your health' /* nothing has hurt him yet, and nobody is to say so */ : d.perk, 'g'); else if (d.kind === 'bling') add('Purely decorative'); return c;
 }
 /** Price tag of a purchase: what it costs, whether you have it, and whether the first tap has happened. */
 function tag(s: Smith, need: Need, key: string) {
@@ -30,7 +30,7 @@ function tag(s: Smith, need: Need, key: string) {
 }
 function card(s: Smith, d: PartDef, o: { path?: string; on?: boolean; click: () => void }) {
   const why = o.path === undefined ? null : blockOf(s.cur.tree, d, o.path), img = el('img'); img.alt = ''; img.draggable = false; s.thumbs.part(img, d.id as PartId);
-  const need = why || o.on ? (new Map() as Need) : s.quote(o.path === undefined ? s.withBase(d.id as PartId) : s.withPart(o.path, d.id as PartId)), poor = costOf(need) > s.game.save.cash, spare = s.spare(d.id as PartId), foot = el('div', '', chips(d));
+  const need = why || o.on ? (new Map() as Need) : s.quote(o.path === undefined ? s.withBase(d.id as PartId) : s.withPart(o.path, d.id as PartId)), poor = costOf(need) > s.game.save.cash, spare = s.spare(d.id as PartId), foot = el('div', '', chips(d, s));
   if (why) foot.append(el('div', 'lk', icon('lock'), why.why === 'count' ? 'Twenty-four guns is plenty' : 'Too far out on a limb')); else if (need.size) foot.append(tag(s, need, o.path === undefined ? `base|${d.id}` : `fit|${o.path}|${d.id}`)); else if (spare && spare < Infinity) foot.append(el('div', 'lk own', spare === 1 ? 'You have one spare' : `You have ${spare} spare`));
   const b = btn(`gs-card${why || poor ? ' lock' : ''}${o.on ? ' on' : ''}`, [img, el('div', '', el('h3', 'hd', d.name), el('p', '', d.tagline), foot)], () => { if (why) { s.game.audio.play('dry_fire', { gain: 0.5 }); s.toast('Enough. Even here.'); } else o.click(); });
   if (why || poor) b.setAttribute('aria-disabled', 'true'); return b;
@@ -87,7 +87,7 @@ function part(s: Smith, path: string, top: HTMLElement[], body: HTMLElement) {
   if (twinFree) act('span hot', s.armed === `twin|${path}` ? `Tap again to pay ${money(twinCost)}` : `Mirror to ${/left[^/]*$/.test(path) ? 'right' : /right[^/]*$/.test(path) ? 'left' : 'other'} side${twinCost ? `, ${money(twinCost)}` : ''}`, () => s.mirror(path), 'mirror');
   if (rail && (d.weapon || d.kind === 'mount')) act(`span ${twinFree ? 'acid' : 'hot'}`, d.weapon ? 'Bolt a gun onto this' : 'Put a gun on it', () => s.boltOn(path), 'plus');
   if (path) { act('', 'Swap', () => { s.tab = d.kind; s.go({ k: 'fit', path }); }); act('', 'Move', () => s.go({ k: 'move', path })); act('bad span', 'Take it off', () => s.detach(path)); } else act('span', 'Change base gun', () => s.go({ k: 'base' }));
-  body.append(el('div', 'gs-hero', img), chips(d)); if (path) body.append(el('p', '', d.tagline)); body.append(acts);
+  body.append(el('div', 'gs-hero', img), chips(d, s)); if (path) body.append(el('p', '', d.tagline)); body.append(acts);
   const socks = depthOf(path) < MAX_DEPTH ? d.sockets : []; if (socks.length) body.append(el('div', 'hd gs-sub', 'Its own sockets'));
   for (const k of socks) { const p = path ? `${path}/${k.id}` : k.id, c = node.kids?.[k.id]; body.append(btn(`gs-row${c ? '' : ' empty'}`, [el('b', '', k.label), el('span', '', c ? getPart(c.part).name : 'Empty')], () => { if (!c && k.type === 'rail') s.tab = 'weapon'; s.go({ k: c ? 'part' : 'fit', path: p }); })); }
 }

@@ -9,12 +9,12 @@ const BURST = 45, BURST_RATE = 45;
 
 /** The player's 100 hit points. Only exists where there are robots. */
 export class Health {
-  hp = 100; dead = false; private since = 9; private room = BURST; private beat = 0;
+  hp = 100; dead = false; private since = 9; private room = BURST; private beat = 0; /** Share of every hit that gets through. */ guard = 1;
   readonly hits = Array.from({ length: 4 }, () => ({ a: 0, t: 0, from: new THREE.Vector3() }));
   constructor(private immortal: boolean, private on: { hurt(n: number): void; dead(): void; beat(k: number): void }) {}
   /** Takes what it can. False when nothing got through. */
   hurt(n: number, from: THREE.Vector3): boolean {
-    if (this.dead || !(n > 0)) return false; const take = Math.min(n, this.room); if (take < 0.5) return false; this.room -= take; this.since = 0;
+    if (this.dead || !(n > 0)) return false; const take = Math.min(n * this.guard, this.room); if (take < 0.5) return false; this.room -= take; this.since = 0;
     const h = this.hits.find((x) => x.t > 0 && x.from.distanceToSquared(from) < 4) ?? this.hits.reduce((a, x) => (x.t < a.t ? x : a)); h.from.copy(from); h.t = 1;
     this.hp -= take; if (this.hp <= 0) { this.hp = this.immortal ? 1 : 0; if (!this.immortal) { this.dead = true; this.on.dead(); } } this.on.hurt(take); return true;
   }

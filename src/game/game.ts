@@ -17,6 +17,7 @@ import { Invasion } from './waves';
 import { createAudio } from '../audio';
 import { createFx } from '../fx';
 import { buildGun, getPart } from '../guns';
+import { carries, PIE } from '../guns/perks';
 import { createViewModel } from '../hands';
 import { LEVELS } from '../levels';
 import { INVASIONS } from '../levels/invasion';
@@ -191,7 +192,7 @@ export class Game implements GameApi {
       kill: (p, h) => this.onKill(p, h), armor: () => this.ui.hit('armor'), shake: (a) => { if (this.player && this.state === 'playing') this.player.trauma = Math.min(1.6, this.player.trauma + a * 0.75); },
       slowmo: (t, k) => { if (this.slow.t <= 0) this.slow = { t, k }; }, bonus: (p, label, v) => this.onBonus(p, label, v),
       launch: (k, p, v, s) => this.proj?.add(k, p, v, s),
-      hurt: (n, from, knock) => { const p = this.player, h = this.health; if (this.state !== 'playing' || !p || !h || this.endT >= 0 || !h.hurt(n, from)) return false; if (knock) { const x = p.pos.x - from.x, z = p.pos.z - from.z, q = Math.hypot(x, z) || 1; p.nudge((x / q) * knock, (z / q) * knock); } return true; },
+      hurt: (n, from, knock) => { const p = this.player, h = this.health; if (this.state !== 'playing' || !p || !h || this.endT >= 0) return false; h.guard = carries(this.build.tree, 'apple_pie') ? PIE : 1; if (!h.hurt(n, from)) return false; if (knock) { const x = p.pos.x - from.x, z = p.pos.z - from.z, q = Math.hypot(x, z) || 1; p.nudge((x / q) * knock, (z / q) * knock); } return true; },
       part: (p, z) => this.onPart(p, z), gone: (p) => this.fight?.gone(p), sky: (d, s) => this.sky?.shift(d, s),
     })); w.bounds = l.bounds;
     w.scene.add(this.fxHost); this.engine.applySky(w.scene, sky, indoor); this.sky = new SkyShift(w.scene, sky); this.audio.setSpace(l.space); l.build(w); if (act === 2 && inv) inv.extras?.(w); w.settle();

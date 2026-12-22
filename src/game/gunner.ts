@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import type { Engine } from '../core/engine';
 import type { AudioApi, BuiltGun, FireGroup, FxApi, LoopHandle, MountedWeapon, ViewModelApi } from '../core/types';
 import { clamp, DEG, rand } from '../core/math';
+import { carries, GLORY } from '../guns/perks';
 import type { Debris, PropImpl, RayHit, World } from './world';
 import type { Player } from './player';
 import type { Projectiles } from './projectiles';
 
-interface Slot { hand: 'right' | 'left'; gun: BuiltGun; i: number; mw: MountedWeapon; ammo: number; cd: number; spin: number; burst: number; dry: number; key: string; under: boolean }
+interface Slot { hand: 'right' | 'left'; gun: BuiltGun; i: number; mw: MountedWeapon; ammo: number; cd: number; spin: number; burst: number; dry: number; key: string; under: boolean; /** Old Glory is on it. */ usa: boolean }
 export interface GunnerHooks { hit(kill: boolean): void; shot(): void; style(name: string): void }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 
@@ -15,14 +16,14 @@ export class Gunner {
   slots: Slot[] = []; group: FireGroup = 'all'; heat = 0; reloading = false;
   private prev = false; private prevAlt = false; private spinLoop: LoopHandle | null = null; private flameLoop: LoopHandle | null = null; private brrtLoop: LoopHandle | null = null; private turn: 'right' | 'left' = 'right'; private reloadToken = 0; private idle = 0; private spent = 0;
   /** Rounds left in guns that are put away. Swapping is not a reload. */
-  private stash = new Map<string, number>(); private shotHit = 0;
+  private stash = new Map<string, number>(); private shotHit = 0; /** Shots under the flag, which decides whose turn it is. */ private stripe = 0;
   constructor(private e: Engine, private fx: FxApi, private audio: AudioApi, private vm: ViewModelApi, private hooks: GunnerHooks) {}
 
   setGuns(right: BuiltGun, left: BuiltGun | null) {
     this.stopLoops(); this.reloading = false; this.reloadToken++; this.idle = this.spent = 0; for (const s of this.slots) this.stash.set(s.key, s.ammo);
     this.slots = (left ? [['right', right], ['left', left]] as const : [['right', right]] as const).flatMap(([hand, gun]) => gun.weapons.map((mw, i): Slot => {
       const key = `${gun.build.id}|${hand}|${mw.path}|${mw.def.id}`, ammo = Math.min(this.stash.get(key) ?? mw.stats.magSize, mw.stats.magSize);
-      gun.setAmmo(i, ammo); gun.setSpin(i, 0); return { hand, gun, i, mw, ammo, cd: 0, spin: 0, burst: 0, dry: 0, key, under: i > 0 && !!mw.def.underslung };
+      gun.setAmmo(i, ammo); gun.setSpin(i, 0); return { hand, gun, i, mw, ammo, cd: 0, spin: 0, burst: 0, dry: 0, key, under: i > 0 && !!mw.def.underslung, usa: carries(gun.build.tree, 'flag_usa') };
     }));
     if (!this.mounted) this.group = 'all';
   }
@@ -90,7 +91,7 @@ export class Gunner {
     mz.updateWorldMatrix(true, false);
     const mv = mz.getWorldPosition(new THREE.Vector3()), mdir = new THREE.Vector3(0, 0, -1).applyQuaternion(mz.getWorldQuaternion(_q)), from = this.e.viewToWorld(mv.clone());
     this.audio.gun(st.sound, { suppressed: s.mw.suppressed, loudness: s.mw.loudness, pitch: rand(0.95, 1.05), gain: s.i ? 0.8 : 1 });
-    if (st.projectile !== 'flame') { this.fx.muzzleFlash(mv, mdir, st.flash * this.vm.shrink, 0xffc46b, 'view'); this.fx.light(from, 0xffb060, 3 * st.flash, 9 + st.flash * 3, 0.06); }
+    if (st.projectile !== 'flame') { const c = s.usa ? GLORY[++this.stripe % 3]! : 0; this.fx.muzzleFlash(mv, mdir, st.flash * this.vm.shrink, c || 0xffc46b, 'view', s.usa ? GLORY : undefined); this.fx.light(from, c || 0xffb060, 3 * st.flash, 9 + st.flash * 3, 0.06); }
     if (st.projectile === 'rocket' || st.projectile === 'nuke') { const back = from.clone().addScaledVector(cam.getWorldDirection(_a), -1.6); for (let k = 0; k < 6; k++) this.fx.smoke(back, _b.copy(_a).multiplyScalar(-rand(3, 8)).add({ x: rand(-1, 1), y: rand(-0.5, 1), z: rand(-1, 1) } as THREE.Vector3), rand(0.4, 0.9), 0xcccccc, 0.9); }
     if (st.casing !== 'none' && s.mw.built.ejector) {
       const ej = s.mw.built.ejector; ej.updateWorldMatrix(true, false); const p = this.e.viewToWorld(ej.getWorldPosition(new THREE.Vector3()));
@@ -110,7 +111,7 @@ export class Gunner {
     this.shotHit = 0;
     for (let k = 0; k < st.pellets; k++) {
       const d = this.spreadDir(cam, spread);
-      if (st.projectile === 'bullet') this.hitscan(from, d, s, w);
+      if (st.projectile === 'bullet') this.hitscan(from, d, s, w, k);
       else {
         // Aim projectiles at whatever the crosshair is on, launched from the real muzzle.
         const h = w.raycast(cam.position, d, 120), target = h ? h.point : cam.position.clone().addScaledVector(d, 80), start = from.clone();
@@ -130,7 +131,7 @@ export class Gunner {
   /** Touch aim-assist: when set, bullets bend toward this direction. */
   magnet: THREE.Vector3 | null = null;
 
-  private hitscan(from: THREE.Vector3, d: THREE.Vector3, s: Slot, w: World) {
+  private hitscan(from: THREE.Vector3, d: THREE.Vector3, s: Slot, w: World, n = 0) {
     const st = s.mw.stats, o = this.e.camera.position.clone(), skip = new Set<PropImpl | Debris>(); let left = st.range, pierce = st.pierce ?? 0, end: THREE.Vector3 | null = null, dmg = st.damage;
     for (let k = 0; k < 24; k++) {
       const h: RayHit | null = w.raycast(o, d, left, skip); if (!h) break; end = h.point;
@@ -145,7 +146,7 @@ export class Gunner {
       left -= h.dist; o.copy(h.point).addScaledVector(d, 0.01); end = null; if (left <= 0) break;
     }
     const to = end ?? o.clone().addScaledVector(d, Math.min(left, 120));
-    if (st.pellets < 2 || Math.random() < 0.5) this.fx.tracer(from, to, st.tracer, clamp(st.damage / 60, 0.5, 2.5));
+    if (st.pellets < 2 || Math.random() < 0.5) this.fx.tracer(from, to, s.usa ? GLORY[(this.stripe + n) % 3]! : st.tracer, clamp(st.damage / 60, s.usa ? 1.1 : 0.5, 2.5), s.usa);
     if (st.splash && st.projectile === 'bullet' && end) w.explode(end, st.splash);
   }
   stopLoops() { this.spinLoop?.stop(); this.flameLoop?.stop(); this.brrtLoop?.stop(); this.spinLoop = this.flameLoop = this.brrtLoop = null; }

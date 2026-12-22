@@ -1,6 +1,10 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.1', title: 'NOW WITH BENEFITS', items: [
+    ['Old Glory', 'Put the flag on a gun and it fires red, white and blue. Flashes and tracers.'],
+    ['Apple Pie', 'Now good for your health. One slice is plenty: a second pie is only for looks.'],
+  ] },
   { v: '2.0.1', title: 'WE SAVED YOUR SPOT', items: [
     ['Checkpoint', 'The longest level now has one, right before its last fight. You will know it when you get there.'],
   ] },

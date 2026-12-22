@@ -85,6 +85,7 @@ Downtown and mars carry `invasion` on their `LevelDef`; the other eleven have an
 - Without `arrivals` the core finds open, reachable floor away from the player (`w.arrivals`). Indoors robots beam in, outdoors they fall in pods of up to three. `at` in a group picks one arrival.
 - `checkpoint: true` on a wave (mars, the final boss): reaching it saves `save.invasion.check`, and the next go in invasion mode starts there with the score it had. START OVER or a win forgets it.
 - `calm` seconds of peace, then `alarm(b)`: change the sky with `b.skyTo`, crash something, return the seconds until wave one. Nothing on screen hints at robots before that.
+- Trinkets with a use have a `perk` line on their `PartDef` and their rule in `src/guns/perks.ts` (flag: coloured fire; pie: `Health.guard`).
 - Stars and the next place count robots killed by `weight`. Robots from `w.summon` count for nothing. Props pay as always, but what a robot breaks pays nobody.
 - At most 8 robots at once on low, 10 medium, 12 high (`BOTS` in `game.ts`), the rest queue. 7 s between waves, in which the player heals.
 - `bot_boss_big` is 5.6 m tall: not under a low ceiling. `sky` recolours a place for act two; fog only changes where the place has fog.

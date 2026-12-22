@@ -15,6 +15,11 @@ export const ST = {
   mzGlow: style({ spr: SPR.glow, c0: [1.5, 0.85, 0.36], add: 0.45, fout: 0.2 }),
   mzSmoke: style({ n: 3, spr: SPR.puff, s0: 0.35, s1: 1.5, grow: 0.5, heat: -1, a: 0.32, fin: 0.08, fout: 0.1, dis: 0.55, spin: 2, drag: 4, g: 0.35 }),
   mzSpark: style({ spr: SPR.streak, c0: [3, 2, 0.8], c1: [2.4, 0.8, 0.2], add: 1, stretch: 0.012, drag: 5, fout: 0.5, rot: 0 }),
+  // the same in any colour you like, not just hot metal
+  tzStar: style({ heat: -1, spr: SPR.flash, s0: 0.85, s1: 1.15, c0: [1.15, 1.15, 1.15], add: 0, fout: 0.6 }),
+  tzPlume: style({ heat: -1, spr: SPR.plume, s0: 0.5, s1: 0.62, c0: [1.15, 1.15, 1.15], add: 0, fout: 0.6, stretch: 1, rot: 0 }),
+  tzGlow: style({ spr: SPR.glow, c0: [0.7, 0.7, 0.7], add: 0.15, a: 0.7, fout: 0.2 }),
+  tzSpark: style({ heat: -1, spr: SPR.streak, c0: [1.6, 1.6, 1.6], add: 0.2, stretch: 0.014, drag: 5, fout: 0.6, rot: 0 }),
   // sparks and embers
   spark: style({ spr: SPR.streak, c0: [3.2, 1.9, 0.55], c1: [2.6, 0.6, 0.06], add: 0.6, stretch: 0.018, g: -13, drag: 0.8, floor: 1, fout: 0.55, rot: 0 }),
   sparkBig: style({ spr: SPR.streak, c0: [3.4, 2, 0.6], c1: [2.6, 0.6, 0.06], add: 0.6, stretch: 0.03, g: -9, drag: 1.2, floor: 1, fout: 0.5, rot: 0 }),

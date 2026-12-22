@@ -96,7 +96,7 @@ export const PATRIOT: PartDef[] = [
     },
   },
   {
-    id: 'flag_usa', name: 'Old Glory', tagline: 'Thirteen stripes, fifty stars, one trigger.', kind: 'bling', fits: ['rail'], weight: 0.4, sockets: [],
+    id: 'flag_usa', name: 'Old Glory', tagline: 'Thirteen stripes, fifty stars, one trigger.', perk: 'Red, white and blue fire', kind: 'bling', fits: ['rail'], weight: 0.4, sockets: [],
     build(c) {
       const s = c.sculpt('flag_usa'), wood: Surf = ['wood', '#6b3a1a'], X = 0.055, tilt = -0.03; clamp(s, c, 0.044);
       // Outrigger: the pole stands beside the sights, not in them.
@@ -116,7 +116,7 @@ export const PATRIOT: PartDef[] = [
     },
   },
   {
-    id: 'apple_pie', name: 'Apple Pie', tagline: 'Rest on scope until golden. Serves eight, or one.', kind: 'bling', fits: ['rail'], weight: 0.4, sockets: [],
+    id: 'apple_pie', name: 'Apple Pie', tagline: 'Rest on scope until golden. Serves eight, or one.', perk: 'Damage taken −5%', kind: 'bling', fits: ['rail'], weight: 0.4, sockets: [],
     build(c) {
       const s = c.sculpt('apple_pie'), R = 0.0405, CANT = 0.24, SEAT = 0.0222; /* tipped toward the shooter, who would otherwise only ever see tin */ clamp(s, c, 0.036); s.cyl(c.dark, 0.009, 0.012, 0.01, { p: [0, 0.0155, 0] }, 'y', 14).cyl(c.dark, 0.0175, 0.015, 0.003, { p: [0, 0.0208, 0], r: [CANT, 0, 0] }, 'y', 16);
       const p = c.sculpt(), tin: Surf = ['steel', '#cfd5db'], gold: Surf[] = [['matte', '#cf8431'], ['matte', '#b96f22']], dome = (r: number) => 0.0195 - (r / R) ** 2 * 0.0045;
