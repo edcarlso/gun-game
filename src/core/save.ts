@@ -22,8 +22,8 @@ function toShop(s: SaveData, ladder: typeof LADDER_V1) {
 function repair(s: SaveData) {
   const own: SaveData['owned'] = {}; if (s.owned && typeof s.owned === 'object') for (const [id, n] of Object.entries(s.owned)) if (id in PRICES && Number.isFinite(n) && n >= 1) own[id as PartId] = Math.floor(n); own.pistol_9mm ??= 1; s.owned = own;
   s.opened = [...new Set<LevelId>(['backyard', ...(Array.isArray(s.opened) ? s.opened.filter((id) => ACT_ONE.includes(id)) : [])])]; if (s.shelved && !Array.isArray(s.shelved)) delete s.shelved;
-  const v = s.invasion && typeof s.invasion === 'object' ? s.invasion : { opened: [], levels: {} }, l = v.levels;
-  s.invasion = { opened: Array.isArray(v.opened) ? [...new Set(v.opened.filter((id) => ACT_TWO.includes(id)))] : [], levels: l && typeof l === 'object' && !Array.isArray(l) ? l : {}, ...(v.met ? { met: true } : {}), ...(v.seen ? { seen: true } : {}) };
+  const v = s.invasion && typeof s.invasion === 'object' ? s.invasion : { opened: [], levels: {} }, l = v.levels, c = v.check;
+  s.invasion = { opened: Array.isArray(v.opened) ? [...new Set(v.opened.filter((id) => ACT_TWO.includes(id)))] : [], levels: l && typeof l === 'object' && !Array.isArray(l) ? l : {}, ...(v.met ? { met: true } : {}), ...(v.seen ? { seen: true } : {}), ...(c && ACT_TWO.includes(c.level) && [c.wave, c.score, c.kills].every((n) => Number.isFinite(n) && n >= 0) ? { check: c } : {}) };
   for (const all of [s.levels, s.invasion.levels]) for (const id of Object.keys(all) as LevelId[]) { const r = all[id]; if (!r || typeof r !== 'object' || !LEVEL_IDS.includes(id)) delete all[id]; }
 }
 export function loadSave(): SaveData {

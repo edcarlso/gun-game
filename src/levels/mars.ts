@@ -101,7 +101,7 @@ export const mars: LevelDef = {
       { title: 'KEVIN AGAIN', sub: 'He asked for a transfer.', boss: true, groups: [{ bot: 'bot_boss_fat', count: 1, at: 0 }, { bot: 'bot_claw', count: 5, delay: 9, gap: 5 }] },
       { title: 'THE WALL', sub: 'It walks.', groups: [{ bot: 'bot_shield', count: 3, gap: 4 }, { bot: 'bot_laser', count: 3, delay: 6 }, { bot: 'bot_roller', count: 4, delay: 14 }] },
       { title: 'ALL HANDS', sub: 'Mostly claws, actually.', groups: [{ bot: 'bot_claw', count: 6 }, { bot: 'bot_laser', count: 3, delay: 5 }, { bot: 'bot_saw', count: 4, delay: 10 }, { bot: 'bot_shield', count: 2, delay: 14, gap: 5 }, { bot: 'bot_roller', count: 3, delay: 20 }] },
-      { title: 'HEAD OFFICE', sub: 'He would like a word.', boss: true, groups: [{ bot: 'bot_boss_big', count: 1, at: 0 }, { bot: 'bot_roller', count: 5, delay: 16, gap: 10 }, { bot: 'bot_claw', count: 4, delay: 24, gap: 9 }] },
+      { title: 'HEAD OFFICE', sub: 'He would like a word.', boss: true, checkpoint: true, groups: [{ bot: 'bot_boss_big', count: 1, at: 0 }, { bot: 'bot_roller', count: 5, delay: 16, gap: 10 }, { bot: 'bot_claw', count: 4, delay: 24, gap: 9 }] },
     ],
     onWave(n, b) {
       if (ship) ship.hot = n > 2 ? n / 6 : 0; if (devil && n === 2) devil.wild = true;
