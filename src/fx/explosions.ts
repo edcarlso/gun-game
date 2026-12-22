@@ -66,6 +66,13 @@ const small: Boom = (c, p, R) => {
   if (ground(c, p, R)) dustRing(c, p, R, 8, 0.52, 0.46, 0.38, 0.6);
   c.light(x, y + 0.3, z, 1, 0.7, 0.35, 30 + R * 14, R * 3.5 + 2, 0.2);
 };
+const rocket: Boom = (c, p, R) => {
+  const s = c.sp, F = Math.max(0.2, R * 0.4), { x, z } = p, y = Math.max(p.y, 0.1);
+  s.emit(ST.flashStar, x, y, z, 0, 0, 0, 0.08, F * 1.8, 1, 0.8, 0.5); s.emit(ST.glow, x, y, z, 0, 0, 0, 0.18, F * 2.6, 1.5, 0.9, 0.4); s.emit(ST.ring, x, y, z, 0, 0, 0, 0.14, F * 2, 0.7, 0.45, 0.2);
+  spray(s, ST.fireFast, c.n(9), x, y, z, F, F * 3, 0.2, 0.4, F * 0.32, F * 0.5, 1, 1, 1, 0.3); spray(s, ST.smoke, c.n(3), x, y, z, F * 1.2, F * 2.4, 0.3, 0.55, F * 0.2, F * 0.32, 0.42, 0.41, 0.4, 0.8, F * 0.2, 0.06);
+  spray(s, ST.sparkBig, c.n(18), x, y, z, 5, 13, 0.25, 0.6, 0.012, 0.026, 1, 1, 1, 0.3); if (ground(c, p, R)) clods(c, p, R, 6, 0x5a4028);
+  c.light(x, y + 0.3, z, 1, 0.7, 0.35, 30 + R * 14, R * 3.5 + 2, 0.2);
+};
 const electric: Boom = (c, p, R) => {
   const s = c.sp, F = R * 0.5, { x, z } = p, y = Math.max(p.y, 0.3);
   s.emit(ST.flashStar, x, y, z, 0, 0, 0, 0.1, F * 1.0, 0.12, 0.4, 1.2); s.emit(ST.glow, x, y, z, 0, 0, 0, 0.45, F * 1.5, 0.1, 0.35, 1.3); s.emit(ST.ring, x, y, z, 0, 0, 0, 0.28, F * 1.6, 0.1, 0.4, 1.3);
@@ -135,4 +142,4 @@ const firework: Boom = (c, p, R) => {
 };
 const nuke: Boom = (c, p, R) => c.nukes.detonate(c, p, R);
 
-export const BOOM_FX: Record<ExplosionStyle, Boom> = { fuel, propane, he, small, electric, confetti, candy, toxic, water, firework, nuke };
+export const BOOM_FX: Record<ExplosionStyle, Boom> = { fuel, propane, he, small, electric, confetti, candy, toxic, water, firework, nuke, rocket };

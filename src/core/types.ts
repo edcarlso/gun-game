@@ -203,7 +203,7 @@ export interface ViewModelApi {
 }
 
 // ───────────────────────── FX ─────────────────────────
-export type ExplosionStyle = 'fuel' | 'propane' | 'he' | 'electric' | 'confetti' | 'firework' | 'toxic' | 'water' | 'nuke' | 'small' | 'candy';
+export type ExplosionStyle = 'fuel' | 'propane' | 'he' | 'electric' | 'confetti' | 'firework' | 'toxic' | 'water' | 'nuke' | 'small' | 'candy' | 'rocket' /* somebody else's, near you: all bang, and the smoke is gone before the next one */;
 export type BurstKind =
   | 'sparks' | 'confetti' | 'candy' | 'feathers' | 'coins' | 'cash' | 'bubbles' | 'water' | 'foam' | 'popcorn' | 'gumballs' | 'juice' | 'paint'
   | 'cake' | 'paper' | 'dust' | 'steam' | 'embers' | 'toast' | 'soda';

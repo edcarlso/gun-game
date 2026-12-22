@@ -47,7 +47,7 @@ function pose(p: Prop, dt: number, w: WorldApi) {
   const open = ease(p, 'open', m === 'salvo' || m === 'vent' || m === 'stare' ? 1 : 0, 7, dt), lid = node(p, 'lid'); if (lid) { lid.position.y = CORE_Y - HIP + open * 0.72; lid.scale.y = 1 - open * 0.75; }
   const tip_ = ease(p, 'tip', m === 'load' || m === 'salvo' ? -0.34 : m === 'vent' ? 0.12 : 0, 5, dt); for (const n of RACKS) turn(p, n, tip_ - (s[`k${n.at(-1)}`] = Math.max(0, (s[`k${n.at(-1)}`] ?? 0) - dt * 5)) * 0.16);
   for (const n of ['l', 'r']) { const o = node(p, `load_${n}`); if (o) { const v = s[`has${n}`] ?? 0; o.visible = v > 0.02; o.position.z = 0.42 + v * 0.36; } }
-  if (m === 'vent' && (s.puffT = (s.puffT ?? 0) - dt) <= 0) { s.puffT = 0.08; const q = tip(p, 'torso', rand(-0.4, 0.4), CORE_Y - HIP + 0.4, 0.9); w.fx.smoke(q, new THREE.Vector3(rand(-0.4, 0.4), 1.6, rand(-0.4, 0.4)), 0.6, 0xd8d4cc, 1.1); if (Math.random() < 0.3) w.fx.burst(q, 'embers', 3, 1); }
+  if (m === 'vent' && (s.puffT = (s.puffT ?? 0) - dt) <= 0) { s.puffT = 0.14; const q = tip(p, 'torso', (Math.random() < 0.5 ? 1 : -1) * rand(0.9, 1.3), 2.4, -0.3); w.fx.smoke(q, new THREE.Vector3(rand(-0.4, 0.4), 2.6, rand(-0.4, 0.4)), 0.3, 0xd8d4cc, 0.8); /* off the roof: the reactor is what you are here to see */ if (Math.random() < 0.3) w.fx.burst(q, 'embers', 3, 1); }
 }
 
 export const BIG: RobotDef = {
@@ -75,7 +75,7 @@ export const BIG: RobotDef = {
         glow(p, 0.8); w.face(p, w.playerEye); if (!n || s.left <= 0) { relax(p, w); s.hasl = s.hasr = 0; mode(p, 'vent', mad ? 1.8 : 2.3); w.audio.play('hiss', { pos: p.center, gain: 1, pitch: 0.55 }); return; }
         if ((s.n -= dt) <= 0) {
           s.n = mad ? 0.24 : 0.36; s.left--; const r = racks[s.left % n]!, c = r.at(-1)!, x = rand() < 0.5 ? 0.23 : -0.23, m = tip(p, r, x, s.left % 4 > 1 ? 0.4 : -0.04, 1.1), a = (s.left % 2 ? angleTo(p, me.clone().addScaledVector(w.playerVel, d / 9)) : b.yaw) + side(r) * rand(0.05, 0.3) * (mad ? 1.6 : 1); /* every other one goes where you are about to be */ s[`k${c}`] = 1; w.missile(m, new THREE.Vector3(Math.sin(a), rand(-0.12, 0.16), Math.cos(a)), { speed: mad ? 10 : 9.2, damage: 19, radius: 3.4, homing: mad ? 1.05 : 1.35, by: p });
-          w.audio.play('whoosh', { pos: m, gain: 1, pitch: 0.6 }); w.audio.play('boom_small', { pos: m, gain: 0.5, pitch: 1.3 }); w.fx.light(m, 0xffb060, 8, 12, 0.15); w.fx.burst(m, 'sparks', 8, 1); w.shake(0.25); const bk = tip(p, r, 0, 0.2, -0.8); for (let i = 0; i < 4; i++) w.fx.smoke(bk, new THREE.Vector3(-Math.sin(b.yaw) * rand(2, 5) + rand(-1, 1), rand(0, 1.5), -Math.cos(b.yaw) * rand(2, 5) + rand(-1, 1)), 0.8, 0xd0d0d0, 1.1);
+          w.audio.play('whoosh', { pos: m, gain: 1, pitch: 0.6 }); w.audio.play('boom_small', { pos: m, gain: 0.5, pitch: 1.3 }); w.fx.light(m, 0xffb060, 8, 12, 0.15); w.fx.burst(m, 'sparks', 8, 1); w.shake(0.25); const bk = tip(p, r, 0, 0.2, -0.8); for (let i = 0; i < 2; i++) w.fx.smoke(bk, new THREE.Vector3(-Math.sin(b.yaw) * rand(3, 6) + rand(-1, 1), rand(0.5, 2), -Math.cos(b.yaw) * rand(3, 6) + rand(-1, 1)), 0.4, 0xd0d0d0, 0.7);
         } return;
       }
       case 'stare': { // one line, then three fat bolts down it
