@@ -10,7 +10,7 @@ export interface Style {
   c0: RGB; c1: RGB;                  // colour over life, multiplied by tint. >1 burns to white
   a: number; fin: number; fout: number; // alpha, fade-in end, fade-out start (fractions of life)
   add: number;                       // 0 = alpha blended, 1 = additive
-  heat: number; cool: number;        // fire ramp: starting heat (-1 = extra soft smoke, no fire), life fraction at which it is all smoke
+  heat: number; cool: number;        // fire ramp: starting heat (-1 = extra soft smoke, no fire; on anything but a puff: keeps its colour instead of burning white in the middle), life fraction at which it is all smoke
   dis: number;                       // how ragged it gets by the end
   g: number; drag: number; turb: number;
   spin: number; rot: number;         // max spin rad/s, random initial rotation amount 0..1
@@ -70,7 +70,7 @@ void main(){
   } else {
     a=t.r;
     if(vM.w>0.) c=ramp(vM.w*(.35+.95*t.g));
-    else { float m=max(vC.r,max(vC.g,vC.b)); c=mix(vC.rgb,vec3(m)*1.15,t.g*.85); c*=mix(min(uAmb*1.1,vec3(1.3)),vec3(1.),add); }
+    else { float m=max(vC.r,max(vC.g,vC.b)); c=mix(vC.rgb,vec3(m)*1.15,t.g*(vM.w<0.?.12:.85)); c*=mix(min(uAmb*1.1,vec3(1.3)),vec3(1.),add); }
   }
   a*=vC.a; if(vG.y>0.) a*=smoothstep(-.02,vG.y,vG.x);
   if(a<.004) discard;
@@ -171,10 +171,10 @@ export class Sprites {
     this.written = B[BUCKETS - 1]!;
   }
   /** Immediate-mode extras, valid for this frame only. Call between build() and flush(). */
-  line(ax: number, ay: number, az: number, bx: number, by: number, bz: number, width: number, r: number, g: number, b: number, a: number, spr: number) {
+  line(ax: number, ay: number, az: number, bx: number, by: number, bz: number, width: number, r: number, g: number, b: number, a: number, spr: number, pure = false) {
     if (this.written >= this.cap + EXTRA) return; const u = this.out, w = this.written++ * 16;
     u[w] = (ax + bx) / 2; u[w + 1] = (ay + by) / 2; u[w + 2] = (az + bz) / 2; u[w + 3] = width; u[w + 4] = r; u[w + 5] = g; u[w + 6] = b; u[w + 7] = a;
-    u[w + 8] = spr; u[w + 9] = 0; u[w + 10] = 1; u[w + 11] = 0; u[w + 12] = (bx - ax) / 2; u[w + 13] = (by - ay) / 2; u[w + 14] = (bz - az) / 2; u[w + 15] = 0;
+    u[w + 8] = spr; u[w + 9] = 0; u[w + 10] = pure ? 0.25 : 1; u[w + 11] = 0; u[w + 12] = (bx - ax) / 2; u[w + 13] = (by - ay) / 2; u[w + 14] = (bz - az) / 2; u[w + 15] = pure ? -1 : 0;
   }
   point(x: number, y: number, z: number, size: number, r: number, g: number, b: number, a: number, spr: number, rot = 0) {
     if (this.written >= this.cap + EXTRA) return; const u = this.out, w = this.written++ * 16;

@@ -86,11 +86,11 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
   }
   function drawLines(dt: number) {
     for (let i = 0; i < NT; i++) {
-      const o = i * 13; if (!tr[o + 6]) continue; const len = tr[o + 6]!, w = tr[o + 9]!, tail = Math.min(len * 0.7, 5 + w * 4), h0 = tr[o + 7]!, head = Math.min(h0, len), t0 = Math.max(0, h0 - tail);
+      const o = i * 13; if (!tr[o + 6]) continue; const len = tr[o + 6]!, w = Math.abs(tr[o + 9]!), pure = tr[o + 9]! < 0, tail = Math.min(len * 0.7, 5 + w * 4), h0 = tr[o + 7]!, head = Math.min(h0, len), t0 = Math.max(0, h0 - tail);
       if (t0 >= len) { tr[o + 6] = 0; continue; } tr[o + 7] = h0 + tr[o + 8]! * dt;
       const x = tr[o]!, y = tr[o + 1]!, z = tr[o + 2]!, dx = tr[o + 3]!, dy = tr[o + 4]!, dz = tr[o + 5]!, r = tr[o + 10]!, g = tr[o + 11]!, b = tr[o + 12]!;
-      sp.line(x + dx * t0, y + dy * t0, z + dz * t0, x + dx * head, y + dy * head, z + dz * head, 0.05 * w, r * 1.3, g * 1.3, b * 1.3, 0.55, SPR.streak);
-      sp.line(x + dx * t0, y + dy * t0, z + dz * t0, x + dx * head, y + dy * head, z + dz * head, 0.018 * w, r * 2 + 1, g * 2 + 1, b * 2 + 1, 1, SPR.streak);
+      sp.line(x + dx * t0, y + dy * t0, z + dz * t0, x + dx * head, y + dy * head, z + dz * head, (pure ? 0.075 : 0.05) * w, r * 1.3, g * 1.3, b * 1.3, pure ? 0.9 : 0.55, SPR.streak, pure);
+      sp.line(x + dx * t0, y + dy * t0, z + dz * t0, x + dx * head, y + dy * head, z + dz * head, 0.018 * w, r * 2 + (pure ? 0.25 : 1), g * 2 + (pure ? 0.25 : 1), b * 2 + (pure ? 0.25 : 1), 1, SPR.streak, pure);
     }
     for (let i = 0; i < NB; i++) {
       const o = i * 12; if (!bm[o + 8]) continue; const t = bm[o + 7]! / bm[o + 8]!; if (t >= 1) { bm[o + 8] = 0; continue; } bm[o + 7] = bm[o + 7]! + dt;
@@ -115,8 +115,20 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
   }
 
   const _d = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3(), O = new THREE.Vector3(), F = new THREE.Vector3(0, 0, -1), fwd = new THREE.Vector3();
+  /** A muzzle flash in several colours at once. Longer and wider than the plain one, so that the eye gets to count them. */
+  const party: FxApi['muzzleFlash'] = (p, dv, size, color, space, kit) => {
+    const s = space === 'view' ? vs : sp, k = 0.085 * Math.pow(Math.max(0.12, size), 0.78), life = size > 3 ? 0.1 : 0.075, first = Math.max(0, kit!.indexOf(color)); let r = 0, g = 0, b = 0; const pick = (i: number) => { const h = col(kit![(first + i) % kit!.length]!); r = h.r; g = h.g; b = h.b; };
+    _d.copy(dv).normalize(); _u.set(0, 1, 0); if (Math.abs(_d.y) > 0.9) _u.set(1, 0, 0); _w.crossVectors(_d, _u).normalize(); const x = p.x + _d.x * k * 0.3, y = p.y + _d.y * k * 0.3, z = p.z + _d.z * k * 0.3, v = rand(0.85, 1.2);
+    pick(0); s.emit(ST.tzGlow, x, y, z, 0, 0, 0, life * 1.6, k * 3.4, r, g, b); s.emit(ST.tzStar, x, y, z, 0, 0, 0, life, k * 1.9 * v, r, g, b);
+    const plume = (i: number, dx: number, dy: number, dz: number, len: number, wd: number) => { pick(i); const l = len * rand(0.8, 1.2) * 0.5; s.emit(ST.tzPlume, x + dx * l, y + dy * l, z + dz * l, dx * l, dy * l, dz * l, life, wd, r, g, b); };
+    plume(0, _d.x, _d.y, _d.z, k * 3.4, k * 0.9); plume(1, _w.x + _d.x * 0.35, 0.15, _w.z + _d.z * 0.35, k * 2.6, k * 0.62); plume(2, -_w.x + _d.x * 0.35, 0.15, -_w.z + _d.z * 0.35, k * 2.6, k * 0.62); s.emit(ST.tzStar, x, y, z, 0, 0, 0, life * 0.8, k * 0.42 * v, 1, 1, 1);
+    for (let i = 0, n = Math.min(9, Math.round(3 + size * 2)); i < n; i++) { pick(i); const d = dir(), u = k * rand(12, 34); s.emit(ST.tzSpark, x, y, z, (_d.x + d.x * 0.6) * u, (_d.y + d.y * 0.6) * u, (_d.z + d.z * 0.6) * u, rand(0.08, 0.18), k * 0.045, r, g, b); }
+    s.emit(ST.mzSmoke, x, y, z, _d.x * k * 5, _d.y * k * 5 + k * 2, _d.z * k * 5, rand(0.3, 0.6), k * rand(0.9, 1.4), 0.8, 0.79, 0.78, life * 0.5);
+    if (space === 'view') { pick(0); gunLight.position.set(p.x, p.y + 0.06, p.z + 0.02); gunLight.color.setRGB(r, g, b); gunI = clamp(1.1 * size, 0.4, 5); gunT = 1; }
+  };
   const api: FxApi = {
-    muzzleFlash(p, dv, size, color, space) {
+    muzzleFlash(p, dv, size, color, space, kit) {
+      if (kit) { party(p, dv, size, color, space, kit); return; }
       const s = space === 'view' ? vs : sp, h = col(color), k = 0.075 * Math.pow(Math.max(0.12, size), 0.78), life = size > 3 ? 0.075 : size > 1.4 ? 0.055 : 0.04, r = h.r + 0.05, g = h.g + 0.05, b = h.b + 0.05; _d.copy(dv).normalize();
       _u.set(0, 1, 0); if (Math.abs(_d.y) > 0.9) _u.set(1, 0, 0); _w.crossVectors(_d, _u).normalize(); const x = p.x + _d.x * k * 0.3, y = p.y + _d.y * k * 0.3, z = p.z + _d.z * k * 0.3, v = rand(0.85, 1.2);
       s.emit(ST.mzGlow, x, y, z, 0, 0, 0, life * 1.6, k * 3.2, r * 0.8, g * 0.8, b * 0.8); s.emit(ST.mzStar, x, y, z, 0, 0, 0, life, k * 1.35 * v, r, g, b); s.emit(ST.mzStar, x, y, z, 0, 0, 0, life * 0.8, k * 0.75 * v, r + 0.6, g + 0.6, b + 0.5);
@@ -127,9 +139,9 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
       for (let i = 0, n = size > 2.5 ? 3 : 1; i < n; i++) s.emit(ST.mzSmoke, x, y, z, _d.x * k * 5 + rand(-k, k) * 2, _d.y * k * 5 + k * rand(1, 3), _d.z * k * 5, rand(0.3, 0.6), k * rand(0.9, 1.4), 0.8, 0.79, 0.78, life * 0.5);
       if (space === 'view') { gunLight.position.set(p.x, p.y + 0.06, p.z + 0.02); gunLight.color.setRGB(r, g, b); gunI = clamp(1.1 * size, 0.4, 5); gunT = 1; }
     },
-    tracer(a, b, color, width = 1) {
+    tracer(a, b, color, width = 1, pure = false) {
       const o = trI * 13; trI = (trI + 1) % NT; _d.subVectors(b, a); const l = _d.length(); if (l < 1.2) return; _d.multiplyScalar(1 / l); const h = col(color);
-      tr[o] = a.x; tr[o + 1] = a.y; tr[o + 2] = a.z; tr[o + 3] = _d.x; tr[o + 4] = _d.y; tr[o + 5] = _d.z; tr[o + 6] = l; tr[o + 7] = Math.min(l * 0.5, 4 + rand(5)); tr[o + 8] = 260 + width * 40; tr[o + 9] = clamp(width, 0.35, 3); tr[o + 10] = h.r; tr[o + 11] = h.g; tr[o + 12] = h.b;
+      tr[o] = a.x; tr[o + 1] = a.y; tr[o + 2] = a.z; tr[o + 3] = _d.x; tr[o + 4] = _d.y; tr[o + 5] = _d.z; tr[o + 6] = l; tr[o + 7] = Math.min(l * 0.5, 4 + rand(5)); tr[o + 8] = 260 + width * 40; tr[o + 9] = clamp(width, 0.35, 3) * (pure ? -1 : 1); tr[o + 10] = h.r; tr[o + 11] = h.g; tr[o + 12] = h.b;
     },
     beam(a, b, color, width, life) {
       const o = bmI * 12, h = col(color); bmI = (bmI + 1) % NB; bm[o] = a.x; bm[o + 1] = a.y; bm[o + 2] = a.z; bm[o + 3] = b.x; bm[o + 4] = b.y; bm[o + 5] = b.z; bm[o + 6] = width; bm[o + 7] = 0; bm[o + 8] = life; bm[o + 9] = h.r + 0.05; bm[o + 10] = h.g + 0.05; bm[o + 11] = h.b + 0.05;
