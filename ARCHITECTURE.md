@@ -19,7 +19,7 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/game/gunner.ts` | `Gunner` | Firing, ammo, hitscan |
 | `src/game/projectiles.ts` | `Projectiles` | Rockets, grenades, flame, fireworks, the nuke |
 | `src/game/game.ts` | `Game` | State machine, scoring, unlocks, implements `GameApi` |
-| `src/audio/index.ts` | `createAudio()` | Synthesised sound and music |
+| `src/audio/index.ts` | `createAudio()` | Synthesised sound and music. How to write a song: `src/audio/score.ts`; one per level in `src/audio/scores/` |
 | `src/fx/index.ts` | `createFx(host, view)` | Particles, explosions, decals, tracers |
 | `src/guns/builder.ts` | `buildGun(build)` | Turns a recursive `GunNode` tree into a `BuiltGun` |
 | `src/guns/weapons/` | `WEAPONS: PartDef[]` | Weapons |

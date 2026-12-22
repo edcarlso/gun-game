@@ -259,7 +259,8 @@ export interface AudioApi {
   gun(s: GunSound, o?: PlayOpts & { suppressed?: boolean; loudness?: number }): void;
   play(n: SfxName, o?: PlayOpts): void;
   loop(n: LoopName, o?: PlayOpts): LoopHandle;
-  music(mode: 'menu' | 'play' | 'rampage' | 'off'): void;
+  music(mode: 'menu' | 'play' | 'rampage' | 'off', level?: string): void; // each level id has its own song; play and rampage are two ways of playing it
+  setBoss(on: boolean): void;           // the robot theme takes over at the next barline, and hands back the same way. Ends by itself with the level
   setIntensity(v: number): void;        // 0..1 combo heat, layers the music
   suspend(b: boolean): void;            // pause
 }

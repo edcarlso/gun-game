@@ -23,13 +23,13 @@ const SCENES: Record<string, { sec: number; steps: () => Step[] }> = {
   // A slow player with a 9mm, then a burst of everything the game owns, then the Warthog over music.
   pistol: { sec: 3, steps: () => [every(3, 0.2, 2.5, (s) => s.gun('pistol')), at(1, (s) => s.play('break_glass', { pos: new THREE.Vector3(3, 1, -8) }))] },
   thirty: { sec: 4, steps: () => [every(60, 0.2, 3, (s) => { for (let i = 0; i < 30; i++) if (Math.random() < 0.2) s.gun(guns[i % 8]!, { gain: i ? 0.8 : 1 }); }), at(1.5, (s) => s.play('boom_big', { pos: new THREE.Vector3(6, 0, -20) })), at(1.55, (s) => s.play('boom_big', { pos: new THREE.Vector3(-6, 0, -20) }))] },
-  brrrt: { sec: 7, steps: () => { let l: LoopHandle | null = null; return [at(0, (s) => s.band.play('play', true)), at(2, (s) => { l = s.loop('gau8', { gain: 1 }); }), every(65, 2, 3.5, (s) => s.gun('gau8')), at(3.5, () => l?.stop())]; } },
+  brrrt: { sec: 7, steps: () => { let l: LoopHandle | null = null; return [at(0, (s) => s.band.play('play', false, true)), at(2, (s) => { l = s.loop('gau8', { gain: 1 }); }), every(65, 2, 3.5, (s) => s.gun('gau8')), at(3.5, () => l?.stop())]; } },
   tap: { sec: 4, steps: () => { let l: LoopHandle | null = null; return [at(0.2, (s) => { l = s.loop('gau8'); }), at(0.25, () => l?.stop())]; } },
   nuke: { sec: 9, steps: () => [at(0.2, (s) => s.gun('davy')), at(2, (s) => s.play('boom_nuke', { pos: new THREE.Vector3(0, 0, -50) })), every(8, 2.2, 5, (s) => s.gun('ak'))] },
   minigun: { sec: 2.5, steps: () => [every(50, 0.2, 2, (s) => s.gun('minigun'))] },
-  menu: { sec: 45, steps: () => [at(0, (s) => s.band.play('menu', true))] },
-  play: { sec: 40, steps: () => [at(0, (s) => s.band.play('play', true)), every(60, 0, 40, (s) => s.band.setHeat(s.mix.c.currentTime / 40))] },
-  rampage: { sec: 40, steps: () => [at(0, (s) => s.band.play('rampage', true)), every(60, 0, 40, (s) => s.band.setHeat(s.mix.c.currentTime / 40))] },
+  menu: { sec: 45, steps: () => [at(0, (s) => s.band.play('menu', false, true))] },
+  play: { sec: 40, steps: () => [at(0, (s) => s.band.play('play', false, true)), every(60, 0, 40, (s) => s.band.setHeat(s.mix.c.currentTime / 40))] },
+  rampage: { sec: 40, steps: () => [at(0, (s) => s.band.play('rampage', false, true)), every(60, 0, 40, (s) => s.band.setHeat(s.mix.c.currentTime / 40))] },
 };
 let takes: Map<BankId, AudioBuffer[]> | null = null;
 async function scene(name: string, lite = false) {

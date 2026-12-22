@@ -2,12 +2,13 @@
 import { type Buf, type Job, type Kit, R, type Recipe } from './dsp';
 import { snap } from './materials';
 import { thump } from './mech';
+import { ORCHESTRA, type OrchInst } from './orchestra';
 
-export type Inst =
-  | 'g_open_e' | 'g_open_a' | 'g_mute_e' | 'g_mute_a' | 'lead_a' | 'lead_e' | 'twang_e' | 'twang_b' | 'twang_a' | 'bass_e' | 'bass_a' | 'organ'
+export type Inst = OrchInst
+  | 'g_open_e' | 'g_open_a' | 'g_mute_e' | 'g_mute_a' | 'lead_a' | 'lead_e' | 'twang_e' | 'twang_b' | 'twang_a' | 'twang_hi' | 'lead_hi' | 'bass_hi' | 'bass_e' | 'bass_a' | 'organ'
   | 'kick' | 'snare' | 'hat' | 'hat_open' | 'ride' | 'crash' | 'tom_hi' | 'tom_lo' | 'stomp' | 'tamb' | 'anvil';
 /** MIDI note each pitched sample was recorded at. */
-export const ROOT: Partial<Record<Inst, number>> = { g_open_e: 40, g_open_a: 45, g_mute_e: 40, g_mute_a: 45, lead_a: 57, lead_e: 64, twang_e: 40, twang_b: 47, twang_a: 57, bass_e: 28, bass_a: 33, organ: 52 };
+export const ROOT: Partial<Record<Inst, number>> = { ...Object.fromEntries(Object.entries(ORCHESTRA).map(([k, v]) => [k, v.root])), g_open_e: 40, g_open_a: 45, g_mute_e: 40, g_mute_a: 45, lead_a: 57, lead_e: 64, twang_e: 40, twang_b: 47, twang_a: 57, twang_hi: 69, lead_hi: 76, bass_hi: 43, bass_e: 28, bass_a: 33, organ: 52 };
 const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
 
 /** Two gain stages into a closed-back 4x12. */
@@ -58,4 +59,29 @@ export const INSTRUMENTS: Record<Inst, Recipe> = {
   stomp: R(2, 32000, function* (k) { const b = k.buf(0.45); k.mix(b, thump(k, 125, 48, 0.055, 1.4, 700)); k.mix(b, thump(k, 150, 60, 0.03, 1, 1200), 0.009, 0.5); return k.finish(k.sat(b, 2.2), 0.86, 0.1); }),
   tamb: R(2, 44100, function* (k) { const b = k.buf(0.22); k.scatter(12, 0, 0.05, 1.5, (t) => k.addModes(b, t, [[k.r(5200, 9500), 0.022, 1]], 0.4)); k.mix(b, k.exp(k.hp(k.noise(0.2), 6500), 0.03, 0.003), 0, 0.5); return k.finish(b, 0.36, 0.04); }),
   anvil: R(1, 44100, function* (k) { const b = k.modes(0.8, [[1130, 0.12, 1], [1730, 0.1, 0.9], [2890, 0.08, 0.7], [4210, 0.05, 0.5], [6120, 0.03, 0.4]], 0.5); k.mix(b, snap(k, 4000, 0.8, 0.003), 0, 1.2); return k.finish(k.sat(b, 2), 0.5, 0.15); }),
+  ...ORCHESTRA, twang_hi: R(1, 32000, twang(69, 1.5)), lead_hi: R(1, 32000, lead(76, 1.7)), bass_hi: R(1, 24000, bass(43)), // new ones last: a sound's random seed is its place in the catalogue
 };
+
+/**
+ * What a score can ask for by name. zones: samples from low to high, the nearest one plays; near: where chords and arpeggios sit; tail: steps a plucked or struck note rings
+ * past its length; rel: seconds a held note takes to stop; strum: seconds between the notes of a chord.
+ */
+export interface VoiceDef { zones: readonly Inst[]; near: number; pan?: number; tail?: number; rel?: number; strum?: number }
+const V = (zones: string, near: number, o: Omit<VoiceDef, 'zones' | 'near'> = {}): VoiceDef => ({ zones: zones.split(' ') as Inst[], near, ...o });
+/**
+ * Evens the samples out, so that a part gain of 1 is a tune on any voice: loudest quarter second, K-weighted, as a phone
+ * speaker plays it (basses: as headphones do). Measured, then short dry sounds held back a little. Guitars stay bigger than a tune.
+ */
+export const TRIM: Partial<Record<Inst, number>> = {
+  g_open_e: 0.6, g_open_a: 0.6, g_mute_e: 0.6, g_mute_a: 0.6, bass_e: 0.6, bass_a: 0.5, bass_hi: 0.45, twang_e: 0.58, twang_b: 0.62, twang_a: 0.5, twang_hi: 0.57, lead_a: 0.49, lead_e: 0.52, lead_hi: 0.44, org_lo: 0.75, org_hi: 0.57,
+  brass_lo: 0.85, brass_hi: 0.63, tpt_lo: 0.9, tpt_hi: 0.7, fife: 0.6, flute: 0.65, calli_lo: 0.46, calli_hi: 0.47, squeak: 0.5, tuba_lo: 0.7, tuba_hi: 0.6, there_lo: 0.58, there_hi: 0.53, str_lo: 1.2, str_hi: 0.9, pipes_lo: 1, pipes_mid: 0.75, pipes_hi: 0.7, synth_lo: 0.79, synth_hi: 0.57, pulse_lo: 0.8, pulse_hi: 0.65,
+  harpsi_lo: 1, harpsi_mid: 1.1, harpsi_hi: 1.4, nylon_lo: 1.1, nylon_hi: 1.07, banjo_lo: 1.3, banjo_hi: 1.5, pizz_lo: 1.4, pizz_hi: 1.3, mbox_lo: 0.79, mbox_hi: 0.66, glock: 0.8, chime: 0.9, vibes_lo: 1.3, vibes_hi: 0.8, xylo_lo: 1.6, xylo_hi: 1.6, ep_lo: 1.1, ep_hi: 0.6,
+};
+export const VOICES = {
+  /** Distorted power chords, double tracked. One note = root, fifth and octave. */ gtr: V('g_open_e g_open_a', 43), bass: V('bass_e bass_a bass_hi', 33), twang: V('twang_e twang_b twang_a twang_hi', 57, { tail: 1.5 }), lead: V('lead_a lead_e lead_hi', 69, { pan: 0.18 }), organ: V('org_lo org_hi', 60),
+  brass: V('brass_lo brass_hi', 65), tpt: V('tpt_lo tpt_hi', 72), fife: V('fife', 84), flute: V('flute', 76), calli: V('calli_lo calli_hi', 72), squeak: V('squeak', 79), tuba: V('tuba_lo tuba_hi', 36), there: V('there_lo there_hi', 74, { rel: 0.1 }),
+  strings: V('str_lo str_hi', 67, { rel: 0.12 }), pipes: V('pipes_lo pipes_mid pipes_hi', 67, { rel: 0.08 }), synth: V('synth_lo synth_hi', 72), pulse: V('pulse_lo pulse_hi', 40),
+  harpsi: V('harpsi_lo harpsi_mid harpsi_hi', 67, { tail: 0.5, strum: 0.012 }), nylon: V('nylon_lo nylon_hi', 60, { tail: 1, strum: 0.014 }), banjo: V('banjo_lo banjo_hi', 62, { tail: 2, strum: 0.02 }), pizz: V('pizz_lo pizz_hi', 62, { tail: 2 }),
+  mbox: V('mbox_lo mbox_hi', 84, { tail: 8 }), glock: V('glock', 84, { tail: 6 }), chime: V('chime', 67, { tail: 12 }), vibes: V('vibes_lo vibes_hi', 67, { tail: 4 }), xylo: V('xylo_lo xylo_hi', 76, { tail: 2 }), ep: V('ep_lo ep_hi', 64, { tail: 0.5 }),
+} satisfies Record<string, VoiceDef>;
+export type VoiceName = keyof typeof VOICES;

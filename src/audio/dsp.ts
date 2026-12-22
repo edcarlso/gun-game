@@ -59,8 +59,8 @@ export class Kit {
     return b;
   }
   /** Oscillator following a frequency function, evaluated every 16 samples. */
-  glide(sec: number, f: (t: number) => number, shape: 'sin' | 'saw' | 'sq' = 'sin'): Buf {
-    const b = this.buf(sec); let p = 0, inc = 0;
+  glide(sec: number, f: (t: number) => number, shape: 'sin' | 'saw' | 'sq' = 'sin', phase = 0): Buf {
+    const b = this.buf(sec); let p = phase, inc = 0;
     for (let i = 0; i < b.length; i++) {
       if (!(i & 15)) inc = f(i / this.sr) / this.sr;
       p += inc; p -= Math.floor(p);
@@ -208,6 +208,6 @@ function blep(p: number, d: number) { if (p < d) { p /= d; return p + p - p * p 
 export function peakOf(b: Buf) { let m = 0; for (let i = 0; i < b.length; i++) { const a = Math.abs(b[i]!); if (a > m) m = a; } return m; }
 
 /** One renderable sound. `rate` is chosen per sound: dull ones do not need treble storage. */
-export interface Recipe { make: (k: Kit, variant: number) => Job; variants: number; rate: number }
+export interface Recipe { make: (k: Kit, variant: number) => Job; variants: number; rate: number; /** From here to the end, in seconds, the sound repeats without a seam. */ hold?: number }
 export type Recipes<N extends string> = Record<N, Recipe>;
 export const R = (variants: number, rate: number, make: (k: Kit, v: number) => Job): Recipe => ({ make, variants, rate });

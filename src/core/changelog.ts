@@ -1,6 +1,11 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '1.6', title: 'NOW WITH A BAND', items: [
+    ['A song for every place', 'Slide guitar in the backyard, a very polite harpsichord in the china shop, a pipe organ in the museum, and eight more.'],
+    ['It keeps up with you', 'The more you break, the harder the band plays.'],
+    ['Too much?', 'Music has its own slider in Settings.'],
+  ] },
   { v: '1.5.2', title: 'NOW WITH PAPERWORK', items: [
     ['This list', 'After an update, the game tells you what changed. You can read it again any time in Settings.'],
   ] },

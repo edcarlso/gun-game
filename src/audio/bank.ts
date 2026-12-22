@@ -21,11 +21,10 @@ for (const [p, set] of [['gun', GUNS], ['sfx', SFX], ['loop', LOOPS], ['mus', IN
 const FIRST: BankId[] = [
   'sfx:ui_click', 'gun:pistol', 'sfx:hitmarker', 'sfx:break_glass', 'sfx:hit_dirt', 'sfx:hit_metal', 'sfx:casing', 'sfx:slide_back', 'sfx:slide_release', 'sfx:mag_out', 'sfx:mag_in', 'sfx:footstep', 'gun:plink22', 'sfx:bolt22_open', 'sfx:bolt22_close', 'sfx:hit_wood', 'sfx:hit_glass',
   'sfx:break_wood', 'sfx:break_metal', 'sfx:break_fruit', 'sfx:break_ceramic', 'sfx:boom_small', 'sfx:boom_big', 'sfx:ui_back', 'sfx:ricochet', 'loop:fire', 'sfx:dry_fire', 'sfx:whoosh', 'sfx:ding', 'sfx:pop', 'sfx:land',
-  'mus:twang_e', 'mus:twang_b', 'mus:twang_a', 'mus:stomp', 'mus:tamb', 'mus:kick', 'mus:snare', 'mus:bass_e', 'mus:bass_a', 'mus:organ', 'mus:hat', 'mus:g_mute_e', 'mus:g_open_e', 'mus:g_mute_a', 'mus:g_open_a', 'mus:crash',
 ];
-/** [id, variant] in render order: one take of everything first, then the variations. */
-export function renderOrder(maxTakes = 9): [BankId, number][] {
-  const ids = [...new Set<BankId>([...FIRST, ...(Object.keys(RECIPES) as BankId[])])], out: [BankId, number][] = [];
+/** [id, variant] in render order: one take of everything first, then the variations. Of the instruments, only those named in `band`. */
+export function renderOrder(maxTakes = 9, band: readonly Inst[] = []): [BankId, number][] {
+  const ids = [...new Set<BankId>([...FIRST, ...band.map((i) => `mus:${i}` as const), ...(Object.keys(RECIPES) as BankId[]).filter((id) => !id.startsWith('mus:'))])], out: [BankId, number][] = [];
   for (const id of FIRST.slice(0, 4)) for (let v = 0; v < Math.min(maxTakes, RECIPES[id].variants); v++) out.push([id, v]);
   for (let v = 0; v < Math.min(maxTakes, 6); v++) for (const id of ids) if (v < RECIPES[id].variants && !(FIRST.indexOf(id) >= 0 && FIRST.indexOf(id) < 4)) out.push([id, v]);
   return out;
@@ -50,32 +49,42 @@ export function impulse(sr: number, space: 'outdoor' | 'indoor', long: boolean):
 }
 
 /**
- * Renders the whole bank off the main thread. If workers are unavailable (strict CSP, ancient browser) it falls back to
- * slices of a few ms on the main thread.
+ * Renders the bank off the main thread: every sound effect, and the instruments of whatever song is wanted. If workers are
+ * unavailable (strict CSP, ancient browser) it falls back to slices of a few ms on the main thread.
  */
 export class BankRenderer {
-  private order: [BankId, number][]; private worker: Worker | null = null; private job: { id: BankId; v: number; it: Job } | null = null; private dead = false; private heard = false; private slicing = false; private got = new Set<string>();
+  private order: [BankId, number][]; private worker: Worker | null = null; private job: { id: BankId; v: number; it: Job } | null = null; private dead = false; private heard = false; private deaf = true; private slicing = false; private got = new Set<string>();
   private watch: ReturnType<typeof setInterval> | null = null;
   done = false;
   private onTake: (t: Take) => void;
-  constructor(onTake: (t: Take) => void, makeWorker: (() => Worker) | null, maxTakes?: number) {
-    this.onTake = onTake; this.order = renderOrder(maxTakes);
+  private makeWorker: (() => Worker) | null; private maxTakes: number; private band = new Set<BankId>(); private onDrop: (id: BankId) => void;
+  constructor(onTake: (t: Take) => void, onDrop: (id: BankId) => void, makeWorker: (() => Worker) | null, band: readonly Inst[], maxTakes = 9) {
+    this.onTake = onTake; this.onDrop = onDrop; this.makeWorker = makeWorker; this.maxTakes = maxTakes; this.order = renderOrder(maxTakes, band); for (const i of band) this.band.add(`mus:${i}`); this.begin();
+  }
+  /** These instruments and no others: renders the missing ones next, forgets the rest. */
+  setBand(insts: readonly Inst[]) {
+    const now = new Set(insts.map((i) => `mus:${i}` as BankId)), drop = [...this.band].filter((id) => !now.has(id)), fresh = [...now].filter((id) => !this.band.has(id)), add: [BankId, number][] = [], later: [BankId, number][] = []; if (this.dead || (!drop.length && !fresh.length)) return; this.band = now;
+    for (const id of drop) { for (let v = 0; v < RECIPES[id].variants; v++) this.got.delete(id + v); this.onDrop(id); } for (const id of fresh) for (let v = 0; v < Math.min(this.maxTakes, RECIPES[id].variants); v++) (v ? later : add).push([id, v]);
+    this.order = [...add, ...this.order.filter(([x]) => !drop.includes(x)), ...later]; if (this.done) { if (fresh.length) this.begin(); } else this.worker?.postMessage({ add, later, drop });
+  }
+  private begin() {
+    this.done = this.heard = false;
     try {
-      if (!makeWorker) throw 0;
-      const w = (this.worker = makeWorker());
+      if (!this.makeWorker) throw 0;
+      const w = (this.worker = this.makeWorker()); if (this.deaf && this.got.size) this.help(); // the last one never said a word
       // Some blocked workers never raise an error, and phones kill busy ones without a word. If a whole period passes in
       // silence, help from here, but leave the worker running: it may only be late.
       this.watch = setInterval(() => { if (!this.heard) this.help(); this.heard = false; }, 1500);
-      w.onmessage = (e: MessageEvent<Take[] | 'done'>) => { this.heard = true; if (e.data === 'done') this.finish(); else for (const t of e.data) this.take(t); };
-      w.onerror = (e) => { e.preventDefault(); this.dropWorker(); }; w.onmessageerror = () => this.dropWorker();
-      w.postMessage({ order: this.order });
+      w.onmessage = (e: MessageEvent<Take[] | 'done'>) => { this.heard = true; this.deaf = false; if (e.data === 'done') { if (this.order.some(([id, v]) => !this.got.has(id + v))) w.postMessage({ add: this.order.filter(([id, v]) => !this.got.has(id + v)) }); /* asked for while it was signing off */ else this.finish(); } else for (const t of e.data) this.take(t); };
+      w.onerror = (e) => { e.preventDefault(); this.makeWorker = null; this.dropWorker(); }; w.onmessageerror = () => this.dropWorker();
+      w.postMessage({ add: this.order });
     } catch { this.dropWorker(); }
   }
   private stopWatch() { if (this.watch) clearInterval(this.watch); this.watch = null; }
-  private finish() { this.done = true; this.stopWatch(); this.worker?.terminate(); this.worker = null; this.job = null; }
+  private finish() { this.done = true; this.order = []; this.stopWatch(); this.worker?.terminate(); this.worker = null; this.job = null; }
   private dropWorker() { this.stopWatch(); this.worker?.terminate(); this.worker = null; this.help(); }
   private help() { if (!this.slicing && !this.done && !this.dead) { this.slicing = true; setTimeout(this.slice, 12); } }
-  private take(t: Take) { const k = t.id + t.variant; if (this.got.has(k)) return; this.got.add(k); this.onTake(t); }
+  private take(t: Take) { const k = t.id + t.variant; if (this.got.has(k) || (t.id.startsWith('mus:') && !this.band.has(t.id))) return; this.got.add(k); this.onTake(t); }
   /** Something wants this sound now: jump the queue. */
   want(id: BankId) {
     if (this.done) return; this.worker?.postMessage({ want: id });
