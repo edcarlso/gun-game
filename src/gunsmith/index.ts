@@ -1,5 +1,182 @@
-import * as THREE from 'three';
-import type { GameApi, GunsmithApi } from '../core/types';
-export function createGunsmith(root: HTMLElement, game: GameApi): GunsmithApi {
-  const n = () => {}; return { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), open: n, close: n, update: n, resize: n };
+import type * as THREE from 'three';
+import type { FinishId, GameApi, GunBuild, GunNode, GunsmithApi, SocketInstance } from '../core/types';
+import type { PartId } from '../core/catalog';
+import { UNLOCKS } from '../core/catalog';
+import { getPart } from '../guns';
+import { Stage } from './stage';
+import { Pins, type PinSpec } from './pins';
+import { Thumbs } from './thumbs';
+import { CSS } from './style';
+import { btn, el, icon, money } from './dom';
+import { renderPanel, type View } from './panels';
+import { funnyName, stupid, type Preset } from './ideas';
+import { blockOf, clone, depthOf, fitTree, gunCount, height, isWeapon, legality, MAX_DEPTH, MAX_GUNS, mirrored, neighbours, nodeAt, parentPath, setAt, tally, twinPath, walk } from './tree';
+
+type Snap = { tree: GunNode; finish: FinishId };
+const same = (a: Snap, b: Snap) => a.finish === b.finish && JSON.stringify(a.tree) === JSON.stringify(b.tree);
+
+export class Smith implements GunsmithApi {
+  readonly stage: Stage; readonly thumbs = new Thumbs(); readonly scene: THREE.Scene; readonly camera: THREE.PerspectiveCamera; cur!: GunBuild; tab: PartKindTab = 'weapon'; view: View = { k: 'none' }; private opened = false;
+  private root = el('div', 'gs'); private surface = el('div', 'gs-stage'); private pins: Pins; private panel = el('aside', 'gs-panel'); private dock = el('nav', 'gs-dock'); private stats = el('div', 'gs-stats'); private title = el('div', 'gs-id'); private toastEl = el('div', 'gs-toast hd'); private toastT = 0; private bUndo: HTMLButtonElement; private bRedo: HTMLButtonElement; private bBolt: HTMLButtonElement; private tabs: Partial<Record<View['k'], HTMLButtonElement>> = {};
+  private undo: Snap[] = []; private redo: Snap[] = []; private dumb = 0; private dumbId = ''; private w = innerWidth; private h = innerHeight; private lastGuns = 0; private nums: HTMLElement[] = []; private meters: { t: HTMLElement; u: HTMLElement }[] = []; private pendingSound: (() => void) | null = null;
+
+  constructor(host: HTMLElement, readonly game: GameApi) {
+    if (!document.getElementById('gs-css')) { const st = el('style'); st.id = 'gs-css'; st.textContent = CSS; document.head.append(st); }
+    this.stage = new Stage(game.audio); this.scene = this.stage.scene; this.camera = this.stage.camera; this.pins = new Pins(this.stage, (p) => this.tapPin(p)); this.stage.onLand = () => { this.game.audio.play('ui_attach'); this.pendingSound?.(); this.pendingSound = null; };
+    this.bUndo = btn('gs-ib', [icon('undo')], () => this.step(this.undo, this.redo), 'Undo'); this.bRedo = btn('gs-ib', [icon('redo')], () => this.step(this.redo, this.undo), 'Redo');
+    const top = el('header', 'gs-top', this.title, el('div', 'gs-sp'), this.bUndo, this.bRedo, btn('gs-done hd', ['Done'], () => this.done()));
+    const tabBtn = (k: 'presets' | 'armoury' | 'finish' | 'stance', name: string, cls: string) => (this.tabs[k] = btn(`gs-b hd opt ${cls}`, [name], () => { this.click(); this.go(this.view.k === k ? { k: 'none' } : { k }); }));
+    this.bBolt = btn('gs-b hd pri', [], () => this.boltOn(this.view.k === 'part' ? this.view.path : undefined)); const fire = btn('gs-b hd fire', [icon('fire'), 'Fire'], (e) => { if (e.detail === 0) { this.stage.fire(true); setTimeout(() => this.stage.fire(false), 60); } });
+    fire.addEventListener('pointerdown', (e) => { fire.setPointerCapture(e.pointerId); this.game.audio.unlock(); this.stage.fire(true); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) fire.addEventListener(t, () => this.stage.fire(false));
+    this.dock.append(this.bBolt, btn('gs-b hd dumb opt half', ['Make it stupid'], () => this.makeStupid()), tabBtn('presets', 'Blueprints', 'half'), tabBtn('armoury', 'Armoury', ''), tabBtn('finish', 'Paint', ''), tabBtn('stance', 'Stance', ''), fire);
+    this.buildStats(); this.root.append(this.surface, el('div', 'gs-vig'), this.pins.root, this.stats, this.dock, this.panel, top, this.toastEl); this.toastEl.setAttribute('role', 'status'); host.append(this.root); this.gestures();
+    // The panel slides under the header buttons, so clicks on its padding must not reach the stage.
+    addEventListener('keydown', (e) => this.key(e));
+  }
+
+  // ── GunsmithApi ──
+  open(b: GunBuild) {
+    this.opened = true; this.root.classList.add('on'); this.undo.length = this.redo.length = 0; this.dumb = 0; this.dumbId = ''; this.cur = b; this.view = { k: 'none' }; this.stage.show(b, { intro: true }); this.stage.intro(); this.refresh(); this.layout();
+  }
+  close() { if (!this.opened) return; this.opened = false; (document.activeElement as HTMLElement | null)?.blur?.(); this.root.classList.remove('on', 'open'); this.pins.set([], null); this.panel.replaceChildren(); this.thumbs.stop(); this.stage.close(); }
+  update(dt: number, time: number) { if (!this.opened) return; this.stage.update(dt, time); this.pins.update(dt); if (this.toastT > 0 && (this.toastT -= dt) <= 0) this.toastEl.classList.remove('on'); }
+  resize(w: number, h: number) { this.w = w; this.h = h; this.stage.resize(w, h); if (this.opened) this.layout(); }
+  /** closeGunsmith() re-equips whatever is marked equipped, so calling equip() first would build the contraption twice. */
+  private done() { this.game.save.equipped = this.cur.id; this.click(); this.game.closeGunsmith(); }
+
+  // ── editing ──
+  /** Factory builds are read-only: the first change forks a personal copy. */
+  private own() {
+    if (this.cur.custom) return; const b: GunBuild = { id: `c${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, name: this.newName(), tree: clone(this.cur.tree), finish: this.cur.finish, stance: this.cur.stance, custom: true };
+    this.game.save.builds.push(b); this.cur = b; this.toast(`Your own copy: ${b.name}`);
+  }
+  private newName() { return funnyName(this.game.save.builds.map((b) => b.name)); }
+  private edit(fn: (t: GunNode) => GunNode | void, o: { arrive?: string[]; leave?: string[]; view?: View; finish?: FinishId } = {}) {
+    const before: Snap = { tree: clone(this.cur.tree), finish: this.cur.finish }; this.own(); const t = clone(this.cur.tree), next = fn(t) ?? t, after: Snap = { tree: next, finish: o.finish ?? this.cur.finish };
+    if (!same(before, after)) { this.undo.push(before); if (this.undo.length > 60) this.undo.shift(); this.redo.length = 0; }
+    this.cur.tree = next; this.cur.finish = after.finish; this.game.commit(); this.stage.show(this.cur, o); if (o.view) this.view = o.view; this.refresh(); this.layout();
+  }
+  private step(from: Snap[], to: Snap[]) {
+    const s = from.pop(); if (!s) return; this.own(); to.push({ tree: clone(this.cur.tree), finish: this.cur.finish }); this.cur.tree = s.tree; this.cur.finish = s.finish; this.game.commit(); this.click(); this.stage.show(this.cur);
+    if ('path' in this.view && !nodeAt(s.tree, this.view.k === 'fit' ? parentPath(this.view.path) : this.view.path)) this.view = { k: 'none' }; this.refresh(); this.layout();
+  }
+  attach(path: string, id: PartId) {
+    const d = getPart(id); if (blockOf(this.game, this.cur.tree, d, path)) return; const old = nodeAt(this.cur.tree, path); this.game.audio.play('whoosh', { gain: 0.5 }); this.pendingSound = d.weapon ? () => { this.game.audio.play('clank', { gain: 0.7, pitch: 0.8 }); } : null;
+    this.edit((t) => { setAt(t, path, fitTree({ part: id, ...(old?.kids && isWeapon(old.part) === isWeapon(id) ? { kids: old.kids } : null) }, depthOf(path))); }, { arrive: [path], leave: old ? [path] : undefined, view: { k: 'part', path } });
+  }
+  detach(path: string) { this.game.audio.play('ui_detach'); this.edit((t) => { setAt(t, path, null); }, { leave: [path], view: { k: 'none' } }); }
+  canMirror(path: string) {
+    const tw = twinPath(path), n = nodeAt(this.cur.tree, path); if (!tw || !n || nodeAt(this.cur.tree, tw) || gunCount(this.cur.tree) + gunCount(n) > MAX_GUNS) return false; const host = nodeAt(this.cur.tree, parentPath(tw)); return !!host && getPart(host.part).sockets.some((s) => s.id === tw.split('/').pop() && getPart(n.part).fits.includes(s.type));
+  }
+  mirror(path: string) { const tw = twinPath(path)!; this.game.audio.play('whoosh', { gain: 0.5 }); this.edit((t) => { setAt(t, tw, mirrored(nodeAt(t, path)!)); }, { arrive: [tw] }); this.toast('A matching pair'); }
+  moveTargets(path: string): SocketInstance[] {
+    const n = nodeAt(this.cur.tree, path); if (!n) return []; const d = getPart(n.part), tall = height(n); return this.sockets().filter((s) => !s.part && s.path !== path && !s.path.startsWith(path + '/') && d.fits.includes(s.def.type) && depthOf(s.path) + tall <= MAX_DEPTH);
+  }
+  move(from: string, to: string) { this.game.audio.play('whoosh', { gain: 0.5 }); this.edit((t) => { const n = nodeAt(t, from)!; setAt(t, from, null); setAt(t, to, n); }, { arrive: [to], view: { k: 'part', path: to } }); }
+  swapBase(id: PartId) { this.game.audio.play('ui_attach'); this.edit((t) => fitTree({ part: id, kids: t.kids }), { view: { k: 'part', path: '' } }); this.stage.home(); }
+  setFinish(f: FinishId) { this.game.audio.play('hiss', { gain: 0.4 }); this.edit(() => {}, { finish: f }); }
+  stances() {
+    const sig = this.cur.id + JSON.stringify(this.cur.tree); if (this.held !== sig || this.game.save.equipped !== this.cur.id) { this.held = sig; this.game.equip(this.cur.id); } return this.game.stancesForEquipped();
+  }
+  private held = '';
+  setStance(s: GunBuild['stance']) { this.click(); if (s === 'auto') { this.cur.stance = 'auto'; this.game.equip(this.cur.id); } else { this.stances(); this.game.setStance(s); this.cur.stance = s; } this.game.commit(); this.refresh(); }
+
+  // ── armoury ──
+  load(b: GunBuild) { this.click(); this.game.commit(); this.cur = b; this.undo.length = this.redo.length = 0; this.stage.show(b, { intro: true }); this.stage.home(); this.refresh(); this.layout(); }
+  private add(name: string, tree: GunNode, finish: FinishId, stance: GunBuild['stance'] = 'auto') { const b: GunBuild = { id: `c${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, name, tree, finish, stance, custom: true }; this.game.save.builds.push(b); return b; }
+  duplicate() { const b = this.add(this.newName(), clone(this.cur.tree), this.cur.finish, this.cur.stance); this.load(b); this.toast(`Duplicated as ${b.name}`); }
+  scrap() { const l = this.game.save.builds, i = l.indexOf(this.cur); if (!this.cur.custom || i < 0) return; const name = this.cur.name, was = this.cur.id; l.splice(i, 1); const next = l.find((b) => b.id === this.game.save.equipped) ?? l[0]!; if (this.game.save.equipped === was) this.game.equip(next.id); this.game.audio.play('ui_detach'); this.load(next); this.toast(`${name} is now spare parts`); }
+  rename() {
+    this.own(); const i = el('input', 'hd'); i.value = this.cur.name; i.maxLength = 28; i.setAttribute('aria-label', 'Gun name'); i.enterKeyHint = 'done'; i.autocomplete = 'off'; i.spellcheck = false; let live = true; const save = (keep: boolean) => { if (!live) return; live = false; const v = i.value.trim(); if (keep && v) this.cur.name = v; this.game.commit(); this.refresh(); };
+    i.addEventListener('blur', () => save(true)); i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') save(true); else if (e.key === 'Escape') save(false); }); this.title.replaceChildren(el('div', 'gs-name', i)); i.focus(); i.select();
+  }
+  preset(p: Preset) { return fitTree(clone(p.tree)); }
+  usePreset(p: Preset) { const taken = this.game.save.builds.some((b) => b.name === p.name), b = this.add(taken ? `${p.name} II` : p.name, this.preset(p), p.finish); this.view = { k: 'none' }; this.load(b); this.fanfare(p.name); }
+  private makeStupid() {
+    if (this.dumb >= 7 || this.dumbId !== this.cur.id) this.dumb = 0; this.dumb++; const t = fitTree(stupid(this.dumb, (id) => this.game.unlocked(id))); let next = this.cur;
+    if (this.dumbId !== this.cur.id) { next = this.add(this.newName(), t, this.cur.finish); this.undo.length = this.redo.length = 0; this.cur = next; this.dumbId = next.id; this.view = { k: 'none' }; const first = this.rootSockets(t); this.stage.show(next, { arrive: first, intro: true }); this.game.commit(); this.refresh(); this.layout(); }
+    else this.edit(() => t, { arrive: this.rootSockets(t), view: { k: 'none' } });
+    this.stage.home(); this.game.audio.play('servo', { gain: 0.6 }); this.pendingSound = () => { this.game.audio.play('clank', { pitch: 0.7 }); }; const g = gunCount(t); this.toast(g < 2 ? 'As stupid as your parts allow' : this.dumb >= 7 ? `${g} guns. That is the limit.` : ['', 'A bit stupid', 'Quite stupid', 'Very stupid', 'Remarkably stupid', 'Medically stupid', 'Award-winning stupid'][this.dumb] ?? 'Stupid');
+  }
+  private rootSockets = (t: GunNode) => Object.keys(t.kids ?? {});
+  private fanfare(name: string) { this.game.audio.play('ui_fanfare', { gain: 0.6 }); this.toast(name); }
+
+  // ── navigation ──
+  private sockets() { return (this.stage.gun?.sockets ?? []).filter((s) => depthOf(s.path) <= MAX_DEPTH); }
+  /** Best empty rail on `path` (or the weapon under it), up first, then sides. */
+  freeRail(path = ''): SocketInstance | null {
+    const rank = { up: 0, left: 1, right: 2, down: 3 } as const, l = this.sockets().filter((s) => s.def.type === 'rail' && !s.part && (path ? s.path.startsWith(path + '/') : true)); const cost = (s: SocketInstance) => depthOf(s.path) * 4 + rank[s.def.face ?? 'up'] + (getPart(s.owner).weapon || getPart(s.owner).kind === 'mount' ? 0 : 9);
+    return l.length ? l.reduce((a, b) => (cost(b) < cost(a) ? b : a)) : null;
+  }
+  boltOn(path?: string) { const s = this.freeRail(path) ?? this.freeRail(); this.click(); if (!s) { this.toast('No rails left. Swap something for a mount.'); return; } this.tab = 'weapon'; this.go({ k: 'fit', path: s.path }); }
+  /** Before the permit there is nothing but padlocks under Guns, so open on optics. */
+  railTab() { return this.game.unlocked('perk_mount') ? 'weapon' : 'optic'; }
+  private tapPin(path: string) { this.click(); if (this.view.k === 'move') { if (this.moveTargets(this.view.path).some((s) => s.path === path)) this.move(this.view.path, path); return; } const s = this.sockets().find((x) => x.path === path); if (!s) return; if (!s.part && s.def.type === 'rail') this.tab = this.railTab(); this.go({ k: s.part ? 'part' : 'fit', path }); }
+  go(v: View) {
+    this.view = v; if ('path' in v && v.path && v.k !== 'move') { const s = this.sockets().find((x) => x.path === v.path); if (s) this.stage.present(s); } this.refresh(); this.layout();
+  }
+  /** Nearest weapon at or above a path: its sockets are the ones on show. */
+  private scope(path: string): string { for (let p = path; p; p = parentPath(p)) { const n = nodeAt(this.cur.tree, p); if (n && isWeapon(n.part)) return p; } return ''; }
+  private pinSpecs(): PinSpec[] {
+    const v = this.view, all = this.sockets(); if (v.k === 'move') return this.moveTargets(v.path).map((s) => ({ s, label: '', full: false, minor: false, ghost: true }));
+    const at = 'path' in v ? v.path : '', focus = v.k === 'fit' ? this.scope(parentPath(at)) : this.scope(at), out: PinSpec[] = [];
+    for (const s of all) {
+      const par = parentPath(s.path), sc = this.scope(par), own = sc === focus, k = getPart(s.owner), hw = !k.weapon && k.kind !== 'mount'; if (!own && !(s.part && sc === (focus ? this.scope(parentPath(focus)) : '')) && s.path !== focus && !(focus === '' && s.def.type === 'rail' && depthOf(sc) === 1 && all.length < 24)) continue;
+      out.push({ s, label: s.part ? getPart(s.part).name : '', full: !!s.part, minor: s.path !== at && (!own || hw) });
+    }
+    return out.length > 30 ? out.filter((p) => !p.minor || p.s.path === at) : out;
+  }
+
+  // ── rendering ──
+  private refresh() {
+    const v = this.view, at = 'path' in v ? v.path : null; this.pins.set(this.pinSpecs(), at); this.bUndo.disabled = !this.undo.length; this.bRedo.disabled = !this.redo.length; for (const [k, b] of Object.entries(this.tabs)) b.classList.toggle('sel', v.k === k);
+    const open = v.k !== 'none'; if (open) { const old = this.panel.querySelector('.gs-body'), keep = this.panel.dataset.k === JSON.stringify(v) ? (old?.scrollTop ?? 0) : 0, [top, body] = renderPanel(this, v); if (this.view !== v) return; this.panel.dataset.k = JSON.stringify(v); this.panel.replaceChildren(...top, body); body.scrollTop = keep; } this.root.classList.toggle('open', open);
+    this.drawTitle(); this.drawStats(); this.drawBolt();
+  }
+  private drawTitle() {
+    const name = btn('gs-name', [el('span', 'hd', this.cur.name), icon('pen')], () => this.rename(), `Rename ${this.cur.name}`), c = el('div', 'gs-crumb'), at = 'path' in this.view ? this.view.path : ''; const segs = at ? at.split('/') : []; const crumb = (p: string) => btn('', [getPart(nodeAt(this.cur.tree, p)!.part).name], () => { this.click(); this.go({ k: 'part', path: p }); });
+    c.append(crumb('')); let p = ''; for (const s of segs) { p = p ? `${p}/${s}` : s; const n = nodeAt(this.cur.tree, p); c.append('/', p === at ? el('b', '', n ? getPart(n.part).name : 'empty rail') : n ? crumb(p) : ''); } if (!this.cur.custom && !segs.length) c.append(el('span', '', 'factory spec')); this.title.replaceChildren(name, c);
+  }
+  private buildStats() {
+    const n = el('div', 'gs-nums'), m = el('div', 'gs-mets'); for (const l of ['guns', 'shots a second', 'damage per trigger pull', 'kilograms']) { const b = el('b', 'hd'); this.nums.push(b); n.append(el('div', 'gs-num', b, el('span', '', l))); }
+    m.style.display = 'grid'; m.style.gap = '12px'; for (const l of ['Legality', 'Neighbours']) { const t = el('b'), u = el('u'); this.meters.push({ t, u }); m.append(el('div', 'gs-met', el('i', '', l), t, el('div', 'gs-bar', u))); } this.stats.append(n, m);
+  }
+  private drawStats() {
+    const g = this.stage.gun; if (!g) return; const t = tally(this.cur, g.weapons), big = (v: number) => (v >= 1e4 ? `${(v / 1000).toFixed(v >= 1e5 ? 0 : 1)}k` : v >= 100 ? Math.round(v).toLocaleString('en-US') : v >= 10 ? String(Math.round(v)) : v.toFixed(1).replace('.0', '')); [String(t.guns), big(t.sps), big(t.dmg), big(t.kg)].forEach((x, i) => { this.nums[i]!.textContent = x; });
+    this.nums[0]!.nextElementSibling!.textContent = t.guns === 1 ? 'gun' : 'guns'; const row = this.nums[0]!.parentElement!; if (t.guns > this.lastGuns && this.lastGuns) { row.classList.remove('up'); void row.offsetWidth; row.classList.add('up'); } this.lastGuns = t.guns;
+    [[legality(t.legal), t.legal], [neighbours(t.noise), t.noise]].forEach(([s, v], i) => { this.meters[i]!.t.textContent = s as string; this.meters[i]!.u.style.clipPath = `inset(0 ${(100 - Math.max(4, (v as number) * 100)).toFixed(0)}% 0 0)`; });
+  }
+  private drawBolt() {
+    const ok = this.game.unlocked('perk_mount'), at = UNLOCKS.find((u) => u.id === 'perk_mount')!.at; this.bBolt.classList.toggle('lock', !ok); this.bBolt.replaceChildren(icon(ok ? 'plus' : 'lock'), el('span', '', ok ? 'Bolt on a gun' : 'Guns on guns', ok ? null : el('small', '', `Permit in ${money(Math.max(0, at - this.game.save.career))}`)));
+  }
+  toast(s: string) { this.toastEl.textContent = s; this.toastEl.classList.add('on'); this.toastT = 1.8; }
+  private click() { this.game.audio.play('ui_click', { gain: 0.5 }); }
+  /** Work out which part of the screen the panels leave for the gun. */
+  private layout() {
+    const open = this.view.k !== 'none', port = this.h > this.w && this.w <= 820, short = this.h <= 520 && !port, sx = this.stats.offsetWidth + this.stats.offsetLeft; let x = 0, y = 0, w = this.w, h = this.h;
+    if (port) { y = this.stats.offsetTop + (open ? this.stats.firstElementChild!.clientHeight + 6 : this.stats.offsetHeight + 4); h = (open ? this.h - this.panel.offsetHeight + 14 : this.dock.offsetTop) - y; }
+    else { y = short ? 56 : 66; h = this.dock.offsetTop - y + (short ? 4 : 0); x = open && (short || this.w < 1100) ? 10 : sx * (short ? 0.9 : 0.95); w = this.w - x - (open ? this.panel.offsetWidth : short ? 10 : 40); }
+    this.stage.setFree(x, y, w, h); const left = port ? 0 : open && short ? 4 : sx * 0.98, tip = port ? 28 : 12; this.pins.setArea(left, y + tip, port ? w : this.w - left - (open ? this.panel.offsetWidth : 0), h - tip);
+  }
+
+  // ── input ──
+  private gestures() {
+    const s = this.surface, pts = new Map<number, { x: number; y: number }>(); let moved = 0, t0 = 0, last = 0, span = 0, lastTap = 0;
+    s.addEventListener('pointerdown', (e) => { s.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) { moved = 0; t0 = last = e.timeStamp; this.stage.dragging = true; } else moved = 99; span = 0; (document.activeElement as HTMLElement | null)?.blur?.(); });
+    s.addEventListener('pointermove', (e) => {
+      const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+      if (pts.size === 1) { if (moved > 6) this.stage.drag(dx, dy, (e.timeStamp - last) / 1000); last = e.timeStamp; } else { const [a, b] = [...pts.values()]; const d = Math.hypot(a!.x - b!.x, a!.y - b!.y); if (span) this.stage.pinch(d / span); span = d; }
+    });
+    const end = (e: PointerEvent) => {
+      if (!pts.delete(e.pointerId)) return; span = 0; if (pts.size) return; this.stage.dragging = false; if (e.type !== 'pointerup' || moved > 8 || e.timeStamp - t0 > 400) return;
+      if (e.timeStamp - lastTap < 300) { this.stage.home(); lastTap = 0; return; } lastTap = e.timeStamp; const hit = this.stage.pick(e.clientX, e.clientY); if (this.view.k === 'move') return; if (hit === null) { if (this.view.k !== 'none') this.go({ k: 'none' }); } else { this.click(); this.go({ k: 'part', path: hit }); }
+    };
+    s.addEventListener('pointerup', end); s.addEventListener('pointercancel', end); this.root.addEventListener('wheel', (e) => { if (!(e.target as HTMLElement).closest('.gs-panel')) { e.preventDefault(); this.stage.pinch(Math.exp(-e.deltaY * 0.0013)); } }, { passive: false }); this.root.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  private key(e: KeyboardEvent) {
+    if (!this.opened || (e.target as HTMLElement)?.tagName === 'INPUT') return; const z = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z';
+    if (z) { e.preventDefault(); if (e.shiftKey) this.step(this.redo, this.undo); else this.step(this.undo, this.redo); } else if (e.key === 'Escape') { if (this.view.k !== 'none') this.go({ k: 'none' }); else this.done(); } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.view.k === 'part' && this.view.path) this.detach(this.view.path);
+  }
 }
+type PartKindTab = import('../core/types').PartKind;
+export const createGunsmith = (root: HTMLElement, game: GameApi): GunsmithApi => new Smith(root, game);

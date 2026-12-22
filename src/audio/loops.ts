@@ -1,0 +1,33 @@
+/** Seamless loops. Tonal ones use whole numbers of cycles so they repeat exactly; noisy ones are crossfaded onto themselves. */
+import type { LoopName } from '../core/types';
+import { type Kit, R, type Recipes } from './dsp';
+import { RIP } from './gau8';
+
+/** Nearest frequency that completes whole cycles in the loop. */
+const whole = (f: number, len: number) => Math.round(f * len) / len;
+const TAU = Math.PI * 2;
+/** Renders a tonal loop: runs one extra pass so filters are already in steady state, then keeps the second. */
+function steady(k: Kit, len: number, make: (sec: number) => Float32Array): Float32Array { const n = Math.round(len * k.sr), b = make((n * 2) / k.sr); return b.slice(n, n * 2); }
+
+export const LOOPS: Recipes<LoopName> = {
+  gau8: RIP.loop,
+  fire: R(1, 32000, function* (k) {
+    const L = 3.4, b = k.grit(k.lp(k.noise(L, 'brown'), 420), 9, 0.55, 1); k.norm(b, 0.5); yield; k.mix(b, k.grit(k.bp(k.noise(L, 'pink'), 900, 0.5), 14, 0.7, 1), 0, 0.5); yield;
+    k.scatter(70, 0, L - 0.05, 1, (t) => k.mix(b, k.exp(k.bp(k.noise(0.03), k.r(1100, 5200), 1.2), k.r(0.0008, 0.005), 0.0001), t, k.rnd() ** 3 * 2.2 + 0.15)); return k.loopify(b, 0.4, 0.62);
+  }),
+  flame: R(1, 32000, function* (k) {
+    const L = 2.5, b = k.noise(L, 'pink'); k.sweep(b, 'bp', (t) => 620 + 130 * Math.sin(t * 23) + 90 * Math.sin(t * 57), 0.5); yield; k.grit(b, 38, 0.45, 1); const low = k.grit(k.lp(k.noise(L, 'brown'), 190), 21, 0.5, 1); k.norm(b); k.mix(b, k.norm(low), 0, 0.9); yield; k.mix(b, k.hp(k.noise(L), 3600), 0, 0.09); return k.loopify(k.sat(b, 3), 0.3, 0.72);
+  }),
+  minigun_spin: R(1, 32000, function* (k) {
+    // Pitch 1 = full speed. Gear whine over a blade-pass throb and bearing rattle.
+    const L = 1, b = steady(k, L, (s) => { const x = k.buf(s); for (const [f, g] of [[96, 0.4], [288, 0.45], [576, 0.6], [582, 0.35], [1152, 0.4], [1734, 0.22], [2310, 0.12]] as const) k.mix(x, k.tone(s, f, f, 1, 'saw'), 0, g); return k.lp(x, 3800); }); yield;
+    k.norm(b); k.mod(b, (t) => 0.8 + 0.2 * Math.sin(TAU * 96 * t)); const n = k.loopify(k.bp(k.noise(L + 0.2), 2600, 1.2), 0.2, 1); k.mod(n, (t) => 0.4 + 0.6 * Math.max(0, Math.sin(TAU * 48 * t))); k.mix(b, n, 0, 0.3); return k.norm(b, 0.5);
+  }),
+  chainsaw: R(1, 32000, function* (k) {
+    const L = 1.2, f = whole(112, L), b = steady(k, L, (s) => { const x = k.tone(s, f, f, 1, 'saw'); k.mix(x, k.tone(s, f / 2, f / 2, 1, 'sq'), 0, 0.7); k.mix(x, k.tone(s, whole(f * 1.51, L), whole(f * 1.51, L), 1, 'saw'), 0, 0.35); k.sat(x, 3); k.peak(x, 780, 1.6, 8); k.peak(x, 2300, 2, 7); return k.lp(x, 5200); }); yield;
+    k.norm(b); k.mod(b, (t) => 0.72 + 0.28 * Math.sin(TAU * whole(11, L) * t)); const n = k.loopify(k.hp(k.noise(L + 0.2), 1800), 0.2, 1); k.mod(n, (t) => 0.35 + 0.65 * Math.abs(Math.sin(Math.PI * f * t))); k.mix(b, n, 0, 0.3); k.sat(b, 2); return k.norm(b, 0.66);
+  }),
+  hum: R(1, 24000, function* (k) { const L = 1, b = k.buf(L); for (const [f, g] of [[60, 0.7], [120, 1], [180, 0.35], [240, 0.5], [360, 0.3], [480, 0.16], [723, 0.06], [1440, 0.05]] as const) k.mix(b, k.tone(L, f), 0, g); yield; k.mod(b, (t) => 0.88 + 0.12 * Math.sin(TAU * 3 * t)); return k.norm(b, 0.42); }),
+  rocket_fly: R(1, 32000, function* (k) { const L = 2, b = k.noise(L, 'pink'); k.sweep(b, 'bp', (t) => 1050 + 160 * Math.sin(t * 41), 0.6); k.norm(b); yield; const l = k.lp(k.noise(L, 'brown'), 260); k.mix(b, k.norm(l), 0, 0.8); k.grit(b, 62, 0.5, 1); yield; k.mix(b, k.hp(k.noise(L), 4000), 0, 0.12); return k.loopify(k.sat(b, 2.4), 0.3, 0.64); }),
+  gas_leak: R(1, 32000, function* (k) { const L = 1.8, b = k.bp(k.noise(L), 5200, 0.6); k.mix(b, k.bp(k.noise(L), 2750, 14), 0, 1.1); yield; k.grit(b, 24, 0.22, 1); return k.loopify(b, 0.3, 0.45); }),
+};

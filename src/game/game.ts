@@ -20,7 +20,8 @@ import { createGunsmith } from '../gunsmith';
 const RUN_SECONDS = 90, COMBO_SECONDS = 3, STARS = [0.35, 0.65, 0.9];
 const AKIMBO = new Set<StanceId>(['akimbo', 'akimbo_x', 'gangsta_x2']);
 /** Guns that make no sense alone ship bolted to a host. */
-const STOCK_TREES: Partial<Record<string, GunNode>> = { launcher_underbarrel: { part: 'rifle_ar', kids: { under: { part: 'launcher_underbarrel' } } } };
+const STOCK_TREES: Partial<Record<string, GunNode>> = { launcher_underbarrel: { part: 'rifle_ar', kids: { under: { part: 'launcher_underbarrel' } } },
+  sniper_bolt: { part: 'sniper_bolt', kids: { top: { part: 'scope_sniper' } } }, sniper_50: { part: 'sniper_50', kids: { top: { part: 'scope_huge' } } } };
 const PERKS: Record<string, string> = { perk_akimbo: 'Dual Wield Licence', perk_mount: 'Guns-On-Guns Permit' };
 
 export class Game implements GameApi {
@@ -30,7 +31,7 @@ export class Game implements GameApi {
   right: BuiltGun | null = null; left: BuiltGun | null = null; build: GunBuild;
   score = 0; combo = 0; comboT = 0; timeLeft: number | null = null; topCombo = 0; shots = 0; kills = 0; biggest: Results['biggest'] = null;
   private runUnlocks: Unlock[] = []; private slow = { t: 0, k: 1 }; private last = 0; private time = 0; private endT = -1; private smithFrom: GameState = 'menu'; private zoom = 1; private idle = new THREE.Scene(); private menuT = 0; private hitStop = 0; private lastTick = 0;
-  private fxHost: THREE.Scene;
+  private fxHost: THREE.Scene; private bonusAt = new Map<string, number>(); private bonusAny = -9;
   private hudState: HudState = { gunName: '', stanceName: '', mode: 'free', levelName: '', ammo: [], reloading: false, fireGroup: 'all', score: 0, combo: 0, comboT: 0, timeLeft: null, destruction: 0, career: 0, aim01: 0, overlay: 'none', spread: 0, onTarget: false, fps: 60 };
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
@@ -46,7 +47,7 @@ export class Game implements GameApi {
     this.engine.onResize = (w, h) => this.smith.resize(w, h); this.smith.resize(this.engine.w, this.engine.h);
     this.desktop = new DesktopInput(canvas, this.input, () => this.state === 'playing', () => { if (!this.input.touch) this.pause(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'playing') this.pause(); this.audio.suspend(true); } else if (this.state !== 'paused') this.audio.suspend(false); });
-    const unlock = () => this.audio.unlock(); for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, unlock, { passive: true });
+    const unlock = () => this.audio.unlock(); for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, unlock, { passive: true, capture: true });
     this.applySettings(); this.equipBuild(this.build);
   }
   start() { this.setState('menu'); this.showcase(); this.last = performance.now(); this.engine.renderer.setAnimationLoop((t) => this.frame(t)); }
@@ -101,7 +102,7 @@ export class Game implements GameApi {
     this.unload(); const l = (this.level = LEVELS.find((x) => x.id === id) ?? LEVELS[0]!);
     const w = (this.world = new World(this.fx, this.audio, {
       kill: (p, h) => this.onKill(p, h), armor: () => this.ui.hit('armor'), shake: (a) => { if (this.player) this.player.trauma = Math.min(1.6, this.player.trauma + a * 0.75); },
-      slowmo: (t, k) => { if (this.slow.t <= 0) this.slow = { t, k }; }, bonus: (p, label, v) => { this.award(v); const s = this.screen(p); if (s) this.ui.pop(s.x, s.y, `${label} +$${v}`, 2); },
+      slowmo: (t, k) => { if (this.slow.t <= 0) this.slow = { t, k }; }, bonus: (p, label, v) => { this.award(v); const s = this.screen(p), last = this.bonusAt.get(label) ?? -9; if (this.time - this.bonusAny < 0.12 || this.time - last < 0.7) return; this.bonusAny = this.time; this.bonusAt.set(label, this.time); if (s) this.ui.pop(s.x, s.y, `${label} +$${v}`, 2); },
       launch: (k, p, v, s) => this.proj?.add(k, p, v, s),
     }));
     w.scene.add(this.fxHost); this.engine.applySky(w.scene, l.sky, l.space === 'indoor'); this.audio.setSpace(l.space); l.build(w); w.phys.step(); w.ready = true;

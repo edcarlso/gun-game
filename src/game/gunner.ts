@@ -79,7 +79,9 @@ export class Gunner {
     s.gun.cycle(s.i); const rk = st.recoil; this.vm.kick(s.hand, rk);
     if (s.i === 0 && !st.auto && s.ammo > 1) { const t = Math.min(0.75, (60 / st.rpm) * 0.85); if (st.reloadType === 'bolt') this.vm.rack('bolt', t); else if (st.reloadType === 'shells') this.vm.rack('pump', t); else if (st.reloadType === 'lever') this.vm.rack('lever', t); }
     const soft = clamp(1 / Math.sqrt(1 + this.slots.length * 0.25), 0.3, 1);
-    pl.recoilPitch.kick(clamp(rk, 0.1, 6) * 0.16 * soft); pl.recoilYaw.kick(rand(-1, 1) * clamp(rk, 0.1, 6) * 0.06 * soft); pl.trauma = Math.min(1.1, pl.trauma + clamp(rk * 0.07, 0.02, 0.5) * soft);
+    // Automatics climb per second, not per round, or 3900 rpm would aim at the moon.
+    const climb = st.auto ? Math.min(1, 420 / st.rpm) : 1;
+    pl.recoilPitch.kick(clamp(rk, 0.1, 6) * 0.16 * soft * climb); pl.recoilYaw.kick(rand(-1, 1) * clamp(rk, 0.1, 6) * 0.06 * soft); pl.trauma = Math.min(1.1, pl.trauma + clamp(rk * 0.07, 0.02, 0.5) * soft);
     // Big bores shove the shooter backwards.
     if (rk > 4) { const shove = Math.min(3.5, (rk - 3) * (st.auto ? 0.12 : 0.9)); pl.vel.x += Math.sin(pl.yaw) * shove; pl.vel.z += Math.cos(pl.yaw) * shove; }
     this.heat = Math.min(1, this.heat + 0.05 + rk * 0.03); this.hooks.shot();

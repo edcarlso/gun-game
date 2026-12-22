@@ -1,5 +1,78 @@
-import type { GameApi, UiApi } from '../core/types';
+import type { GameApi, GameState, HudState, Results, UiApi } from '../core/types';
+import { h, isCoarse, setSfx, type Nav, type Screen, type ScreenId } from './dom';
+import { createFeed } from './feed';
+import { gunsScreen } from './guns';
+import { createHud } from './hud';
+import { logo } from './logo';
+import { homeScreen, howScreen, levelsScreen } from './menu';
+import { pauseScreen, resultsScreen } from './runend';
+import { settingsScreen } from './settings';
+import { holdThumbs, warmUpcoming } from './thumbs';
+import { createTouch } from './touch';
+import './base.css';
+import './screens.css';
+import './hud.css';
+
+const BASE: Partial<Record<GameState, ScreenId>> = { menu: 'home', paused: 'pause', results: 'results' };
+
 export function createUi(root: HTMLElement, game: GameApi): UiApi {
-  const n = () => {}; const b = document.createElement('button'); b.textContent = 'PLAY'; b.style.cssText = 'pointer-events:auto;position:absolute;left:45%;top:70%;font-size:32px'; b.onclick = () => game.play('backyard', 'free'); root.append(b);
-  return { setLoading: n, setState: (s) => { b.hidden = s === 'playing'; }, hud: n, hit: n, pop: n, announce: n, unlock: n };
+  setSfx((n) => game.audio.play(n));
+  const hud = createHud(game), feed = createFeed(game), touch = createTouch(game), bar = h('i'), lbl = h('p', 'ld-l'), mark = h('div', 'ld-logo'); mark.innerHTML = logo();
+  const loading = h('div', 'loading', mark, h('div', 'bar', bar), lbl), menus = h('div', 'menus'), play = h('div', 'play', hud.el, touch.el, feed.el), el = h('div', 'gg', play, menus, loading); play.hidden = menus.hidden = loading.hidden = true; root.append(el);
+  let stack: ScreenId[] = [], state: GameState = 'loading', cameFrom: ScreenId | null = null, wanted: ScreenId | null = null, stance = '', keys = false, touchOn = false, clicked = false;
+
+  const nav: Nav & { levels(): void } = {
+    go(id, arg) { const top = stack[stack.length - 1]; if (top) screens[top].hide?.(); stack.push(id); open(id, arg); },
+    back() { if (stack.length < 2) return; screens[stack.pop()!].hide?.(); open(stack[stack.length - 1]!); },
+    levels() { wanted = 'levels'; game.toMenu(); },
+  };
+  const screens: Record<ScreenId, Screen> = { home: homeScreen(game, nav), levels: levelsScreen(game, nav), guns: gunsScreen(game, nav), settings: settingsScreen(game, nav, touch.measure), how: howScreen(game, nav), pause: pauseScreen(game, nav, () => stance), results: resultsScreen(game, nav) };
+  for (const s of Object.values(screens)) { s.el.hidden = true; menus.append(s.el); }
+  function open(id: ScreenId, arg?: unknown) {
+    for (const k in screens) screens[k as ScreenId].el.hidden = k !== id; const s = screens[id]; s.el.dataset.kb = keys ? '1' : ''; s.show(arg); menus.dataset.on = id;
+    if (keys && id !== 'results') (s.el.querySelector<HTMLElement>('[data-auto]') ?? s.el.querySelector<HTMLElement>('button'))?.focus();
+  }
+  const showTouch = () => { const v = game.input.touch || isCoarse(); if (v !== touchOn) { touchOn = v; play.classList.toggle('touchy', v); if (!v) touch.reset(); } };
+
+  function setState(s: GameState, data?: Results) {
+    const top = stack[stack.length - 1]; if (top) screens[top].hide?.(); if (s === 'gunsmith') cameFrom = top ?? null; const was = state; state = s;
+    el.hidden = s === 'gunsmith'; loading.hidden = s !== 'loading'; play.hidden = s !== 'playing'; menus.hidden = !BASE[s]; holdThumbs(s === 'playing' || s === 'gunsmith'); stack = [];
+    if (s === 'playing') {
+      (document.activeElement as HTMLElement | null)?.blur?.(); if (isCoarse() && !document.pointerLockElement) game.input.touch = true; touch.reset(); touch.measure(); showTouch(); clicked = false; hud.start(); hud.needClick(false); if (was !== 'paused' && was !== 'gunsmith') { feed.clear(); hud.reset(); }
+      return;
+    }
+    touch.reset(); if (s !== 'paused') feed.clear(); const base = BASE[s]; if (!base) return;
+    stack.push(base); const extra = s === 'menu' ? (wanted ?? (was === 'gunsmith' && cameFrom === 'guns' ? 'guns' : null)) : null; wanted = null; if (extra) stack.push(extra); open(stack[stack.length - 1]!, data); if (s !== 'paused') warmUpcoming(game.save.career);
+  }
+
+  // ── keyboard navigation ──
+  addEventListener('pointerdown', (e) => { keys = false; if (state === 'playing') clicked = true; if (e.pointerType === 'touch' && state !== 'gunsmith') { game.input.touch = true; } }, true);
+  addEventListener('keydown', (e) => {
+    if (!BASE[state]) return; const id = stack[stack.length - 1]!, s = screens[id], c = e.code;
+    if (c === 'Escape' || (c === 'KeyP' && state === 'paused')) {
+      // Stop here: core/input would see the same key press after we resume and pause again.
+      e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; keys = true; if (s.back?.()) return; if (stack.length > 1) { game.audio.play('ui_back'); nav.back(); } else if (state === 'paused') game.resume(); else if (state === 'results') game.toMenu(); return;
+    }
+    const dir = c === 'ArrowUp' ? 0 : c === 'ArrowRight' ? 1 : c === 'ArrowDown' ? 2 : c === 'ArrowLeft' ? 3 : -1; if (dir < 0) { if (c === 'Tab' || c === 'Enter') keys = true; return; }
+    const f = document.activeElement as HTMLElement | null; if (f?.matches('input[type=range]') && dir % 2) return; e.preventDefault(); keys = true; step(s.el, f, dir);
+  }, true);
+  function step(scope: HTMLElement, from: HTMLElement | null, dir: number) {
+    const all = [...scope.querySelectorAll<HTMLElement>('button,input')].filter((x) => x.offsetParent !== null && !x.closest('[inert]')); if (!all.length) return;
+    if (!from || !scope.contains(from)) { (all.find((x) => x.dataset.auto) ?? all[0]!).focus(); return; }
+    const a = from.getBoundingClientRect(), ax = a.x + a.width / 2, ay = a.y + a.height / 2; let best: HTMLElement | null = null, bd = 1e9;
+    for (const x of all) { if (x === from) continue; const r = x.getBoundingClientRect(), dx = r.x + r.width / 2 - ax, dy = r.y + r.height / 2 - ay, along = dir === 0 ? -dy : dir === 2 ? dy : dir === 1 ? dx : -dx, lap = dir % 2 ? Math.max(0, Math.max(a.top, r.top) - Math.min(a.bottom, r.bottom)) : Math.max(0, Math.max(a.left, r.left) - Math.min(a.right, r.right)); if (along < 6) continue; const d = along + lap * 3 + Math.abs(dir % 2 ? dy : dx) * 0.2; if (d < bd) { bd = d; best = x; } }
+    if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest' }); }
+  }
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) clicked = false; });
+  addEventListener('contextmenu', (e) => { if (el.contains(e.target as Node)) e.preventDefault(); });
+
+  let nextCheck = 0;
+  return {
+    setLoading(p, label) { bar.style.transform = `scaleX(${p})`; lbl.textContent = label; },
+    setState,
+    hud(s: HudState) { hud.update(s); stance = s.stanceName; if (touchOn) touch.update(s); const n = performance.now(); if (n > nextCheck) { nextCheck = n + 200; showTouch(); hud.needClick(!touchOn && !clicked && !document.pointerLockElement); } },
+    hit(k) { hud.hit(k); touch.hit(k === 'kill'); },
+    pop(x, y, t, tier) { feed.pop(x, y, t, tier); if (tier === 3) touch.boom(); },
+    announce: feed.announce, unlock: feed.unlock,
+  };
 }

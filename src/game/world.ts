@@ -115,7 +115,7 @@ export class World implements LevelBuilder {
         const me = o as THREE.Mesh; if (!me.isMesh) return;
         const im = new THREE.InstancedMesh(me.geometry, me.material, cap); im.castShadow = me.castShadow; im.receiveShadow = me.receiveShadow; im.renderOrder = me.renderOrder; im.frustumCulled = false;
         for (let i = 0; i < cap; i++) im.setMatrixAt(i, i < p!.used ? _m2.multiplyMatrices(p!.mats[i]!, me.matrixWorld) : ZERO);
-        p!.meshes.push(im); p!.locals.push(me.matrixWorld.clone()); this.scene.add(im);
+        im.count = p!.used; p!.meshes.push(im); p!.locals.push(me.matrixWorld.clone()); this.scene.add(im);
       });
       for (const o of old) { this.scene.remove(o); o.dispose(); }
       p.cap = cap; p.dirty = true;
@@ -137,7 +137,7 @@ export class World implements LevelBuilder {
       this.surf.set(col.handle, { kind: 'prop', prop: p });
     }
     if (def.instanced && def.hang === undefined) {
-      const pool = this.pool(`${id}:${variant}`, m); p.pool = pool; p.slot = pool.free.pop() ?? pool.used++; pool.mats[p.slot] ??= new THREE.Matrix4();
+      const pool = this.pool(`${id}:${variant}`, m); p.pool = pool; p.slot = pool.free.pop() ?? pool.used++; pool.mats[p.slot] ??= new THREE.Matrix4(); for (const im of pool.meshes) im.count = pool.used;
     } else { p.object = m.proto.clone(true); p.object.scale.setScalar(s); this.scene.add(p.object); }
     if (def.hang !== undefined) {
       this.phys.createImpulseJoint(RAPIER.JointData.spherical({ x: anchor.x, y: anchor.y, z: anchor.z }, { x: 0, y: top + def.hang, z: 0 }), this.anchor, p.body, true);
