@@ -2,20 +2,24 @@ import * as THREE from 'three';
 import { Engine } from '../core/engine';
 import { DesktopInput, makeInput } from '../core/input';
 import { freshSave, loadSave, writeSave } from '../core/save';
-import { AKIMBO, costOf, forSale, isOpen, openLevels, ownedOf, shortfall, type Need } from '../core/shop';
-import { ATTACHMENT_IDS, LEVEL_IDS, LEVEL_PAY, PRICES, RANKS, WEAPON_IDS, type LevelId, type News, type WeaponId } from '../core/catalog';
-import type { AudioApi, BuiltGun, FxApi, GameApi, GameMode, GameState, GunBuild, GunNode, GunsmithApi, HitInfo, HudState, InputAction, LevelDef, Quality, Results, SaveData, StanceId, UiApi, ViewModelApi } from '../core/types';
+import { actOf, AKIMBO, costOf, forSale, isOpen, openInvasion, openLevels, ownedOf, recordOf, shortfall, type Need } from '../core/shop';
+import { ATTACHMENT_IDS, INVASION_PAY, LEVEL_IDS, LEVEL_PAY, PRICES, RANKS, WEAPON_IDS, type Act, type LevelId, type News, type PropId, type WeaponId } from '../core/catalog';
+import type { AudioApi, BuiltGun, FightHud, FxApi, GameApi, GameMode, GameState, GunBuild, GunNode, GunsmithApi, HitInfo, HudState, InputAction, InvasionDef, LevelDef, PartZone, Quality, Results, SaveData, StanceId, UiApi, ViewModelApi } from '../core/types';
 import { clamp, damp } from '../core/math';
 import { mats } from '../core/mats';
 import { World, type PropImpl } from './world';
 import { Player } from './player';
 import { Projectiles } from './projectiles';
 import { Gunner } from './gunner';
+import { bearing, Health } from './health';
+import { SkyShift, wrongSky } from './sky';
+import { Invasion } from './waves';
 import { createAudio } from '../audio';
 import { createFx } from '../fx';
 import { buildGun, getPart } from '../guns';
 import { createViewModel } from '../hands';
 import { LEVELS } from '../levels';
+import { INVASIONS } from '../levels/invasion';
 import { createUi } from '../ui';
 import { createGunsmith } from '../gunsmith';
 
@@ -24,6 +28,10 @@ const RUN_SECONDS = 90, COMBO_SECONDS = 3, STARS = [0.35, 0.65, 0.9], MAX_DEBRIS
 const COMBO_BURST = 3, COMBO_RATE = 3.5;
 /** Each multiplier step is worth the item's price up to this much: ten times a teacup is a streak, ten times a tank is the whole career ladder. */
 const COMBO_CAP = 120;
+/** Robots about at once, and how many of them may shoot at once. */
+const BOTS: Record<Quality, [cap: number, guns: number]> = { high: [12, 3], medium: [10, 3], low: [8, 2] };
+/** Clearing a wave, and the lot. Before the level's own rate of pay. */
+const WAVE_BONUS = 400, WIN_BONUS = 4000;
 /** Guns kept built after being put away, so swapping back is instant. */
 const GUN_CACHE = 8;
 /** Guns that make no sense alone ship bolted to a host. */
@@ -40,13 +48,14 @@ function probes() {
 export class Game implements GameApi {
   state: GameState = 'loading'; save: SaveData = loadSave(); input = makeInput(); audio: AudioApi; levels = LEVELS as readonly LevelDef[];
   engine: Engine; fx: FxApi; vm: ViewModelApi; ui: UiApi; smith: GunsmithApi; gunner: Gunner; desktop: DesktopInput;
-  world: World | null = null; player: Player | null = null; proj: Projectiles | null = null; level: LevelDef | null = null; mode: GameMode = 'rampage';
+  world: World | null = null; player: Player | null = null; proj: Projectiles | null = null; level: LevelDef | null = null; mode: GameMode = 'rampage'; act: Act = 1; /** Set where there are robots, now or later. */ fight: Invasion | null = null; health: Health | null = null; private sky: SkyShift | null = null; private builtAct: Act = 1;
+  private fightHud: FightHud = { hp: 1, immortal: false, wave: 1, waves: 1, title: '', left: 0, breather: null, boss: null, threats: Array.from({ length: 8 }, () => ({ a: 0, hot: false })), threatN: 0, hits: Array.from({ length: 4 }, () => ({ a: 0, t: 0 })) };
   right: BuiltGun | null = null; left: BuiltGun | null = null; build: GunBuild;
   score = 0; combo = 0; comboT = 0; timeLeft: number | null = null; topCombo = 0; shots = 0; kills = 0; biggest: Results['biggest'] = null;
-  private runNews: News[] = []; private slow = { t: 0, k: 1 }; private last = 0; private time = 0; private endT = -1; private smithFrom: GameState = 'menu'; private zoom = 1; private menuT = 0; private lastTick = 0; private comboRoom = 0;
+  private runNews: News[] = []; private slow = { t: 0, k: 1 }; private last = 0; private time = 0; private endT = -1; private smithFrom: GameState = 'menu'; private zoom = 1; private menuT = 0; private lastTick = 0; private comboRoom = 0; /** Best score here before this run. */ private bar = 0;
   private guns = new Map<string, BuiltGun>(); private fresh = false; /** Shaders still compiling: hold the clock and the picture. */ private warming = 0; private tierCap: Quality | null = null; private onTarget = false; private lostT = 0;
   private fxHost: THREE.Scene; private bonusAt = new Map<string, { paid: number; shown: number }>(); private bonusAny = -9;
-  private hudState: HudState = { gunName: '', stanceName: '', mode: 'free', levelName: '', ammo: [], reloading: false, fireGroup: 'all', score: 0, combo: 0, comboT: 0, timeLeft: null, destruction: 0, cash: 0, aim01: 0, overlay: 'none', spread: 0, onTarget: false, fps: 60 };
+  private hudState: HudState = { gunName: '', stanceName: '', mode: 'free', levelName: '', ammo: [], reloading: false, fireGroup: 'all', score: 0, combo: 0, comboT: 0, timeLeft: null, destruction: 0, cash: 0, aim01: 0, overlay: 'none', spread: 0, onTarget: false, fps: 60, fight: null };
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.engine = new Engine(canvas); this.fxHost = new THREE.Scene();
@@ -78,8 +87,9 @@ export class Game implements GameApi {
   private setState(s: GameState, d?: Results) {
     this.state = s; this.choosing = false; if (s !== 'playing') { this.desktop.unlock(); this.desktop.reset(); this.input.queue.length = 0; this.input.lookX = this.input.lookY = 0; this.gunner.stopLoops(); }
     if (s !== 'playing' && s !== 'paused') { for (let k = 0; k < this.laserMax; k++) this.fx.laser(k, _w, _w, 0, false); this.laserMax = 0; if (this.tierCap && this.tierCap !== this.engine.quality) this.applyQuality(); }
-    this.audio.music(s === 'playing' ? (this.mode === 'rampage' ? 'rampage' : 'play') : s === 'paused' ? 'off' : 'menu', this.level?.id); this.audio.suspend(s === 'paused'); this.ui.setState(s, d);
+    this.audio.music(s === 'playing' ? this.tune() : s === 'paused' ? 'off' : 'menu', s === 'playing' ? this.level?.id : undefined); this.audio.suspend(s === 'paused'); this.ui.setState(s, d);
   }
+  private tune() { const f = this.fight; return !f || f.calm ? (this.mode === 'rampage' ? 'rampage' : 'play') : f.phase === 'fight' && this.fightHud.boss ? 'boss' : 'invasion'; }
   buy(need: Need) {
     const s = this.save, cost = costOf(need); if (!need.size || cost > s.cash) return false; s.cash -= cost; for (const [id, n] of need) s.owned[id] = (s.owned[id] ?? 0) + n;
     if (need.has('launcher_underbarrel')) s.owned.rifle_ar ??= 1; // it is no use without something to hang under
@@ -100,7 +110,7 @@ export class Game implements GameApi {
   }
   private applyQuality() {
     const s = this.save.settings, q = s.quality === 'auto' ? this.tierCap ?? Engine.detect() : s.quality; if (q === this.engine.quality && this.started) return;
-    this.started = true; this.engine.setQuality(q); this.fx.setQuality(q); if (this.world) { this.world.maxDebris = MAX_DEBRIS[q]; this.warm(); if (this.warming && this.state === 'playing') { this.ui.setState('loading'); this.ui.setLoading(0.8, 'TURNING DOWN THE FANCY BITS'); this.onWarm = () => { if (this.state === 'playing') this.ui.setState('playing'); }; } }
+    this.started = true; this.engine.setQuality(q); this.fx.setQuality(q); if (this.world) { this.world.maxDebris = MAX_DEBRIS[q]; if (this.fight) { this.fight.cap = BOTS[q][0]; this.world.mech.tokens.shoot = BOTS[q][1]; } this.warm(); if (this.warming && this.state === 'playing') { this.ui.setState('loading'); this.ui.setLoading(0.8, 'TURNING DOWN THE FANCY BITS'); this.onWarm = () => { if (this.state === 'playing') this.ui.setState('playing'); }; } }
   }
   private started = false;
   /** Every gun owned gets a factory-stock entry in the armoury. Builds that need parts you do not have wait on the shelf until you do. */
@@ -118,7 +128,7 @@ export class Game implements GameApi {
   /** Freeze the run while the rack is open: picking a gun should not cost seconds. */
   chooseGun(open: boolean) {
     if (this.state !== 'playing' || open === this.choosing) return; this.choosing = open; this.input.queue.length = 0; this.desktop.reset(); this.input.lookX = this.input.lookY = 0;
-    if (open) { this.gunner.stopLoops(); this.desktop.unlock(); } else this.desktop.lock();
+    if (open) { this.gunner.stopLoops(); this.world?.hush(); this.desktop.unlock(); } else this.desktop.lock();
   }
   private choosing = false;
   equip(id: string) { const b = this.save.builds.find((x) => x.id === id); if (b) { const r = this.save.recent ?? this.save.builds.map((x) => x.id); this.save.recent = [id, ...(id === this.save.equipped ? [] : [this.save.equipped]), ...r.filter((x) => x !== id && x !== this.save.equipped)]; this.save.equipped = id; this.equipBuild(b); this.commit(); } }
@@ -139,12 +149,30 @@ export class Game implements GameApi {
     if (!this.right || !this.vm.stancesFor(this.right, this.pair()).includes(s)) return; this.build.stance = s; this.vm.cancel();
     this.left = AKIMBO.has(s) ? this.left ?? this.gun(this.build, 'L') : null; this.vm.setStance(s, this.left); this.gunner.setGuns(this.right, this.left); this.trimGuns(); this.commit();
   }
-  play(id: LevelId, mode: GameMode) {
-    this.mode = mode; if (!this.world || !this.fresh || this.level?.id !== id) this.loadLevel(id); this.fresh = false; this.save.lastLevel = id; this.comboRoom = COMBO_BURST; this.bonusAt.clear(); this.score = this.combo = this.comboT = this.topCombo = this.shots = this.kills = 0; this.biggest = null; this.runNews = []; this.endT = -1; this.timeLeft = mode === 'rampage' ? RUN_SECONDS : null; this.slow.t = 0; this.lastTick = 0;
+  play(id: LevelId, mode: GameMode, act: Act = 1) {
+    act = actOf(id, act); const inv = this.robots(id, act); if (inv ? mode === 'rampage' : mode === 'invasion') mode = inv ? 'invasion' : 'rampage';
+    this.mode = mode; this.act = act; if (!this.world || !this.fresh || this.level?.id !== id || this.builtAct !== act) this.loadLevel(id, act); this.fresh = false; this.save.lastLevel = id; this.save.lastAct = act; this.enlist(inv); this.bar = recordOf(this.save, id, act)?.best ?? 0; this.comboRoom = COMBO_BURST; this.bonusAt.clear(); this.score = this.combo = this.comboT = this.topCombo = this.shots = this.kills = 0; this.biggest = null; this.runNews = []; this.endT = -1; this.timeLeft = mode === 'rampage' ? RUN_SECONDS : null; this.slow.t = 0; this.lastTick = 0;
     this.audio.setBoss(false); this.gunner.refill(); this.equipBuild(this.build); this.setState('playing'); this.desktop.lock(); this.prebuild();
-    const hello = () => this.ui.announce(this.level!.name, mode === 'rampage' ? 'Wreck everything. 90 seconds.' : 'No clock. No rules.', 'star');
+    const hello = () => this.ui.announce(this.level!.name, mode === 'rampage' ? 'Wreck everything. 90 seconds.' : inv && !inv.calm ? inv.hello ?? (mode === 'free' ? 'They are back. You cannot die.' : 'They are back. Every wave of them.') : inv ? 'Wreck everything. Take your time.' : 'No clock. No rules.', 'star');
     if (this.warming) { this.ui.setState('loading'); this.ui.setLoading(0.8, 'LOADING AMMO'); this.onWarm = () => { if (this.state === 'playing') { this.ui.setState('playing'); hello(); } }; } else hello();
   }
+  /** Who turns up here, if anybody. */
+  private robots(id: LevelId, act: Act): InvasionDef | null { return LEVELS.find((x) => x.id === id)?.invasion ?? (act === 2 ? INVASIONS[id] ?? null : null); }
+  private enlist(inv: InvasionDef | null) {
+    this.fight = this.health = null; this.died = false; this.fightHud.boss = null; this.fightHud.threatN = 0; if (!inv) return; const w = this.world!, [cap] = BOTS[this.engine.quality], ui = () => this.ui;
+    this.health = new Health(this.mode === 'free', {
+      hurt: (n) => { this.fight?.stir(); ui().hurt(n); this.audio.play('player_hurt', { gain: clamp(0.4 + n / 40, 0.4, 1) }); this.player!.trauma = Math.min(1.3, this.player!.trauma + 0.18 + n * 0.018); this.player!.recoilPitch.kick(-clamp(n * 0.03, 0.1, 1)); },
+      dead: () => { this.died = true; this.endT = 2.6; this.slow = { t: 2.6, k: 0.22 }; this.gunner.stopLoops(); ui().announce('YOU GOT SCRAPPED', 'The money is still yours.', 'end'); this.audio.play('scrapped'); },
+      beat: (k) => this.audio.play('heartbeat', { gain: 0.5 + k * 0.5 }),
+    });
+    this.fight = new Invasion(w, inv, { cap, indoor: this.level!.space === 'indoor', hooks: {
+      alarm: () => { this.save.invasion.seen = true; this.commit(); this.audio.music(this.tune(), this.level!.id); this.audio.play('invasion_siren'); if (inv.cry) w.after(2.1, () => ui().announce(inv.cry![0], inv.cry![1], 'warn')); },
+      wave: (n, x) => { ui().announce(x.boss ? `WARNING: ${x.title}` : `WAVE ${n + 1}: ${x.title}`, x.sub, x.boss ? 'warn' : 'star'); this.audio.play(x.boss ? 'invasion_siren' : 'airhorn', { gain: 0.5 }); this.commit(); },
+      cleared: (n) => { const v = this.pay(WAVE_BONUS * (n + 1), true); this.award(v); ui().announce('WAVE CLEARED', `+$${v.toLocaleString('en-US')}. Breathe.`, 'star'); this.audio.play('ui_fanfare', { gain: 0.7 }); },
+      won: () => { if (this.died) return; const v = this.pay(WIN_BONUS, true); this.award(v); const r = this.record(); Object.assign(r, { stars: 3, best: Math.max(r.best, this.score), bestPct: 1, cleared: true }); this.commit(); /* it counts even if he quits during the fireworks */ const boss = !!inv.waves.at(-1)!.boss; this.endT = boss ? 7.5 : 5; /* a boss takes four seconds to fall over and no banner may cover it, then it rains */ this.slow = { t: 1.2, k: 0.3 }; w.after(boss ? 3.9 : 0.01, () => { ui().announce('INVASION CANCELLED', `Every last robot. +$${v.toLocaleString('en-US')}`, 'star'); this.audio.play('ui_fanfare'); }); },
+    } });
+  }
+  private died = false;
   /** The next gun either way in the rack is the likeliest first swap; build it while the shaders compile anyway. */
   private prebuild() { const l = this.save.builds, i = l.indexOf(this.build), n = l.length; if (n > 1) for (const k of new Set([(i + 1) % n, (i + n - 1) % n])) this.gun(l[k]!, 'R'); this.trimGuns(); }
   private onWarm: (() => void) | null = null;
@@ -153,59 +181,71 @@ export class Game implements GameApi {
     const job = this.engine.warm(w.scene); kit.removeFromParent(); vm.removeFromParent();
     void job.catch((e) => console.warn('warm-up', e)).then(() => { if (n !== this.warming) return; this.warming = 0; const f = this.onWarm; this.onWarm = null; f?.(); });
   }
-  private loadLevel(id: LevelId) {
-    this.unload(); const l = (this.level = LEVELS.find((x) => x.id === id) ?? LEVELS[0]!);
+  private loadLevel(id: LevelId, act: Act = 1) {
+    this.unload(); const l = (this.level = LEVELS.find((x) => x.id === id) ?? LEVELS[0]!), inv = this.robots(l.id, act), indoor = l.space === 'indoor', sky = act === 2 && inv && !l.invasion ? { ...l.sky, ...wrongSky(l.sky, indoor), ...inv.sky } : l.sky; this.builtAct = act;
     const w = (this.world = new World(this.fx, this.audio, {
       kill: (p, h) => this.onKill(p, h), armor: () => this.ui.hit('armor'), shake: (a) => { if (this.player && this.state === 'playing') this.player.trauma = Math.min(1.6, this.player.trauma + a * 0.75); },
       slowmo: (t, k) => { if (this.slow.t <= 0) this.slow = { t, k }; }, bonus: (p, label, v) => this.onBonus(p, label, v),
       launch: (k, p, v, s) => this.proj?.add(k, p, v, s),
-    }));
-    w.scene.add(this.fxHost); this.engine.applySky(w.scene, l.sky, l.space === 'indoor'); this.audio.setSpace(l.space); l.build(w); w.settle();
+      hurt: (n, from, knock) => { const p = this.player, h = this.health; if (this.state !== 'playing' || !p || !h || this.endT >= 0 || !h.hurt(n, from)) return false; if (knock) { const x = p.pos.x - from.x, z = p.pos.z - from.z, q = Math.hypot(x, z) || 1; p.nudge((x / q) * knock, (z / q) * knock); } return true; },
+      part: (p, z) => this.onPart(p, z), gone: (p) => this.fight?.gone(p), sky: (d, s) => this.sky?.shift(d, s),
+    })); w.bounds = l.bounds;
+    w.scene.add(this.fxHost); this.engine.applySky(w.scene, sky, indoor); this.sky = new SkyShift(w.scene, sky); this.audio.setSpace(l.space); l.build(w); if (act === 2 && inv) inv.extras?.(w); w.settle();
     this.player = new Player(w, l); w.playerPos.copy(this.player.pos); this.proj = new Projectiles(w, (k) => { this.ui.hit(k ? 'kill' : 'hit'); });
     this.player.onStep = () => this.audio.play('footstep', { gain: 0.25 }); this.player.onLand = () => this.audio.play('land', { gain: 0.4 });
-    w.maxDebris = MAX_DEBRIS[this.engine.quality]; this.fresh = true; this.warm();
+    w.maxDebris = MAX_DEBRIS[this.engine.quality]; this.fresh = true;
+    if (inv) w.arm(new Set<PropId>(inv.waves.flatMap((x) => x.groups.map((g) => g.bot))), BOTS[this.engine.quality][1]); this.warm();
   }
-  private unload() { this.proj?.clear(); this.fx.clear(); this.fxHost.removeFromParent(); this.world?.dispose(); this.world = null; this.player = null; this.proj = null; }
+  private unload() { this.fight = this.health = this.sky = null; this.proj?.clear(); this.fx.clear(); this.fxHost.removeFromParent(); this.world?.dispose(); this.world = null; this.player = null; this.proj = null; }
   /** Menu background: slow orbit around a level. */
-  private showcase() { const id = this.save.lastLevel && isOpen(this.save, this.save.lastLevel) ? this.save.lastLevel : LEVEL_IDS[0]; this.loadLevel(id); }
+  private showcase() { const { lastLevel: l, lastAct: a = 1 } = this.save, ok = !!l && isOpen(this.save, l, a); this.loadLevel(ok ? l : LEVEL_IDS[0], ok ? actOf(l, a) : 1); }
   pause() { if (this.state === 'playing') this.setState('paused'); }
   resume() { if (this.state === 'paused') { this.setState('playing'); this.desktop.lock(); } }
-  restart() { if (this.level) this.play(this.level.id, this.mode); }
+  restart() { if (this.level) this.play(this.level.id, this.mode, this.act); }
   toMenu() { this.commit(); this.setState('menu'); this.showcase(); }
+  private record() { return ((this.act === 2 ? this.save.invasion.levels : this.save.levels)[this.level!.id] ??= { stars: 0, best: 0, bestPct: 0 }); }
   finish() {
-    if (!this.world || !this.level) return; const pct = this.pct(), stars = STARS.filter((s) => pct >= s).length, r = (this.save.levels[this.level.id] ??= { stars: 0, best: 0, bestPct: 0 }), best = this.score > r.best;
-    r.stars = Math.max(r.stars, stars); r.best = Math.max(r.best, this.score); r.bestPct = Math.max(r.bestPct, pct); this.save.biggestCombo = Math.max(this.save.biggestCombo, this.topCombo); this.commit();
-    this.setState('results', { level: this.level.id, mode: this.mode, score: this.score, pct, stars, best, destroyed: this.kills, shots: this.shots, topCombo: this.topCombo, biggest: this.biggest, news: this.runNews.filter((n) => n.type === 'level' || (!ownedOf(this.save, n.id as WeaponId) && PRICES[n.id as WeaponId] <= this.save.cash)) });
+    if (!this.world || !this.level) return; const f = this.fight, early = !!f && (f.calm || f.eve), pct = early ? this.razed() : this.pct(), stars = Math.min(early ? 1 : 3, STARS.filter((s) => pct >= s).length), /* leaving before the aliens come is worth a star, not the campaign */ r = this.record(), best = this.score > this.bar; if (f?.cleared) r.cleared = true;
+    r.stars = Math.max(r.stars, stars); r.best = Math.max(r.best, this.score); r.bestPct = Math.max(r.bestPct, pct); this.save.biggestCombo = Math.max(this.save.biggestCombo, this.topCombo); this.commit(); this.world.truce();
+    this.setState('results', { level: this.level.id, act: this.act, ...(f && !early ? { fight: { killed: f.kills, waves: f.hudWaves, beaten: f.beaten, cleared: f.cleared, died: this.died } } : {}), mode: this.mode, score: this.score, pct, stars, best, destroyed: this.kills, shots: this.shots, topCombo: this.topCombo, biggest: this.biggest, news: this.runNews.filter((n) => n.type === 'level' || (!ownedOf(this.save, n.id as WeaponId) && PRICES[n.id as WeaponId] <= this.save.cash)) });
   }
-  openGunsmith(id?: string) { this.smithFrom = this.state === 'playing' ? 'paused' : this.state; this.setState('gunsmith'); this.smith.open(this.save.builds.find((b) => b.id === id) ?? this.build); }
+  openGunsmith(id?: string) { this.smithFrom = this.state === 'playing' ? 'paused' : this.state; this.world?.hush(); this.setState('gunsmith'); this.smith.open(this.save.builds.find((b) => b.id === id) ?? this.build); }
   closeGunsmith() {
     this.smith.close(); this.commit(); this.equipBuild(this.save.builds.find((b) => b.id === this.save.equipped) ?? this.save.builds[0]!);
     if (this.smithFrom === 'paused') { this.state = 'paused'; this.setState('playing'); this.desktop.lock(); } else this.setState('menu');
   }
 
   // ── rules ──
-  private pct() { return this.world?.total ? this.world.destroyed / this.world.total : 0; }
+  private pct() { return this.fight ? this.fight.pct : this.razed(); }
+  /** How much of the place is gone, robots or no robots. */
+  private razed() { return this.world?.total ? this.world.destroyed / this.world.total : 0; }
   private award(v: number) {
     const s = this.save, had = s.cash; this.score += v; s.career += v; s.cash += v; if (s.settings.unlockAll) return;
-    const news: News[] = openLevels(s, this.pct() >= STARS[2]! ? this.level!.id : undefined).map((id) => ({ id, type: 'level' }));
+    const id = this.level!.id, act = this.act, pct = this.pct(), beat = pct >= STARS[id === 'downtown' ? 1 : 2]!;
+    const news: News[] = openLevels(s, beat && act === 1 ? id : undefined).map((x) => ({ id: x, type: 'level' })); if (beat) news.push(...openInvasion(s, { id, act }).map((x): News => ({ id: x, type: 'level', act: 2 })));
     // Mention a gun once a run, when the money for it is first there.
     for (const id of forSale(s)) if (PRICES[id] > had && PRICES[id] <= s.cash && !this.runNews.some((n) => n.id === id)) news.push({ id, type: 'weapon' });
     if (!news.length) return; this.runNews.push(...news); this.commit(); for (const n of news) this.ui.news(n); this.audio.play('ui_unlock', { gain: 0.8 });
   }
   private onKill(p: PropImpl, h: HitInfo) {
-    if (this.state !== 'playing' || h.damage >= 1e9 && h.source === 'impact') return; if (this.comboRoom >= 1 || !this.combo) { this.combo++; this.comboRoom = Math.max(0, this.comboRoom - 1); } this.comboT = 1; this.topCombo = Math.max(this.topCombo, this.combo); this.kills++; this.save.destroyed++;
-    const mult = Math.min(5, 1 + Math.floor(this.combo / 5)), v = this.pay(p.def.value + (mult - 1) * Math.min(p.def.value, COMBO_CAP)); this.award(v); if (!this.biggest || p.def.value > this.biggest.value) this.biggest = { name: p.def.name, value: p.def.value };
+    if (this.state !== 'playing' || h.damage >= 1e9 && h.source === 'impact' || h.foe && (!p.bot || h.source === 'script')) return; // robots pay for their own mess, and nobody pays for a robot that blew itself up
+    if (this.comboRoom >= 1 || !this.combo) { this.combo++; this.comboRoom = Math.max(0, this.comboRoom - 1); } this.comboT = 1; this.topCombo = Math.max(this.topCombo, this.combo); this.kills++; this.save.destroyed++;
+    const mult = Math.min(5, 1 + Math.floor(this.combo / 5)), v = this.pay(p.def.value + (mult - 1) * Math.min(p.def.value, COMBO_CAP), !!p.bot); this.award(v); if (!this.biggest || p.def.value > this.biggest.value) this.biggest = { name: p.def.name, value: p.def.value };
     if (this.combo % 5 === 0 && this.combo !== this.lastChime) { this.lastChime = this.combo; this.audio.play('combo_up', { gain: 0.6, pitch: 0.8 + Math.min(1, this.combo / 60) }); } const s = this.screen(p.center); if (s) this.ui.pop(s.x, s.y, `$${v.toLocaleString('en-US')}`, p.def.value >= 1000 ? 3 : p.def.value >= 200 ? 2 : p.def.value >= 40 ? 1 : 0);
   }
-  private pay(v: number) { return Math.max(1, Math.round(v * LEVEL_PAY[this.level!.id])); }
+  /** Things pay what the place pays. In act two robots, and anything to do with them, pay better. */
+  private pay(v: number, bots = false) { const id = this.level!.id; return Math.max(1, Math.round(v * (bots && this.act === 2 ? INVASION_PAY(id) : LEVEL_PAY[id]))); }
   private lastChime = 0;
+  /** Something came off a robot. */
+  private onPart(p: PropImpl, z: PartZone) { if (this.state !== 'playing') return; this.ui.hit('kill'); if (z.value) this.onBonus(p.center, z.label ?? 'PART OFF', z.value, !!p.bot); }
   /** Trick bonus. Nine pellets in one bullseye are one bullseye. */
-  private onBonus(p: THREE.Vector3, label: string, v: number) {
-    if (this.state !== 'playing' || !(v > 0)) return; let b = this.bonusAt.get(label); if (!b) this.bonusAt.set(label, (b = { paid: -9, shown: -9 })); if (this.time - b.paid < 0.35) return; b.paid = this.time; v = this.pay(v); this.award(v);
+  private onBonus(p: THREE.Vector3, label: string, v: number, bots = false) {
+    if (this.state !== 'playing' || !(v > 0)) return; let b = this.bonusAt.get(label); if (!b) this.bonusAt.set(label, (b = { paid: -9, shown: -9 })); if (this.time - b.paid < 0.35) return; b.paid = this.time; v = this.pay(v, bots); this.award(v);
     if (this.time - this.bonusAny < 0.12 || this.time - b.shown < 0.7) return; this.bonusAny = b.shown = this.time; const s = this.screen(p); if (s) this.ui.pop(s.x, s.y, `${label} +$${v}`, 2);
   }
   private screen(p: THREE.Vector3) { const v = p.clone().project(this.engine.camera); return v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1 ? null : { x: ((v.x + 1) / 2) * this.engine.w, y: ((1 - v.y) / 2) * this.engine.h }; }
-  private act(a: InputAction) {
+  private press(a: InputAction) {
+    if (this.died && a !== 'pause') return;
     if (typeof a === 'object') { const b = this.save.builds[a.slot]; if (b && b !== this.build) this.equip(b.id); return; }
     const n = this.save.builds.length, i = this.save.builds.indexOf(this.build);
     if (a === 'reload') this.gunner.reload(); else if (a === 'next' || a === 'prev') { if (n > 1) this.equip(this.save.builds[(i + (a === 'next' ? 1 : n - 1)) % n]!.id); } else if (a === 'guns') { if (n > 1) this.ui.rack(); } else if (a === 'last') { const id = this.save.recent?.find((x) => x !== this.save.equipped && this.save.builds.some((b) => b.id === x)); if (id) this.equip(id); } else if (a === 'pause') this.pause(); else if (a === 'gunsmith') this.openGunsmith();
@@ -217,7 +257,7 @@ export class Game implements GameApi {
     const w = this.world!, cam = this.engine.camera, f = cam.getWorldDirection(_f), top: { p: PropImpl; a: number }[] = [];
     for (const p of w.props.values()) {
       if (!p.alive || p.def.counts === false) continue; _t.copy(p.center).sub(cam.position); const dist = _t.length(); if (dist > 60 || dist < 0.05) continue;
-      const a = Math.acos(clamp(f.dot(_t) / dist, -1, 1)) * 57.3 - Math.min(3, (p.size.length() * 14) / dist); if (a >= maxDeg) continue;
+      const a = Math.acos(clamp(f.dot(_t) / dist, -1, 1)) * 57.3 - Math.min(3, (p.size.length() * 14) / dist) - (p.bot && !(p.bot.d.still && p.state.open) ? 2.5 : 0); if (a >= maxDeg) continue; // robots before crockery and empty pods
       let k = top.length; while (k > 0 && top[k - 1]!.a > a) k--; if (k < 3) { top.splice(k, 0, { p, a }); top.length = Math.min(3, top.length); }
     }
     for (const c of top) { const d = c.p.center.clone().sub(cam.position).normalize(), h = w.raycast(cam.position, d, 60); if (h?.surf.kind === 'prop' && h.surf.prop === c.p) return { d, a: c.a }; }
@@ -238,9 +278,10 @@ export class Game implements GameApi {
   }
   private playStep(real: number, w: World, p: Player) {
     const e = this.engine, i = this.input, s = this.save.settings; if (this.slow.t > 0) this.slow.t -= real; const dt = real * (this.slow.t > 0 ? this.slow.k : 1);
-    for (const a of i.queue.splice(0)) { this.act(a); if (this.state !== 'playing' || this.choosing) return; }
+    for (const a of i.queue.splice(0)) { this.press(a); if (this.state !== 'playing' || this.choosing) return; }
+    if (this.died) { i.fire = i.alt = i.aim = i.sprint = false; i.moveX = i.moveY = i.lookX = i.lookY = 0; }
     // Touch aim: the view drags a little on a target, leans gently toward one nearby, and never fights a thumb that is leaving.
-    const help = i.touch && s.aimAssist, near = help ? this.assist(6 / this.zoom) : null, k = (s.sens / (1 + (this.zoom - 1) * 0.7)) * (help && this.onTarget ? 0.7 : 1), lx = i.lookX * k, ly = i.lookY * k * (s.invertY ? -1 : 1); i.lookX = i.lookY = 0; p.look(lx, ly);
+    const help = i.touch && s.aimAssist && !this.died, near = help ? this.assist(6 / this.zoom) : null, k = (s.sens / (1 + (this.zoom - 1) * 0.7)) * (help && this.onTarget ? 0.7 : 1), lx = i.lookX * k, ly = i.lookY * k * (s.invertY ? -1 : 1); i.lookX = i.lookY = 0; p.look(lx, ly);
     if (near) {
       const turning = Math.abs(lx) + Math.abs(ly) > 0.0005; if (turning || i.fire || Math.abs(i.moveX) + Math.abs(i.moveY) > 0.2) {
         const y = Math.atan2(-near.d.x, -near.d.z) - p.yaw, dy = Math.atan2(Math.sin(y), Math.cos(y)), dp = Math.asin(clamp(near.d.y, -1, 1)) - p.pitch, leaving = turning && -lx * dy - ly * dp < 0;
@@ -248,20 +289,33 @@ export class Game implements GameApi {
       }
     }
     const g = this.right!, opt = g.optics[0]; const aiming = i.aim && !this.gunner.reloading, want = aiming ? (this.vm.peek ? Math.max(1.6, opt?.zoom ?? 1) : opt?.zoom ?? 1) : 1; this.zoom = damp(this.zoom, want, 16, real); e.zoom = this.zoom; e.applyFov();
-    p.update(dt, i, this.vm.aim01, e.camera, s.shake); w.playerPos.copy(p.pos); e.follow(p.pos, p.yaw); const cd = e.camera.getWorldDirection(_w); this.audio.setListener(p.eye, cd);
-    const cr = w.raycast(p.eye, cd, 80), onT = cr?.surf.kind === 'prop' && cr.surf.prop.def.counts !== false; this.onTarget = onT; this.gunner.magnet = !onT && near && near.a < 2.2 ? near.d : null;
-    const auto = i.touch && s.autoFire && (onT || !!this.gunner.magnet), fire = i.fire || auto;
+    p.update(dt, i, this.vm.aim01, e.camera, s.shake); w.playerPos.copy(p.pos); w.playerEye.copy(p.eye); w.playerVel.copy(p.vel); e.follow(p.pos, p.yaw); const cd = e.camera.getWorldDirection(_w); this.audio.setListener(p.eye, cd);
+    const cr = w.raycast(p.eye, cd, 80), onT = cr?.surf.kind === 'prop' && (cr.surf.prop.def.counts !== false || !!cr.surf.prop.bot); this.onTarget = onT; this.gunner.magnet = !onT && near && near.a < 2.2 ? near.d : null;
+    const auto = i.touch && s.autoFire && !this.died && (onT || !!this.gunner.magnet), fire = i.fire || auto;
     this.vm.update({ dt, time: this.time, aim: aiming, sprint: i.sprint && i.moveY > 0.3 && !fire, grounded: p.grounded, firing: fire, speed01: p.speed01, lookDX: lx, lookDY: ly, velY: p.vel.y, aspect: e.w / e.h }); e.vmScene.updateMatrixWorld();
-    this.gunner.update(dt, fire, i.alt, auto || (i.touch && i.fire), w, p, this.proj!, this.vm.aim01); g.update(dt, this.time); this.left?.update(dt, this.time); this.lasers(w, p); this.proj!.update(dt); w.update(dt); this.fx.update(dt, e.camera);
+    this.gunner.update(dt, fire, i.alt, auto || (i.touch && i.fire), w, p, this.proj!, this.vm.aim01); g.update(dt, this.time); this.left?.update(dt, this.time); this.lasers(w, p); this.proj!.update(dt); w.update(dt); this.sky?.update(dt); this.fx.update(dt, e.camera); if (this.fight) this.war(dt, p, w); if (this.state !== 'playing') return;
 
     this.comboRoom = Math.min(COMBO_BURST, this.comboRoom + dt * COMBO_RATE);
     if (this.combo) { this.comboT -= dt / COMBO_SECONDS; if (this.comboT <= 0) { this.combo = this.comboT = this.lastChime = 0; } } this.audio.setIntensity(clamp(this.combo / 25 + this.gunner.heat * 0.3));
     if (this.timeLeft !== null && this.endT < 0) { this.timeLeft -= real; const sec = Math.ceil(this.timeLeft); if (sec <= 10 && sec !== this.lastTick && sec > 0) { this.lastTick = sec; this.audio.play('tick', { gain: 0.6, pitch: sec <= 3 ? 1.4 : 1 }); } if (this.timeLeft <= 0) { this.timeLeft = 0; this.endT = 1.6; this.slow = { t: 1.6, k: 0.25 }; this.ui.announce("TIME'S UP", undefined, 'warn'); this.audio.play('airhorn', { gain: 0.6 }); } }
-    if (this.endT < 0 && w.total > 0 && w.destroyed >= w.total) { this.endT = 3; this.ui.announce('TOTAL DESTRUCTION', 'Nothing left. Beautiful.', 'star'); this.audio.play('ui_fanfare'); if (this.timeLeft) this.award(Math.round(this.timeLeft) * 25); }
+    if (this.endT < 0 && !this.fight && w.total > 0 && w.destroyed >= w.total) { this.endT = 3; this.ui.announce('TOTAL DESTRUCTION', 'Nothing left. Beautiful.', 'star'); this.audio.play('ui_fanfare'); if (this.timeLeft) this.award(Math.round(this.timeLeft) * 25); }
     if (this.endT > 0) { this.endT -= real; if (this.endT <= 0) { this.finish(); return; } }
     const h = this.hudState, merged = g.weapons.map((mw, k2) => { const sl = this.gunner.slots.filter((x) => x.i === k2); return { name: mw.def.name, cur: sl.reduce((a, x) => a + x.ammo, 0), max: sl.length * mw.stats.magSize, alt: k2 > 0 && !!mw.def.underslung }; });
-    Object.assign(h, { gunName: this.build.name, stanceName: this.vm.stanceName(this.vm.stance), mode: this.mode, levelName: this.level!.name, ammo: merged, reloading: this.gunner.reloading, fireGroup: this.gunner.group, score: this.score, combo: this.combo, comboT: Math.max(0, this.comboT), timeLeft: this.timeLeft, destruction: this.pct(), cash: this.save.cash, aim01: this.vm.peek ? 0 : this.vm.aim01, overlay: opt?.overlay && this.vm.aim01 > 0.85 ? opt.overlay : 'none', spread: (g.weapons[0]!.stats.spread * 5 + this.gunner.heat * 18 + p.speed01 * 8) * (1 - this.vm.aim01 * 0.6), onTarget: onT || !!this.gunner.magnet, fps: e.fps } satisfies HudState);
+    Object.assign(h, { gunName: this.build.name, stanceName: this.vm.stanceName(this.vm.stance), mode: this.mode, levelName: this.level!.name, ammo: merged, reloading: this.gunner.reloading, fireGroup: this.gunner.group, score: this.score, combo: this.combo, comboT: Math.max(0, this.comboT), timeLeft: this.timeLeft, destruction: this.fight?.calm || this.fight?.eve ? this.razed() : this.pct(), cash: this.save.cash, aim01: this.vm.peek ? 0 : this.vm.aim01, overlay: opt?.overlay && this.vm.aim01 > 0.85 ? opt.overlay : 'none', spread: (g.weapons[0]!.stats.spread * 5 + this.gunner.heat * 18 + p.speed01 * 8) * (1 - this.vm.aim01 * 0.6), onTarget: onT || !!this.gunner.magnet, fps: e.fps, fight: this.fight && !this.fight.calm && !this.fight.eve ? this.fightHud : null } satisfies HudState);
     this.ui.hud(h);
+  }
+  private bossWas = false;
+  /** Waves, health and who is where. */
+  private war(dt: number, p: Player, w: World) {
+    const f = this.fight!, h = this.fightHud; if (!this.died) f.update(dt); this.health!.update(dt, f.resting, p.pos, p.yaw, h); f.hud(h); if (f.calm) return;
+    if (!!h.boss !== this.bossWas) { this.bossWas = !!h.boss; this.audio.music(this.tune(), this.level!.id); }
+    const half = (Math.atan(Math.tan((this.engine.camera.fov * Math.PI) / 360) * this.engine.camera.aspect)) * 0.92; let n = 0;
+    for (const b of w.bots) {
+      const d = b.def.bot!, x = p.pos.x - b.pos.x, z = p.pos.z - b.pos.z, l = Math.hypot(x, z) || 0.01, r = d.r + 0.4;
+      // Bosses and pods are solid. Pushing through the velocity leaves the walls to the character controller.
+      if ((d.big || d.still) && l < r && p.pos.y < b.pos.y + d.h && p.pos.y + 1.7 > b.pos.y) { const out = Math.min(7, (r - l) * 12) - (p.vel.x * x + p.vel.z * z) / l; if (out > 0) p.nudge((x / l) * out, (z / l) * out); } if (d.still) continue;
+      if (n < h.threats.length) { const a = bearing(b.pos, p.pos, p.yaw); if (Math.abs(a) > half || (f.left < 4 && !w.sees(b))) { /* off the screen, or one of the last few and behind something */ const t = h.threats[n++]!; t.a = a; t.hot = b.bot!.ask.shoot > 0 || b.bot!.ask.melee > 0; } }
+    } h.threatN = n;
   }
   private laserMax = 0;
   private lasers(w: World, p: Player) {

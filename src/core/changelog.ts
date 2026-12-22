@@ -1,6 +1,12 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.0', title: 'WE GOT YOU A CITY', items: [
+    ['Downtown', 'A whole city crossing: taxis, buses, shop windows, hot dog carts and one giant donut. It opens after the oil refinery.'],
+    ['Eagle, flag and apple pie', 'Three new things for your gun. The pie goes on the scope.'],
+    ['Fewer tight spots', 'Places where you could get stuck for good, mostly at the army depot and the refinery, now let you go.'],
+    ['Finish the job', 'Beat downtown. We are not saying why.'],
+  ] },
   { v: '1.6', title: 'NOW WITH A BAND', items: [
     ['A song for every place', 'Slide guitar in the backyard, a very polite harpsichord in the china shop, a pipe organ in the museum, and eight more.'],
     ['It keeps up with you', 'The more you break, the harder the band plays.'],

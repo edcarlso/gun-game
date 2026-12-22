@@ -190,9 +190,12 @@ export function createAudio(): AudioApi {
     gun: (s, o) => { if (ok()) safe(() => snd!.gun(s, o), undefined); },
     play: (n, o) => { if (ok()) safe(() => snd!.play(n, o), undefined); },
     loop: (n, o) => (ok() ? safe(() => snd!.loop(n, o), NOOP) : NOOP),
-    music: (m, level) => {
-      const lv = m === 'play' || m === 'rampage' ? level : place; if (mode === m && place === lv) return; if (lv !== place) boss = false; mode = m; place = lv;
+    music: (want, level) => {
+      // Act two plays a place's own song the hard way; a boss brings his own.
+      const m = want === 'invasion' || want === 'boss' ? 'rampage' : want;
+      const lv = m === 'play' || m === 'rampage' ? level : place; if (mode === m && place === lv) { if (m === 'play' || m === 'rampage') api.setBoss(want === 'boss'); return; } if (lv !== place) boss = false; mode = m; place = lv;
       safe(() => { cast(); const t = track(); if (t) snd?.band.play(...t); else snd?.band.stop(); }, undefined);
+      if (m === 'play' || m === 'rampage') api.setBoss(want === 'boss');
     },
     setBoss: (on) => { const now = mode === 'play' || mode === 'rampage'; if (!on && !now) snd?.band.fresh(); /* a new run is about to begin */ if (boss === on) return; boss = on; if (now) safe(() => { if (on) cast(); snd?.band.cue(...track()!); }, undefined); },
     setIntensity: (v) => { heat = v; snd?.band.setHeat(v); },

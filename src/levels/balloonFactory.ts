@@ -27,6 +27,7 @@ function hall(st: Stage) {
   };
   for (const sd of [-1, 1]) wall(st.at(sd * X, 0, ZC, sd * -Math.PI / 2), L); wall(st.at(0, 0, ZF, Math.PI), X * 2);
   const in0 = DOOR - DW / 2, out = X - DOOR - DW / 2; wall(st.at(0, 0, ZB), in0 * 2); for (const sd of [-1, 1]) { wall(st.at(sd * (X - out / 2), 0, ZB), out); wall(st.at(sd * DOOR, 0, ZB), DW, DH); f.art((s) => { for (const e of [-1, 1]) for (let i = 0; i < 8; i++) s.box(i % 2 ? YEL : DARK, 0.26, DH / 8, 0.5, { p: [sd * DOOR + (e * DW) / 2, (i + 0.5) * (DH / 8), ZB] }); for (let i = 0; i < 8; i++) s.box(i % 2 ? DARK : YEL, DW / 8, 0.26, 0.5, { p: [sd * DOOR - DW / 2 + (i + 0.5) * (DW / 8), DH, ZB] }); s.box(TEAL, DW - 0.3, 0.5, 0.44, { p: [sd * DOOR, DH + 0.42, ZB + 0.12] }); }); }
+  f.solid(X * 2 + 0.6, 0.5, L + 0.6, 0, H + 0.6, ZC, 'metal'); // or bottles leave through the roof
   // Columns, trusses and a sawtooth of skylights.
   f.art((s) => {
     s.box(['matte', '#e8c4d4'], X * 2, 0.2, L + 0.4, { p: [0, H + 0.7, ZC] });
@@ -50,7 +51,7 @@ function belt(st: Stage, x: number, z0: number, z1: number) {
 /** Racking, facing +Z. Beam tops at 0.1, 1.5, 2.9. */
 function rack(f: Frame, w: number, load: readonly (readonly (readonly [PropId, number?])[] | null)[]) {
   const d = 0.9, Y = [0.1, 1.5, 2.9]; f.art((s) => { for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) s.box(PURP, 0.09, 3.9, 0.09, { p: [x, 1.95, z] }); for (const y of Y) { for (const z of [-d / 2, d / 2]) s.box(YEL, w, 0.12, 0.05, { p: [0, y - 0.07, z] }); s.box(WOOD, w - 0.1, 0.03, d, { p: [0, y - 0.016, 0] }); } });
-  for (const y of Y) f.solid(w, 0.09, d, 0, y - 0.09, 0, 'wood'); for (const x of [-w / 2, w / 2]) f.solid(0.09, 3.9, d, x, 0, 0, 'metal'); load.forEach((l, i) => { if (l) f.fill(l, w - 0.4, Y[i]!, 0, { pad: 0.16, max: 7, clear: 1.25, depth: 0.85 }); });
+  for (const y of Y) f.solid(w, 0.09, d, 0, y - 0.09, 0, 'wood'); for (const x of [-w / 2, w / 2]) f.solid(0.09, 3.9, d + 0.4, x, 0, -0.2, 'metal'); load.forEach((l, i) => { if (l) f.fill(l, w - 0.4, Y[i]!, 0, { pad: 0.16, max: 7, clear: 1.25, depth: 0.85 }); });
 }
 /** Overhead sign on two rods. */
 const hung = (st: Stage, t: string, w: number, h: number, x: number, y: number, z: number, bg: string, fg = '#fff3dc', ry = 0) => { const f = st.at(x, 0, z, ry); f.art((s) => { s.box(['paint', bg], w + 0.2, h + 0.2, 0.1, { p: [0, y, -0.06] }); for (const k of [-w * 0.4, w * 0.4]) s.cyl(STEEL, 0.02, 0.02, H - y, { p: [k, (H + y) / 2, -0.06] }, 'y', 4); }, false); f.sign(t, w, h, 0, y, 0, { bg, fg }); st.at(x - Math.sin(ry) * 0.12, 0, z - Math.cos(ry) * 0.12, ry + Math.PI).sign('YOU ARE GOING THE WRONG WAY', w, h, 0, y, 0, { bg, fg }); };
@@ -58,7 +59,7 @@ const word = (f: Frame, t: string, step: number, s: number, y = 0) => { const n 
 
 export const balloonFactory: LevelDef = {
   id: 'balloon_factory', name: 'Blowhard Balloon Co.', blurb: 'Under pressure since 1954. Please do not point at the merchandise.', space: 'indoor', accent: '#ff6fb8',
-  poster: 'radial-gradient(ellipse 9% 15% at 27% 30%, #ffd0e4 0 8%, #ff4f8f 30% 92%, transparent 95%), radial-gradient(ellipse 9% 15% at 45% 22%, #fff4c0 0 8%, #ffc526 30% 92%, transparent 95%), radial-gradient(ellipse 9% 15% at 63% 31%, #d4f0ff 0 8%, #2f9dff 30% 92%, transparent 95%), radial-gradient(ellipse 9% 15% at 78% 20%, #e4d4ff 0 8%, #8a4fe0 30% 92%, transparent 95%), linear-gradient(100deg, transparent 49.4%, #fff3dc 49.6% 50.1%, transparent 50.3%) 40% 100%/40% 58% no-repeat, linear-gradient(82deg, transparent 49.4%, #fff3dc 49.6% 50.1%, transparent 50.3%) 62% 100%/40% 56% no-repeat, linear-gradient(#17a99b, #0f7f76) 50% 100%/44% 20% no-repeat, linear-gradient(#ffc526, #ffc526) 50% 81%/48% 3% no-repeat, repeating-linear-gradient(90deg, #ffb3cf 0 7%, #fff2dc 7% 14%)',
+  poster: 'radial-gradient(ellipse 8.5% 27% at 27% 36%, #ffd0e4 0 8%, #ff4f8f 30% 92%, transparent 95%), radial-gradient(ellipse 8.5% 27% at 44% 29%, #fff4c0 0 8%, #ffc526 30% 92%, transparent 95%), radial-gradient(ellipse 8.5% 27% at 61% 37%, #d4f0ff 0 8%, #2f9dff 30% 92%, transparent 95%), radial-gradient(ellipse 8.5% 27% at 78% 28%, #e4d4ff 0 8%, #8a4fe0 30% 92%, transparent 95%), linear-gradient(100deg, transparent 49.1%, #a8356c 49.4% 50.2%, transparent 50.5%) 40% 100%/40% 58% no-repeat, linear-gradient(82deg, transparent 49.1%, #a8356c 49.4% 50.2%, transparent 50.5%) 62% 100%/40% 56% no-repeat, linear-gradient(#17a99b, #0f7f76) 50% 100%/44% 20% no-repeat, linear-gradient(#ffc526, #ffc526) 50% 81%/48% 3% no-repeat, repeating-linear-gradient(90deg, #ffb3cf 0 7%, #fff2dc 7% 14%)',
   sky: { top: 0x3f9bea, horizon: 0xd8f1ff, ground: 0xe8b8c4, sun: [0.32, 0.86, 0.42], sunColor: 0xfff1d6, sunIntensity: 1.15, ambient: 0xfff4fa, ambientIntensity: 0.72 },
   spawn: { p: [0, 0, 12.4], yaw: 0 }, bounds: { min: [-X + 0.25, 0, ZB + 0.3], max: [X - 0.25, 9, ZF - 0.25] },
   build(b) {
@@ -85,7 +86,8 @@ export const balloonFactory: LevelDef = {
     hung(st, 'STEP 1: MAKE ROUND', 3.4, 0.5, -8.2, 5.5, 4.6, '#e0407c'); hung(st, 'STEP 2: REGRET NOTHING', 3.4, 0.5, -8.2, 4.9, -4.4, '#8a4fe0');
 
     // ── right: gas. One of these shelves is lying ──
-    const gas = (z: number, n: number, v: (i: number) => number, sign: string, bg: string, fg: string) => { const g = st.at(13.9, 0, z, -Math.PI / 2), w = n * 0.42 + 0.3; g.art((s) => { s.box(STEEL, w, 0.06, 0.06, { p: [0, 0.95, 0.72] }).box(STEEL, w, 0.06, 0.06, { p: [0, 0.5, 0.72] }); for (const x of [-w / 2, w / 2]) s.box(['paint', bg], 0.09, 1.05, 1.2, { p: [x, 0.52, 0.1] }); s.box(['paint', bg], w + 0.2, 1.0, 0.1, { p: [0, 2.55, -0.62] }); }); g.solid(0.09, 1.05, 1.2, -w / 2, 0, 0.1, 'metal').solid(0.09, 1.05, 1.2, w / 2, 0, 0.1, 'metal').solid(w, 0.52, 0.06, 0, 0.46, 0.72, 'metal'); for (let i = 0; i < n; i++) for (const r of [0, 1]) g.put('helium_tank', (i - (n - 1) / 2) * 0.42, 0, -0.2 + r * 0.5, { v: v(i + r) }); g.sign(sign, w, 0.88, 0, 2.55, -0.56, { bg, fg }); };
+    const gas = (z: number, n: number, v: (i: number) => number, sign: string, bg: string, fg: string) => { const g = st.at(13.9, 0, z, -Math.PI / 2), w = n * 0.42 + 0.3; g.art((s) => { s.box(STEEL, w, 0.06, 0.06, { p: [0, 0.95, 0.72] }).box(STEEL, w, 0.06, 0.06, { p: [0, 0.5, 0.72] }); for (const x of [-w / 2, w / 2]) s.box(['paint', bg], 0.12, 1.05, 1.66, { p: [x, 0.52, -0.13] }); s.box(['paint', bg], w + 0.2, 1.0, 0.1, { p: [0, 2.55, -0.62] }); }); for (const x of [-w / 2, w / 2]) g.solid(0.2, 1.05, 1.66, x, 0, -0.13, 'metal'); for (const y of [0.47, 0.92]) g.solid(w, 0.06, 0.1, 0, y, 0.72, 'metal'); // sides reach the wall, or the player slips in behind; bullets pass between the rails
+      for (let i = 0; i < n; i++) for (const r of [0, 1]) g.put('helium_tank', (i - (n - 1) / 2) * 0.42, 0, -0.2 + r * 0.5, { v: v(i + r) }); g.sign(sign, w, 0.88, 0, 2.55, -0.56, { bg, fg }); };
     gas(7.4, 7, (i) => i % 3, 'HELIUM\nCANNOT EXPLODE. WE CHECKED.', '#2f8df0', '#fff3dc'); gas(2.9, 4, () => 3, 'HYDROGEN\nWE ALSO CHECKED THIS', '#ffc526', '#c81f28'); f.put('fire_extinguisher', 13.7, 0, 5.2); f.put('fire_extinguisher', 13.7, 0, 1.2);
     for (const [i, z] of [-3.6, -8.2, -12.8].entries()) rack(st.at(14.0, 0, z, -Math.PI / 2), 3.8, [[[['party_popper_box', 0], ['party_popper_box', 1]], [['water_balloon_crate']], [['balloon_dog', i], ['balloon_dog', (i + 1) % 4]]] as const, [[['water_balloon_crate']], [['party_popper_box', 1], ['cardboard_box']], [['party_popper_box', 0]]] as const, [[['party_popper_box', 0], ['water_balloon_crate']], [['balloon_dog', 0], ['balloon_dog', 3]], [['party_popper_box', 1]]] as const][i]!);
     const load = (x: number, z: number, r: number, id: PropId, n: number, vs?: number[]) => { const p = st.at(x, 0, z, r); p.put('pallet', 0, 0, 0); p.stack(id, n, 0, 0.153, 0, { vs, spread: 1.03 }); };
@@ -131,7 +133,7 @@ export const balloonFactory: LevelDef = {
     // ── cogs, because a factory has cogs ──
     for (const [r, n, c, x, y, k] of [[1.15, 14, YEL, -4.4, 3.4, 0.5], [0.72, 9, RED, -2.62, 3.05, -0.78], [1.15, 14, PURP, 4.4, 3.4, -0.5], [0.72, 9, TEAL, 2.62, 3.05, 0.78]] as const) { const m = cog(r, n, c); m.position.set(x, y, ZB + 0.36); b.statics(m, []); b.tick((dt) => { m.rotation.z += dt * k; }); }
 
-    b.lamp([0, 6.5, 2], 0xffe2c0, 26, 18); b.lamp([-10, 5, -4], 0xff9ad0, 34, 17); b.lamp([10, 5, -4], 0x9ad8ff, 34, 17); b.lamp([0, 6, -15], 0xffd0a0, 34, 18);
+    b.lamp([0, 6.5, 2], 0xffe2c0, 26, 18); b.lamp([-10.4, 5, 0.2], 0xff9ad0, 34, 17); b.lamp([10.4, 5, -6.4], 0x9ad8ff, 34, 17); b.lamp([0, 6, -15], 0xffd0a0, 34, 18);
     st.outer(260, '#8fc46a');
     st.ground(72, '#8fc46a', 'concrete', (g, px, m, rng) => {
       speckle(g, px, m, rng, ['#7ab35a', '#a8d878', '#9ccc6a'], 700, 0.2, 1.4, 0.35); const o = px / 2, R = (x: number, z: number, w: number, d: number, c: string) => { g.fillStyle = c; g.fillRect(o + x * m, o + z * m, w * m, d * m); };

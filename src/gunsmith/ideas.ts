@@ -42,6 +42,9 @@ export function funnyName(taken: readonly string[]): string {
 const heft = (d: PartDef) => 1 + d.weight * 0.5 + (d.weapon?.splash ? 1.5 : 0);
 function weighted<T>(l: readonly T[], w: (t: T) => number): T { let r = Math.random() * l.reduce((a, x) => a + w(x), 0); for (const x of l) if ((r -= w(x)) <= 0) return x; return l[l.length - 1]!; }
 
+/** Things that look wrong lying on their side, and the ones worth putting on top of a scope. */
+const UPRIGHT = new Set<PartId>(['cup_holder', 'eagle', 'flag_usa', 'apple_pie']), CROWN: PartId[] = ['apple_pie', 'apple_pie', 'eagle', 'flag_usa', 'rubber_duck'];
+
 /** Random contraption out of the parts you own. `level` escalates: more guns, more mounts, less judgement. */
 export function stupid(level: number, owned: (id: PartId) => number): GunNode {
   const used = new Map<PartId, number>(), has = (id: PartId, n = 1) => owned(id) - (used.get(id) ?? 0) >= n, take = (id: PartId) => { used.set(id, (used.get(id) ?? 0) + 1); return id; };
@@ -63,8 +66,10 @@ export function stupid(level: number, owned: (id: PartId) => number): GunNode {
     if (twin && budget > 0 && has(g.id) && Math.random() < 0.85) { put(twin, g.id); budget--; }
   }
   for (const o of [...open]) {
-    if (o.node.kids?.[o.s.id]) continue; const fit = atts.filter((a) => a.kind !== 'mount' && has(a.id) && a.fits.includes(o.s.type) && !(o.s.face !== 'down' && a.kind === 'grip') && !(o.s.face === 'down' && a.kind === 'optic') && !(a.id === 'cup_holder' && o.s.face !== 'up')); if (!fit.length) continue;
-    if (Math.random() < (o.s.type === 'rail' ? 0.28 / o.depth : 0.55)) put(o, pick(fit).id);
+    if (o.node.kids?.[o.s.id]) continue; const fit = atts.filter((a) => a.kind !== 'mount' && has(a.id) && a.fits.includes(o.s.type) && !(o.s.face !== 'down' && a.kind === 'grip') && !(o.s.face === 'down' && a.kind === 'optic') && !(UPRIGHT.has(a.id) && o.s.face !== 'up')); if (!fit.length) continue;
+    if (Math.random() >= (o.s.type === 'rail' ? 0.28 / o.depth : 0.55)) continue;
+    // A scope has a rail on top of it. Leaving that empty would be restraint.
+    const a = pick(fit).id, k = put(o, a), rail = getPart(a).kind === 'optic' && getPart(a).sockets.find((x) => x.face === 'up'), top = CROWN.filter((id) => has(id)); if (rail && o.s.face === 'up' && top.length && o.depth < MAX_DEPTH && Math.random() < 0.6) put({ node: k, s: rail, depth: o.depth + 1 }, pick(top));
   }
   return tree;
 }

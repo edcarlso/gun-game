@@ -23,13 +23,20 @@ export const ATTACHMENT_IDS = [
   // mounts (these add more sockets)
   'mount_riser', 'mount_y', 'mount_t', 'mount_hydra',
   // trinkets (cosmetic only)
-  'fuzzy_dice', 'cup_holder', 'flag', 'rubber_duck',
+  'fuzzy_dice', 'cup_holder', 'flag', 'rubber_duck', 'eagle', 'flag_usa', 'apple_pie',
 ] as const;
 export type AttachmentId = (typeof ATTACHMENT_IDS)[number];
 export type PartId = WeaponId | AttachmentId;
 
-export const LEVEL_IDS = ['backyard', 'china_shop', 'gas_station', 'pinata_shop', 'museum', 'army_depot', 'aquarium', 'fireworks_factory', 'balloon_factory', 'everything_store', 'oil_refinery'] as const;
+export const LEVEL_IDS = ['backyard', 'china_shop', 'gas_station', 'pinata_shop', 'museum', 'army_depot', 'aquarium', 'fireworks_factory', 'balloon_factory', 'everything_store', 'oil_refinery', 'downtown', 'mars'] as const;
 export type LevelId = (typeof LEVEL_IDS)[number];
+/**
+ * The campaign. Act one is every place in order with nobody in it; the last one is downtown, where the aliens turn up halfway through.
+ * Act two is the same places again with robots in them, then mars. `Act` is 1 or 2; downtown only exists in act one and mars only in act two.
+ */
+export type Act = 1 | 2;
+export const ACT_ONE: readonly LevelId[] = LEVEL_IDS.slice(0, -1);
+export const ACT_TWO: readonly LevelId[] = LEVEL_IDS.filter((id) => id !== 'downtown');
 
 /** props/boom owns these */
 export const BOOM_PROP_IDS = [
@@ -68,13 +75,22 @@ export const VENUE_PROP_IDS = [
 ] as const;
 /** props/landmarks.ts owns these: stands, signs and tyres that used to be scenery */
 export const LANDMARK_PROP_IDS = ['boot_sign', 'tyre_stack', 'tyre', 'stall_awning', 'stall_counter', 'plank_rail', 'pinata_frame', 'pinata_post', 'fireworks_sign'] as const;
-export type PropId = (typeof LANDMARK_PROP_IDS)[number] | (typeof BOOM_PROP_IDS)[number] | (typeof VENUE_PROP_IDS)[number] | (typeof SMASH_PROP_IDS)[number];
+/** props/city.ts owns these */
+export const CITY_PROP_IDS = ['taxi', 'city_bus', 'hotdog_cart', 'newsstand', 'city_hydrant', 'traffic_light', 'mail_dropbox', 'phone_booth', 'city_lamp', 'billboard', 'cafe_table', 'roof_tank', 'parking_meter', 'trash_can', 'food_truck', 'shop_sign', 'blade_sign', 'shop_awning', 'city_window', 'street_tree', 'city_bench', 'barricade', 'dumpster', 'donut', 'planter', 'traffic_cone', 'street_sign', 'window_ac', 'city_banner', 'roof_unit'] as const;
+/** props/mars.ts owns these */
+export const MARS_PROP_IDS = ['mars_rover', 'habitat_dome', 'solar_panel', 'oxygen_tank', 'antenna_dish', 'lander', 'crystal_cluster', 'potato_planter', 'mars_flag', 'supply_crate', 'mars_barrel', 'golf_cart', 'space_toilet', 'mars_pane', 'mars_frame', 'mars_sign', 'xeno_belt', 'xeno_shell', 'xeno_press', 'xeno_forge', 'xeno_arm', 'xeno_vat', 'xeno_pylon', 'xeno_bin'] as const;
+/** props/robots owns these. Only machines: metal, bolts, wires, glowing eyes. bot_rocket is what the big boss fires; it is a prop so that it can be shot down. */
+export const ROBOT_PROP_IDS = ['bot_claw', 'bot_laser', 'bot_saw', 'bot_roller', 'bot_shield', 'bot_boss_fat', 'bot_boss_big', 'bot_pod', 'bot_rocket'] as const;
+export type BotId = Exclude<(typeof ROBOT_PROP_IDS)[number], 'bot_pod' | 'bot_rocket'>;
+export type PropId = (typeof CITY_PROP_IDS)[number] | (typeof MARS_PROP_IDS)[number] | (typeof ROBOT_PROP_IDS)[number] | (typeof LANDMARK_PROP_IDS)[number] | (typeof BOOM_PROP_IDS)[number] | (typeof VENUE_PROP_IDS)[number] | (typeof SMASH_PROP_IDS)[number];
 
 /**
  * What each level pays per dollar of damage. Evens out how much there is to break, so a round pays about $3k in the backyard, then
  * 12k, 20k, 22k, 31k, 40k and up to 100k. Without this the china shop pays nine backyards and the early ladder falls over at once.
  */
-export const LEVEL_PAY: Record<LevelId, number> = { backyard: 1, china_shop: 0.45, gas_station: 0.75, pinata_shop: 1.3, army_depot: 0.75, fireworks_factory: 0.85, everything_store: 1, museum: 0.65, aquarium: 0.55, balloon_factory: 0.6, oil_refinery: 0.55 };
+export const LEVEL_PAY: Record<LevelId, number> = { backyard: 1, china_shop: 0.45, gas_station: 0.75, pinata_shop: 1.3, army_depot: 0.75, fireworks_factory: 0.85, everything_store: 1, museum: 0.65, aquarium: 0.48, balloon_factory: 0.6, oil_refinery: 0.55, downtown: 0.7, mars: 1 };
+/** Act two pays by how far along it is: robots are worth more than teacups, and by now you are shopping for the expensive end of the rack. */
+export const INVASION_PAY = (id: LevelId) => (id === 'downtown' ? LEVEL_PAY.downtown : 1.5 + Math.max(0, ACT_TWO.indexOf(id)) * 0.18);
 
 /**
  * What one copy costs. You start with a 9mm and every other gun is bought, one copy at a time: two Uzis on one gun means paying for two Uzis.
@@ -87,14 +103,15 @@ export const PRICES: Record<PartId, number> = {
   red_dot: 500, holo: 1500, scope_sniper: 2000, acog: 2500, scope_huge: 8000, scope_thermal: 12000, laser_red: 400, flashlight: 800, laser_green: 3000,
   suppressor: 2000, brake: 2000, bayonet: 1500, duckbill: 4000, dragon_breath: 8000, grip_vertical: 1000, grip_angled: 1500, bipod: 2500,
   mag_extended: 1500, mag_drum: 5000, mag_double_drum: 12000, mag_belt_box: 15000, stock_wood: 800, stock_folding: 2000, stock_tactical: 3000,
-  mount_riser: 1000, mount_y: 4000, mount_t: 8000, mount_hydra: 25000, fuzzy_dice: 300, rubber_duck: 500, cup_holder: 700, flag: 1000,
+  mount_riser: 1000, mount_y: 4000, mount_t: 8000, mount_hydra: 25000, fuzzy_dice: 300, rubber_duck: 500, cup_holder: 700, flag: 1000, eagle: 1776, flag_usa: 1776, apple_pie: 700,
 };
 /** Places are never bought. The next one opens the moment you three-star the one before it, or once you have earned this much in all, spent or not. */
 export const LEVEL_GOAL: Record<LevelId, number> = {
-  backyard: 0, china_shop: 6000, gas_station: 28000, pinata_shop: 65000, museum: 110000, army_depot: 160000, aquarium: 220000, fireworks_factory: 290000, balloon_factory: 380000, everything_store: 490000, oil_refinery: 680000,
+  backyard: 0, china_shop: 6000, gas_station: 28000, pinata_shop: 65000, museum: 110000, army_depot: 160000, aquarium: 220000, fireworks_factory: 290000, balloon_factory: 380000, everything_store: 490000, oil_refinery: 680000, downtown: 900000,
+  mars: Infinity, // act two is never bought, see openInvasion in shop.ts
 };
 /** Something to tell the player: a gun they can now afford, or a place that opened. */
-export interface News { id: WeaponId | LevelId; type: 'weapon' | 'level' }
+export interface News { id: WeaponId | LevelId; type: 'weapon' | 'level'; act?: Act }
 
 // ── Old saves only ──
 // Up to v1.4 everything unlocked by itself at a career total. These lists say what a save had earned, so nobody loses a toy.

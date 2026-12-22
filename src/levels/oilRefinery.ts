@@ -5,7 +5,8 @@ import type { World } from '../game/world';
 import { mats } from '../core/mats';
 import { cracks, deg, speckle, Stage, type Frame } from './kit';
 import { grass, ridge, rock, tableTop } from './scenery';
-import { pace } from '../props/venues/refinery-kit';
+import { pace, rehearse } from '../props/venues/refinery-kit';
+import { REFINERY } from '../props/venues/refinery';
 
 const CONC: Surf = ['matte', '#8f8a86'], DARK: Surf = ['gunmetal', '#34373d'], IRON: Surf = ['matte', '#4a4d58'], YEL: Surf = ['paint', '#ffc21a'], BLK: Surf = ['matte', '#17171b'], PIPE: Surf = ['steel', '#aeb6bd'], LIT: Surf = ['glow', '#ffe0a0'], COOL: Surf = ['glow', '#bfe8ff'], RED: Surf = ['glow', '#ff3a22'];
 const WARN = { bg: '#ffc21a', fg: '#17120f', border: '#17120f' }, NAVY = '#2c2a44', HAZE = '#3d3654';
@@ -73,7 +74,7 @@ export const oilRefinery: LevelDef = {
   sky: { top: 0x0f1a63, horizon: 0xff9a58, ground: 0x4a3f48, sun: [-0.62, 0.3, 0.28], sunColor: 0xffb067, sunIntensity: 3.1, ambient: 0xd8c4ec, ambientIntensity: 1.25, fog: { color: 0xc4733f, near: 60, far: 330 } },
   spawn: { p: [0, 0, 19], yaw: 0 }, bounds: { min: [-32.5, 0, -44], max: [32.5, 40, 26] },
   build(b) {
-    const st = new Stage(b, 99), f = st.root; st.shadowMin = 0.5; pace(b);
+    const st = new Stage(b, 99), f = st.root; st.shadowMin = 0.5; pace(b); rehearse(REFINERY);
     // ── the way in ──
     f.art((s) => {
       s.box(['matte', '#4c4a50'], 7.4, 0.03, 40, { p: [0, 0, 7] }); s.box(['matte', '#4c4a50'], 44, 0.028, 5.4, { p: [-1, 0, -9.4] }); for (const x of [-3.5, 3.5]) s.box(['matte', '#ffc21a'], 0.14, 0.034, 32, { p: [x, 0, 10.5] }); for (let i = 0; i < 8; i++) s.box(['matte', '#e8e0cc'], 0.16, 0.034, 1.7, { p: [0, 0, 23 - i * 3.6] });

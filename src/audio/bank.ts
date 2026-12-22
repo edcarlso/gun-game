@@ -7,13 +7,14 @@ import { type GunBufferId, GUNS } from './guns';
 import { type Inst, INSTRUMENTS } from './instruments';
 import { LOOPS } from './loops';
 import { MATERIALS } from './materials';
+import { ROBOTS } from './robots';
 import { TOYS } from './toys';
 import { UI } from './uisounds';
 
 export type BankId = `gun:${GunBufferId}` | `sfx:${SfxName}` | `loop:${LoopName}` | `mus:${Inst}`;
 export interface Take { id: BankId; variant: number; data: Buf; rate: number }
 
-const SFX: Record<SfxName, Recipe> = { ...BOOMS, ...MATERIALS, ...TOYS, ...FOLEY, ...UI };
+const SFX: Record<SfxName, Recipe> = { ...BOOMS, ...MATERIALS, ...TOYS, ...FOLEY, ...UI, ...ROBOTS };
 export const RECIPES = {} as Record<BankId, Recipe>;
 for (const [p, set] of [['gun', GUNS], ['sfx', SFX], ['loop', LOOPS], ['mus', INSTRUMENTS]] as const) for (const [n, r] of Object.entries(set)) RECIPES[`${p}:${n}` as BankId] = r;
 

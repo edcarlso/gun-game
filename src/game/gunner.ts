@@ -139,7 +139,7 @@ export class Gunner {
       if (h.surf.kind === 'debris') { h.body?.applyImpulseAtPoint(_b.copy(d).multiplyScalar(st.impulse), h.point, true); skip.add(h.surf.d); if (pierce-- <= 0) break; }
       else if (h.surf.kind === 'prop') {
         const p = h.surf.prop; w.push(p, _b.copy(d).multiplyScalar(Math.min(st.impulse, p.mass * 7)), h.point);
-        const bit = w.damage(p, { damage: dmg, point: h.point, normal: h.normal, dir: d.clone(), source: 'bullet', impulse: st.impulse, incendiary: st.incendiary }); if (bit) this.shotHit = Math.max(this.shotHit, p.alive ? 1 : 2); skip.add(p);
+        const bit = w.damage(p, { damage: dmg, point: h.point, normal: h.normal, dir: d.clone(), source: 'bullet', impulse: st.impulse, incendiary: st.incendiary, part: h.surf.part }); if (bit) this.shotHit = Math.max(this.shotHit, p.alive ? 1 : 2); skip.add(p);
         const soft = m === 'glass' || m === 'paper' || p.def.hp <= 2; if (!soft && pierce-- <= 0) break; if (!soft) dmg *= 0.8;
       } else { if (Math.random() < 0.12 && m !== 'dirt') this.audio.play('ricochet', { pos: h.point, gain: 0.35, pitch: rand(0.8, 1.3) }); break; }
       left -= h.dist; o.copy(h.point).addScaledVector(d, 0.01); end = null; if (left <= 0) break;

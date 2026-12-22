@@ -2,7 +2,7 @@
 // Fails on any page error. Needs "npm run build" first, and Playwright (local or global).
 import { browser, finish, ok, serve } from './lib.mjs';
 const t0 = Date.now(), srv = await serve(), b = await browser(), errors = [];
-const watchdog = setTimeout(() => { console.log('FAIL took longer than 110 s'); process.exit(1); }, 110000);
+const watchdog = setTimeout(() => { console.log('FAIL took longer than 160 s'); process.exit(1); }, 160000);
 try {
   const c = await b.newContext({ viewport: { width: 480, height: 270 }, hasTouch: true, isMobile: true }), p = await c.newPage();
   p.on('pageerror', (e) => errors.push(e.stack || e.message)); await p.goto(srv.url); await p.waitForFunction('window.__gg', null, { timeout: 30000 });
@@ -10,17 +10,18 @@ try {
   await p.locator('.play-b').tap(); ok('PLAY goes to the first level with a 9mm', await p.evaluate(() => __gg.state === 'playing' && __gg.level.id === 'backyard' && __gg.build.tree.part === 'pistol_9mm'));
   await p.waitForFunction(() => __gg.audio.running === true, null, { timeout: 5000 }).catch(() => {}); ok('sound is on after one tap', await p.evaluate(() => __gg.audio.running === true));
   await p.evaluate(() => { __gg.save.settings.unlockAll = true; __gg.applySettings(); });
-  for (const [i, id] of (await p.evaluate(() => __gg.levels.map((l) => l.id))).entries()) {
-    const before = errors.length, r = await p.evaluate(([id, i]) => {
+  // Every place in act one, then two of them again with robots in. Mars only has robots.
+  for (const [i, id, act] of [...(await p.evaluate(() => __gg.levels.map((l) => l.id))).map((id, i) => [i, id, 1]), [0, 'china_shop', 2], [3, 'army_depot', 2]]) {
+    const before = errors.length, r = await p.evaluate(([id, i, act]) => {
       const g = __gg, out = {}, run = (n) => { for (let k = 0; k < n && g.state === 'playing'; k++) g.step(1 / 60, false); }, s = g.save.builds;
-      g.equip(s[(i * 4) % s.length].id); g.input.touch = true; g.play(id, i % 2 ? 'free' : 'rampage'); run(10); out.finite = true; g.world.scene.traverse((o) => { for (const k in o.geometry?.attributes ?? {}) for (const v of o.geometry.attributes[k].array ?? []) if (!Number.isFinite(v)) { out.finite = false; return; } }); out.playing = g.state === 'playing';
+      g.equip(s[(i * 4) % s.length].id); g.input.touch = true; g.play(id, i % 2 || act === 2 ? 'free' : 'rampage', act); run(10); if (g.fight) { if (g.fight.calm) g.fight.alarm(); g.fight.t = Math.min(g.fight.t, 0.5); run(420); out.robots = g.world.bots.length; } else out.robots = -1; out.finite = true; g.world.scene.traverse((o) => { for (const k in o.geometry?.attributes ?? {}) for (const v of o.geometry.attributes[k].array ?? []) if (!Number.isFinite(v)) { out.finite = false; return; } }); out.playing = g.state === 'playing';
       g.input.fire = g.input.alt = true; for (let k = 0; k < 12; k++) { g.input.lookX = k < 6 ? 0.05 : -0.05; run(6); } g.input.fire = g.input.alt = false; out.shots = g.shots; run(20);
       const was = g.save.equipped; g.input.queue.push('next'); run(2); out.swapped = g.save.equipped !== was; run(40);
       /* a blast can leave the game in slow motion, so wait for the new gun to come up */ for (let k = 0; k < 240 && g.vm.busy; k++) run(1); out.up = !g.vm.busy; g.input.fire = true; run(20); g.input.fire = false; run(5); g.input.queue.push('reload'); let saw = false; for (let k = 0; k < 40; k++) { run(1); saw ||= g.gunner.reloading; } out.reloaded = saw; run(60); g.step(1 / 60, true);
       g.input.queue.push('gunsmith'); g.step(1 / 60, false); out.smith = g.state === 'gunsmith'; for (let k = 0; k < 5; k++) g.step(1 / 60, k === 4); g.closeGunsmith(); out.back = g.state === 'playing'; run(5);
       g.finish(); g.step(1 / 60, false); out.done = g.state === 'results' && !!document.querySelector('.screen.results')?.offsetParent; return out;
-    }, [id, i]);
-    ok(id, r.playing && r.finite && r.shots > 0 && r.swapped && r.reloaded && r.smith && r.back && r.done && errors.length === before, JSON.stringify(r) + errors.slice(before).join('\n'));
+    }, [id, i, act]);
+    ok(act === 2 ? `${id}, act two` : id, r.robots && r.playing && r.finite && r.shots > 0 && r.swapped && r.reloaded && r.smith && r.back && r.done && errors.length === before, JSON.stringify(r) + errors.slice(before).join('\n'));
   }
   await p.evaluate(() => __gg.toMenu()); await p.waitForTimeout(300); ok('something was destroyed', await p.evaluate(() => __gg.save.destroyed > 0)); ok('no page errors', !errors.length, errors.slice(0, 3).join('\n'));
 } catch (e) { ok('ran to the end', false, `${e.message}\n${errors.join('\n')}`); }

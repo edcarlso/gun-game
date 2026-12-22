@@ -101,6 +101,7 @@ export const armyDepot: LevelDef = {
 
     // ── boneyard, buildings, wire ──
     hangar(st.at(-24, 0, -41, deg(14)), 8, 12, '09'); hangar(st.at(23, 0, -44, deg(-14)), 8, 12, '10'); deadPlane(st.at(-33.5, 0, -30, deg(-28))); deadPlane(st.at(46, 0, 4, deg(-64)));
+    f.solid(74, 0.35, 0.3, 0, 0.45, -46.12, 'metal'); // the edge of the map used to slide people into the slanted hangar walls, for good
     watchTower(st.at(-32.5, 0, 24, deg(135))); watchTower(st.at(32.5, 0, 25, deg(-135))); watchTower(st.at(33, 0, -39, deg(-40)), 8);
     for (const [x, z, r] of [[-13, 21, 0.2], [13.5, 21.6, -0.3], [-22.5, 13, 1.4], [22.6, 11, 1.7]] as const) jersey(st.at(x, 0, z, r)); for (const [x, z] of [[-13.5, 25.5], [-16, 23.4], [14.5, 26], [17.4, 24], [-6.8, 9.6], [7, 9.4], [0, -21]] as const) hedgehog(st.at(x, 0, z, x));
     for (const sd of [-1, 1]) fence(st, sd * 37.6, -46.6, sd * 37.6, 34.6); fence(st, -37.6, -46.8, 37.6, -46.8); fence(st, 37.6, 34.8, -37.6, 34.8);

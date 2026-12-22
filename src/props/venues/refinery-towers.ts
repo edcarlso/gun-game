@@ -86,7 +86,7 @@ const BY = 3.25, CR = 0.5, CY = 1.35, CZ = -1.95, TAIL = 2.0;
 const HEAD: Surf = ['paint', '#1f8f9a'];
 const beam = () => {
   const s = sc('beam'); s.box(YEL, 0.3, 0.34, 4.5, { p: [0, 0.1, 0.1] }).box(DARK, 0.5, 0.3, 0.4, { p: [0, -0.05, 0] }).box(DARK, 0.7, 0.16, 0.2, { p: [0, -0.05, -TAIL] });
-  s.profile(HEAD, [[2.1, 0.55], [2.5, 0.5], [2.72, 0.1], [2.78, -0.4], [2.7, -0.9], [2.5, -1], [2.35, -0.5], [2.1, -0.2]], 0.42); for (const k of [-1, 1]) { s.cyl(['ceramic', '#fff'], 0.1, 0.1, 0.03, { p: [k * 0.22, 0.22, 2.42] }, 'x', 12).cyl(BLACK, 0.045, 0.045, 0.04, { p: [k * 0.225, 0.2, 2.45] }, 'x', 8); strut(s, YEL, [k * 0.13, 0.25, -1.9], [k * 0.13, 0.55, 0], 0.06); strut(s, YEL, [k * 0.13, 0.55, 0], [k * 0.13, 0.3, 2], 0.06); }
+  s.profile(HEAD, [[2.1, 0.55], [2.5, 0.5], [2.72, 0.1], [2.78, -0.4], [2.7, -0.9], [2.5, -1], [2.35, -0.5], [2.1, -0.2]], 0.42); for (const k of [-1, 1]) { s.sign('YES', 0.46, 0.3, { bg: '#ffc21a', fg: '#17120f', border: '#17120f' }, { p: [k * 0.216, 0.2, 2.38], r: [0, (k * Math.PI) / 2, 0] }); strut(s, YEL, [k * 0.13, 0.25, -1.9], [k * 0.13, 0.55, 0], 0.06); strut(s, YEL, [k * 0.13, 0.55, 0], [k * 0.13, 0.3, 2], 0.06); }
   return s.box(BULB, 0.14, 0.1, 0.14, { p: [0, 0.66, 0] }).build();
 };
 const crank = () => { const s = sc('crank'); for (const k of [-1, 1]) s.box(DARK, 0.1, 1.5, 0.3, { p: [k * 0.42, -0.25, 0] }).profile(RED, [[-0.55, -0.3], [0.55, -0.3], [0.42, -1.05], [0, -1.25], [-0.42, -1.05]], 0.2, { p: [k * 0.44, 0, 0] }); return s.cyl(PIPE, 0.09, 0.09, 1.1, undefined, 'x', 8).cyl(PIPE, 0.06, 0.06, 1, { p: [0, CR, 0] }, 'x', 6).build(); };
@@ -96,7 +96,7 @@ const jackBase = (s: Sculpt) => {
   s.rbox(HEAD, 0.6, 0.95, 0.8, 0.05, { p: [0, 0.85, CZ] }, 1).rbox(['paint', '#e8622a'], 0.7, 0.6, 0.8, 0.06, { p: [0, 0.66, CZ - 0.9] }, 1).cyl(DARK, 0.32, 0.32, 0.12, { p: [0.42, 0.8, CZ - 0.9] }, 'x', 14); // well head
   return s.cyl(DARK, 0.3, 0.34, 0.24, { p: [0, 0.3, 2.62] }, 'y', 12).cyl(RED, 0.15, 0.15, 0.8, { p: [0, 0.75, 2.62] }, 'y', 10).cyl(PIPE, 0.09, 0.09, 1, { p: [0.45, 0.8, 2.62] }, 'x', 8).box(CONC, 0.9, 0.2, 0.9, { p: [0, 0.1, 2.62] });
 };
-const jackModel = () => { const s = jackBase(sc()); for (const k of [-1, 1]) s.sign('NODDING IS\nCONSENT', 1.2, 0.42, { bg: '#ffc21a', fg: '#17120f' }, { p: [k * 0.36, 0.95, CZ], r: [0, (k * Math.PI) / 2, 0], s: 0.6 }); return s.add(beam(), { p: [0, BY, 0] }).add(crank(), { p: [0, CY, CZ] }).add(rods(), { p: [0, CY, CZ] }).add(sc('line').cyl(PIPE, 0.025, 0.025, 1, { p: [0, 0.5, 0] }, 'y', 5).build(), { p: [0, 1.1, 2.62] }).build(); };
+const jackModel = () => { const s = jackBase(sc()); for (const k of [-1, 1]) s.sign('AGREES WITH\nEVERYTHING', 1.2, 0.42, { bg: '#ffc21a', fg: '#17120f' }, { p: [k * 0.36, 0.95, CZ], r: [0, (k * Math.PI) / 2, 0], s: 0.6 }); return s.add(beam(), { p: [0, BY, 0] }).add(crank(), { p: [0, CY, CZ] }).add(rods(), { p: [0, CY, CZ] }).add(sc('line').cyl(PIPE, 0.025, 0.025, 1, { p: [0, 0.5, 0] }, 'y', 5).build(), { p: [0, 1.1, 2.62] }).build(); };
 /** Four-bar linkage, near enough: crank pin sets the beam, the rods stretch to fit. */
 function nod(p: Prop, t: number) {
   const st = p.state, o = p.object; if (!o) return; const m = (st.rig ??= { b: o.getObjectByName('beam'), c: o.getObjectByName('crank'), r: o.getObjectByName('rod'), l: o.getObjectByName('line') }) as Record<'b' | 'c' | 'r' | 'l', THREE.Object3D | undefined>; if (!m.b || !m.c || !m.r || !m.l) return;

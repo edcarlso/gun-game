@@ -4,7 +4,7 @@ import { icon } from './icons';
 import { calm, h, money } from './dom';
 import { gunImg, peek, stockBuild } from './thumbs';
 
-type Kind = 'combo' | 'style' | 'warn' | 'star';
+type Kind = 'combo' | 'style' | 'warn' | 'star' | 'end';
 type Item = { t: 'say'; title: string; sub?: string; kind: Kind } | { t: 'got'; n: News };
 const POOL = 14, POP_MS = [620, 760, 950, 1300], ROWS = 5;
 /** Font px per tier on a desktop and on a phone. */
@@ -55,18 +55,18 @@ export function createFeed(game: GameApi) {
   function tidy() { const now = performance.now(); let any = false; for (const r of rows) if (r.until > now) any = true; else if (!r.e.hidden) { r.e.hidden = true; bonuses.prepend(r.e); } if (!any) { clearInterval(sweep); sweep = 0; } }
   function announce(title: string, sub?: string, kind: Kind = 'star') {
     if (kind === 'style') { style.textContent = title; style.hidden = false; slam(style, 1.7); clearTimeout(t2); t2 = window.setTimeout(() => { style.hidden = true; }, 1150); return; }
-    const it: Item = { t: 'say', title, sub, kind }; if (kind === 'warn') q.unshift(it); else q.push(it); if (q.length > 5) q.splice(1, q.length - 5); pump(kind === 'warn');
+    const it: Item = { t: 'say', title, sub, kind }; if (kind === 'end') { q = [it]; it.kind = 'warn'; } else if (kind === 'warn') q.unshift(it); else q.push(it); if (q.length > 5) q.splice(1, q.length - 5); pump(it.kind === 'warn');
   }
   function news(n: News) { q.push({ t: 'got', n }); setTimeout(() => pump(), 0); }
   const slam = (e: HTMLElement, s: number) => { if (!calm()) e.animate([{ transform: `scale(${s}) skewX(-14deg)`, opacity: 0 }, { transform: 'scale(.94) skewX(3deg)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 210, easing: 'ease-out' }); };
   function pump(cut = false) {
     if (busy && !cut) return; clearTimeout(t1); const it = q.shift(); if (!it) { busy = 0; big.hidden = true; return; }
     busy = 1; let ms = 1700;
-    if (it.t === 'say') { big.className = `banner b-${it.kind}`; big.replaceChildren(h('b', it.title.length > 16 ? 'long' : '', it.title), ...(it.sub ? [h('span', '', it.sub)] : [])); if (q.length) ms = 1000; }
+    if (it.t === 'say') { big.className = `banner b-${it.kind}`; big.replaceChildren(h('b', it.title.length > 15 ? 'long' : '', it.title), ...(it.sub ? [h('span', '', it.sub)] : [])); if (q.length) ms = 1000; }
     else {
       const n = it.n, gun = n.type === 'weapon', pic = h('span', 'un-pic'); big.className = `banner b-got g-${n.type}`; ms = gun ? 2400 : 2900; if (q.length > 1) ms *= 0.6;
       if (gun && peek(stockBuild(n.id as WeaponId))) pic.append(gunImg(stockBuild(n.id as WeaponId))); else pic.append(icon(gun ? 'gun' : 'map'));
-      big.replaceChildren(pic, h('span', 'un-t', h('small', '', gun ? 'YOU CAN AFFORD' : 'NEW LEVEL'), h('b', '', game.displayName(n.id)), h('span', '', gun ? `${money(PRICES[n.id as WeaponId])} in the gun shop` : 'Now accepting visitors')));
+      big.replaceChildren(pic, h('span', 'un-t', h('small', '', gun ? 'YOU CAN AFFORD' : n.act === 2 ? 'ACT TWO' : 'NEW LEVEL'), h('b', '', game.displayName(n.id)), h('span', '', gun ? `${money(PRICES[n.id as WeaponId])} in the gun shop` : n.act === 2 ? 'Under new management' : 'Now accepting visitors')));
     }
     big.hidden = false; slam(big, 1.9); t1 = window.setTimeout(() => { busy = 0; pump(); }, ms);
   }

@@ -1,15 +1,18 @@
 import type * as THREE from 'three';
 import type { PropDef } from '../core/types';
-import { BOOM_PROP_IDS, LANDMARK_PROP_IDS, SMASH_PROP_IDS, VENUE_PROP_IDS, type PropId } from '../core/catalog';
+import { BOOM_PROP_IDS, CITY_PROP_IDS, LANDMARK_PROP_IDS, MARS_PROP_IDS, ROBOT_PROP_IDS, SMASH_PROP_IDS, VENUE_PROP_IDS, type PropId } from '../core/catalog';
 import { Sculpt } from '../core/sculpt';
 import { BOOM } from './boom';
 import { SMASH } from './smash';
 import { VENUES } from './venues';
 import { LANDMARKS } from './landmarks';
+import { CITY } from './city';
+import { MARS } from './mars';
+import { ROBOTS } from './robots';
 import { fuseModel } from './smash/fuse';
 
 /** Models are built once per variant and collapsed to one opaque draw call per moving part. */
-const map = new Map<PropId, PropDef>(); for (const p of [...BOOM, ...SMASH, ...VENUES, ...LANDMARKS]) { const made = new Map<number, THREE.Object3D>(), model = p.model; map.set(p.id, { ...p, model: (v) => { let m = made.get(v); if (!m) made.set(v, (m = fuseModel(model(v)))); return m; } }); }
-for (const id of [...BOOM_PROP_IDS, ...SMASH_PROP_IDS, ...VENUE_PROP_IDS, ...LANDMARK_PROP_IDS]) if (!map.has(id)) map.set(id, { id, name: id, value: 10, hp: 20, material: 'wood', mass: 5, model: () => new Sculpt().box(['matte', '#c96'], 0.4, 0.4, 0.4, { p: [0, 0.2, 0] }).build() });
+const map = new Map<PropId, PropDef>(); for (const p of [...BOOM, ...SMASH, ...VENUES, ...LANDMARKS, ...CITY, ...MARS, ...ROBOTS]) { const made = new Map<number, THREE.Object3D>(), model = p.model; map.set(p.id, { ...p, model: (v) => { let m = made.get(v); if (!m) made.set(v, (m = fuseModel(model(v)))); return m; } }); }
+for (const id of [...BOOM_PROP_IDS, ...SMASH_PROP_IDS, ...VENUE_PROP_IDS, ...LANDMARK_PROP_IDS, ...CITY_PROP_IDS, ...MARS_PROP_IDS, ...ROBOT_PROP_IDS]) if (!map.has(id)) map.set(id, { id, name: id, value: 10, hp: 20, material: 'wood', mass: 5, model: () => new Sculpt().box(['matte', '#c96'], 0.4, 0.4, 0.4, { p: [0, 0.2, 0] }).build() });
 export function getProp(id: PropId): PropDef { const p = map.get(id); if (!p) throw new Error(`unknown prop ${id}`); return p; }
 export const allProps = () => [...map.values()];

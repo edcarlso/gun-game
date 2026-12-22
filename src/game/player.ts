@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import type { World } from './world';
+import { NOT_BOTS, type World } from './world';
 import type { InputState, LevelDef } from '../core/types';
 import { clamp, damp, Spring } from '../core/math';
 
@@ -26,8 +26,11 @@ export class Player {
     this.vel.x = damp(this.vel.x, tx, a, dt); this.vel.z = damp(this.vel.z, tz, a, dt);
     const fast = Math.hypot(this.vel.x, this.vel.z); if (!Number.isFinite(fast + this.vel.y)) this.vel.set(0, 0, 0); else if (fast > MAX_SHOVE) { this.vel.x *= MAX_SHOVE / fast; this.vel.z *= MAX_SHOVE / fast; } // six elephant guns at once
     this.vel.y -= 13 * dt;
-    this.ctl.computeColliderMovement(this.col, { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt });
-    const m = this.ctl.computedMovement(), g = this.ctl.computedGrounded(); if (!Number.isFinite(m.x + m.y + m.z)) { m.x = m.y = m.z = 0; this.vel.set(0, 0, 0); }
+    const go = { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }, who = this.w.bots.length ? NOT_BOTS : undefined; this.ctl.computeColliderMovement(this.col, go, undefined, who);
+    const g = this.ctl.computedGrounded(); let m = this.ctl.computedMovement();
+    // Squeezed from two sides within its 2 cm skin (tank barrel and floor, cone and barricade) the controller refuses every direction, for good. Ask again, flat, with a thinner skin, and without shoving anything twice.
+    if (Math.hypot(go.x, go.z) > 0.005 && Math.hypot(m.x, m.z) < 1e-4) { this.ctl.setApplyImpulsesToDynamicBodies(false); for (const skin of [0.004, 0.0005]) if (Math.hypot(m.x, m.z) < 1e-4) { this.ctl.setOffset(skin); this.ctl.computeColliderMovement(this.col, { ...go, y: 0 }, undefined, who); m = this.ctl.computedMovement(); } this.ctl.setOffset(0.02); this.ctl.setApplyImpulsesToDynamicBodies(true); }
+    if (!Number.isFinite(m.x + m.y + m.z)) { m.x = m.y = m.z = 0; this.vel.set(0, 0, 0); }
     if (g && !this.grounded && this.vel.y < -3) { this.dip.kick(this.vel.y * 0.25); this.onLand?.(); }
     this.grounded = g; if (g && this.vel.y < 0) this.vel.y = -1; if (this.vel.y > 0 && m.y < this.vel.y * dt * 0.5) this.vel.y = 0;
     const t = this.body.translation(), b = this.level.bounds;
@@ -43,5 +46,7 @@ export class Player {
   }
   /** Recoil from a big bore. Goes through the velocity, so the character controller still stops it at walls. */
   shove(k: number) { this.vel.x += Math.sin(this.yaw) * k; this.vel.z += Math.cos(this.yaw) * k; }
+  /** Somebody else's doing: a claw, a blast, a boss who wants to stand here. Same rules as recoil. */
+  nudge(x: number, z: number) { this.vel.x += x; this.vel.z += z; }
   look(dx: number, dy: number) { if (!Number.isFinite(dx + dy)) return; this.yaw -= dx; this.pitch = clamp(this.pitch - dy, -1.5, 1.5); }
 }

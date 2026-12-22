@@ -5,6 +5,7 @@ import { LIGHTS } from './lights';
 import { MOUNTS } from './mounts';
 import { MUZZLES } from './muzzles';
 import { OPTICS } from './optics';
+import { PATRIOT } from './patriot';
 
 /** One PartDef per ATTACHMENT_IDS entry. */
-export const ATTACHMENTS: PartDef[] = [...OPTICS, ...LIGHTS, ...MUZZLES, ...GRIPS, ...MAGS, ...STOCKS, ...MOUNTS, ...BLING];
+export const ATTACHMENTS: PartDef[] = [...OPTICS, ...LIGHTS, ...MUZZLES, ...GRIPS, ...MAGS, ...STOCKS, ...MOUNTS, ...BLING, ...PATRIOT];

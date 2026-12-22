@@ -1,0 +1,29 @@
+/** Everything the visitors say, stamp on, fire and drop. Machines only: servos, relays, capacitors, bad intentions. */
+import type { SfxName } from '../core/types';
+import { type Kit, R, type Recipes } from './dsp';
+import { clack, thump, tick } from './mech';
+
+export type RobotSfx = Extract<SfxName, 'laser' | 'laser_big' | 'bot_talk' | 'bot_step' | 'bot_stomp' | 'bot_hurt' | 'bot_die' | 'bot_swipe' | 'bot_beep' | 'bot_arm' | 'rocket_warn' | 'pod_fall' | 'pod_land' | 'invasion_siren' | 'player_hurt' | 'heartbeat' | 'scrapped'>;
+const TAU = Math.PI * 2;
+/** Falling pew: a sine dragged down by the ear, with a click at the front. */
+const pew = (k: Kit, len: number, f0: number, f1: number, tau: number, dirt: number) => { const b = k.glide(len, (t) => f1 + (f0 - f1) * Math.exp(-t / tau)); k.mix(b, k.glide(len, (t) => (f1 + (f0 - f1) * Math.exp(-t / tau)) * 1.51, 'saw'), 0, 0.25); k.exp(b, len * 0.32, 0.001); k.mix(b, k.exp(k.hp(k.noise(0.05), 3000), 0.008), 0, 0.5); return k.sat(b, dirt); };
+
+export const ROBOTS: Recipes<RobotSfx> = {
+  laser: R(4, 32000, function* (k) { return k.finish(pew(k, 0.3, k.v(2400), k.v(260), 0.045, 1.6), 0.5, 0.05); }),
+  laser_big: R(4, 32000, function* (k) { const b = pew(k, 0.5, k.v(1500), k.v(110), 0.06, 3); yield; k.mix(b, thump(k, 160, 60, 0.05, 1), 0, 0.9); return k.finish(b, 0.66, 0.08); }),
+  bot_talk: R(6, 24000, function* (k) { const b = k.buf(0.6); let t = 0; const n = 3 + Math.floor(k.r(0, 4)); for (let i = 0; i < n; i++) { const l = k.r(0.04, 0.11), f = k.r(240, 1300), g = k.r(0.7, 1.5); k.mix(b, k.env(k.glide(l, (x) => f * (1 + ((g - 1) * x) / l) * (1 + 0.1 * Math.sin(x * 340)), 'sq'), [0, 0], [0.004, 1], [l - 0.01, 0.8], [l, 0]), t, 0.6); t += l + k.r(0.005, 0.03); } yield; return k.finish(k.bp(b, 1400, 0.6), 0.5, 0.04); }),
+  bot_step: R(4, 32000, function* (k) { const b = clack(k, k.v(620), 0.5); k.mix(b, thump(k, 180, 90, 0.02, 1), 0, 0.7); return k.finish(b, 0.4, 0.03); }),
+  bot_stomp: R(3, 32000, function* (k) { const b = k.punch(1, 110, 32, 0.05, 0.2); yield; k.mix(b, clack(k, 210, 1.6), 0, 0.9); k.mix(b, k.exp(k.lp(k.noise(0.7, 'brown'), 300), 0.16), 0.01, 0.9); return k.finish(k.sat(b, 2.2), 0.8, 0.12); }),
+  bot_hurt: R(4, 24000, function* (k) { const L = 0.36, f = k.v(900, 0.15), b = k.glide(L, (t) => f * (1 + 0.8 * Math.exp(-t / 0.05)) * (1 + 0.18 * Math.sin(t * TAU * 31)), 'sq'); k.env(b, [0, 0], [0.005, 1], [0.2, 0.6], [L, 0]); return k.finish(k.bp(b, 1700, 0.8), 0.5, 0.05); }),
+  bot_die: R(4, 24000, function* (k) { const L = 1, f = k.v(680, 0.15), b = k.glide(L, (t) => (60 + f * Math.exp(-t / 0.22)) * (1 + 0.08 * Math.sin(t * TAU * (26 - t * 18))), 'saw'); k.lp(b, 2600); k.env(b, [0, 0], [0.005, 1], [0.6, 0.6], [L, 0]); yield; k.scatter(9, 0, 0.7, 1.4, (t) => k.mix(b, tick(k, k.r(2200, 6000), 0.003), t, 1.2)); return k.finish(b, 0.6, 0.1); }),
+  bot_swipe: R(4, 32000, function* (k) { const b = k.sweep(k.noise(0.26), 'bp', (t) => 900 + 5200 * Math.sin((t / 0.26) * Math.PI), 1.6); k.env(b, [0, 0], [0.08, 1], [0.26, 0]); k.mix(b, k.modes(0.3, [[3100, 0.05, 1], [4700, 0.04, 0.7]], 0.4), 0.07, 0.3); return k.finish(b, 0.5, 0.03); }),
+  bot_beep: R(1, 24000, function* (k) { return k.finish(k.env(k.tone(0.09, 1180, 1180, 1, 'sq'), [0, 0], [0.003, 1], [0.07, 0.9], [0.09, 0]), 0.42, 0.01); }),
+  bot_arm: R(2, 24000, function* (k) { const L = 0.9, b = k.glide(L, (t) => 130 * 2 ** ((t / L) * 2.6), 'saw'); k.mix(b, k.glide(L, (t) => 196 * 2 ** ((t / L) * 2.6), 'saw'), 0, 0.7); yield; k.sweep(b, 'lp', (t) => 500 + (t / L) ** 2 * 5000, 1.4); k.mod(b, (t) => 0.75 + 0.25 * Math.sin(t * TAU * (12 + t * 30))); k.env(b, [0, 0], [0.1, 0.5], [L - 0.04, 1], [L, 0]); return k.finish(b, 0.5, 0.03); }),
+  rocket_warn: R(1, 24000, function* (k) { const b = k.buf(1); for (let i = 0; i < 6; i++) k.mix(b, k.env(k.tone(0.09, 1560, 1560, 1, 'sq'), [0, 0], [0.003, 1], [0.08, 1], [0.09, 0]), i * 0.16, 0.6); return k.finish(k.lp(b, 5000), 0.42, 0.03); }),
+  pod_fall: R(2, 32000, function* (k) { const L = 2.3, b = k.glide(L, (t) => 2300 - 1750 * (t / L) ** 1.4); k.mix(b, k.sweep(k.noise(L), 'bp', (t) => 3000 - 2300 * (t / L), 1.2), 0, 1.4); yield; k.env(b, [0, 0], [0.4, 0.2], [L - 0.05, 1], [L, 0]); return k.finish(b, 0.55, 0.05); }),
+  pod_land: R(2, 32000, function* (k) { const b = k.punch(1.4, 130, 28, 0.06, 0.3); yield; k.mix(b, clack(k, 160, 2.4), 0, 1); k.mix(b, k.modes(1.2, [[143, 0.3, 1], [311, 0.22, 0.7], [527, 0.14, 0.5]], 0.6), 0, 0.6); k.mix(b, k.exp(k.fall(k.noise(1), 4000, 300, 0.1), 0.2), 0, 0.9); return k.finish(k.sat(b, 2.4), 0.9, 0.2); }),
+  invasion_siren: R(1, 24000, function* (k) { const L = 3.2, f = (t: number) => 250 + 210 * Math.sin((Math.min(1, t / L) * Math.PI)) ** 0.7; const b = k.glide(L, f, 'saw'); k.mix(b, k.glide(L, (t) => f(t) * 1.006, 'saw'), 0, 0.8); yield; k.mix(b, k.glide(L, (t) => f(t) * 1.335, 'sq'), 0, 0.35); k.lp(b, 2400); k.env(b, [0, 0], [0.5, 1], [L - 0.7, 1], [L, 0]); return k.finish(b, 0.55, 0.3); }),
+  player_hurt: R(3, 32000, function* (k) { const b = k.punch(0.3, 190, 60, 0.02, 0.06); k.mix(b, k.exp(k.bp(k.noise(0.2), 1500, 0.8), 0.03), 0, 1.1); k.mix(b, k.modes(0.3, [[820, 0.05, 1], [1310, 0.03, 0.6]], 0.4), 0, 0.3); return k.finish(k.sat(b, 2.4), 0.7, 0.05); }), // a dent, not a person
+  heartbeat: R(1, 24000, function* (k) { const b = k.punch(0.5, 82, 42, 0.03, 0.07); k.mix(b, k.punch(0.3, 72, 38, 0.03, 0.06), 0.17, 0.75); return k.finish(b, 0.8, 0.06); }),
+  scrapped: R(1, 32000, function* (k) { const L = 1.8, b = k.glide(L, (t) => 40 + 420 * Math.exp(-t / 0.5), 'saw'); k.lp(b, 1500); k.env(b, [0, 0], [0.01, 1], [1.2, 0.5], [L, 0]); yield; k.mix(b, clack(k, 190, 2), 0, 1.3); k.mix(b, k.punch(1.2, 100, 26, 0.08, 0.3), 0.02, 1.2); k.scatter(12, 0.3, 1.5, 1, (t) => k.mix(b, clack(k, k.r(500, 2200), 0.4), t, 0.4)); return k.finish(k.sat(b, 2), 0.8, 0.25); }),
+};

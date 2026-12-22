@@ -1,5 +1,5 @@
-import { LADDER_V1, LADDER_V2, LEVEL_IDS, PRICES, type LevelId, type PartId } from './catalog';
-import { AKIMBO, countParts, openLevels } from './shop';
+import { ACT_ONE, ACT_TWO, LADDER_V1, LADDER_V2, LEVEL_IDS, PRICES, type LevelId, type PartId } from './catalog';
+import { AKIMBO, countParts, openInvasion, openLevels } from './shop';
 import type { GunNode, SaveData, Settings } from './types';
 
 const KEY = 'gun-game-save-v1';
@@ -9,7 +9,7 @@ export const defaultSettings = (): Settings => ({
 export const freshSave = (): SaveData => ({
   v: 1, ladder: 3, career: 0, cash: 0, owned: { pistol_9mm: 1 }, opened: ['backyard'], shots: 0, destroyed: 0,
   builds: [{ id: 'stock:pistol_9mm', name: '9mm', tree: { part: 'pistol_9mm' }, finish: 'stock', stance: 'auto' }],
-  equipped: 'stock:pistol_9mm', settings: defaultSettings(), levels: {}, seen: [], biggestCombo: 0,
+  equipped: 'stock:pistol_9mm', settings: defaultSettings(), levels: {}, invasion: { opened: [], levels: {} }, seen: [], biggestCombo: 0,
 });
 /** Up to v1.4 guns unlocked for good at a career total. Everything earned that way is now owned, with enough copies for every gun already built. */
 function toShop(s: SaveData, ladder: typeof LADDER_V1) {
@@ -21,7 +21,10 @@ function toShop(s: SaveData, ladder: typeof LADDER_V1) {
 /** Same rule as above for the shop's own fields. */
 function repair(s: SaveData) {
   const own: SaveData['owned'] = {}; if (s.owned && typeof s.owned === 'object') for (const [id, n] of Object.entries(s.owned)) if (id in PRICES && Number.isFinite(n) && n >= 1) own[id as PartId] = Math.floor(n); own.pistol_9mm ??= 1; s.owned = own;
-  s.opened = [...new Set<LevelId>(['backyard', ...(Array.isArray(s.opened) ? s.opened.filter((id) => LEVEL_IDS.includes(id)) : [])])]; if (s.shelved && !Array.isArray(s.shelved)) delete s.shelved;
+  s.opened = [...new Set<LevelId>(['backyard', ...(Array.isArray(s.opened) ? s.opened.filter((id) => ACT_ONE.includes(id)) : [])])]; if (s.shelved && !Array.isArray(s.shelved)) delete s.shelved;
+  const v = s.invasion && typeof s.invasion === 'object' ? s.invasion : { opened: [], levels: {} }, l = v.levels;
+  s.invasion = { opened: Array.isArray(v.opened) ? [...new Set(v.opened.filter((id) => ACT_TWO.includes(id)))] : [], levels: l && typeof l === 'object' && !Array.isArray(l) ? l : {}, ...(v.met ? { met: true } : {}), ...(v.seen ? { seen: true } : {}) };
+  for (const all of [s.levels, s.invasion.levels]) for (const id of Object.keys(all) as LevelId[]) { const r = all[id]; if (!r || typeof r !== 'object' || !LEVEL_IDS.includes(id)) delete all[id]; }
 }
 export function loadSave(): SaveData {
   try {
@@ -36,7 +39,7 @@ export function loadSave(): SaveData {
         if (!s.levels || typeof s.levels !== 'object' || Array.isArray(s.levels)) s.levels = {}; if (!Array.isArray(s.seen)) s.seen = []; if (s.recent && !Array.isArray(s.recent)) delete s.recent;
         for (const k of ['career', 'cash', 'shots', 'destroyed', 'biggestCombo'] as const) if (!Number.isFinite(s[k]) || s[k] < 0) s[k] = 0;
         if (d.ladder !== 3) toShop(s, d.ladder === 2 ? LADDER_V2 : LADDER_V1);
-        repair(s); openLevels(s);
+        repair(s); openLevels(s); openInvasion(s);
         return s;
       }
     }

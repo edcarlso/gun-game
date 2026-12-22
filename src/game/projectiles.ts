@@ -49,9 +49,9 @@ export class Projectiles {
       const dist = x.v.length() * dt; _d.copy(x.v).normalize();
       const h = dist > 1e-5 ? this.w.raycast(x.p, _d, dist + 0.03) : null;
       if (h) {
-        const prop = h.surf.kind === 'prop' ? h.surf.prop : null;
-        if (x.k === 'rocket' || x.k === 'nuke' || x.k === 'firework' || (x.k === 'grenade' && prop)) { x.p.copy(h.point).addScaledVector(h.normal, 0.05); if (prop) { this.w.damage(prop, { damage: x.dmg, point: h.point, normal: h.normal, dir: _d.clone(), source: 'bullet', impulse: 0 }); if (x.mine) this.onHit(!prop.alive); } this.boom(x); continue; }
-        if (x.k === 'flame') { if (prop) { this.w.damage(prop, { damage: x.dmg, point: h.point, normal: h.normal, dir: _d.clone(), source: 'fire', incendiary: true, impulse: 0 }); if (x.mine) this.onHit(!prop.alive); } if (Math.random() < 0.25) fx.flame(h.point, _t.set(0, 1, 0), 0.6); this.kill(x); continue; }
+        const prop = h.surf.kind === 'prop' ? h.surf.prop : null, part = h.surf.kind === 'prop' ? h.surf.part : undefined;
+        if (x.k === 'rocket' || x.k === 'nuke' || x.k === 'firework' || (x.k === 'grenade' && prop)) { x.p.copy(h.point).addScaledVector(h.normal, 0.05); if (prop) { this.w.damage(prop, { damage: x.dmg, point: h.point, normal: h.normal, dir: _d.clone(), source: 'bullet', impulse: 0, part }); if (x.mine) this.onHit(!prop.alive); } this.boom(x); continue; }
+        if (x.k === 'flame') { if (prop) { this.w.damage(prop, { damage: x.dmg, point: h.point, normal: h.normal, dir: _d.clone(), source: 'fire', incendiary: true, impulse: 0, part }); if (x.mine) this.onHit(!prop.alive); } if (Math.random() < 0.25) fx.flame(h.point, _t.set(0, 1, 0), 0.6); this.kill(x); continue; }
         // grenade bounce off scenery
         x.p.copy(h.point).addScaledVector(h.normal, 0.05); const vn = x.v.dot(h.normal);
         x.v.addScaledVector(h.normal, -vn * 1.45); x.v.multiplyScalar(0.7);

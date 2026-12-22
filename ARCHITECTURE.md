@@ -11,11 +11,14 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 |---|---|---|
 | `src/core/types.ts` | contracts | All shared interfaces. Read this first. |
 | `src/core/catalog.ts` | ids, `PRICES`, `LEVEL_GOAL`, `LEVEL_PAY`, `RANKS` | Every content id and all the money numbers |
-| `src/core/shop.ts` | `ownedOf`, `shortfall`, `costOf`, `openLevels` | Who owns what: pure functions on the save |
+| `src/core/shop.ts` | `ownedOf`, `shortfall`, `costOf`, `CAMPAIGN`, `stepAfter`, `isOpen(save, id, act)`, `recordOf`, `nextUp` | Who owns what and what is open: pure functions on the save |
 | `src/core/sculpt.ts`, `mats.ts` | `Sculpt`, `mats`, `signTexture` | Procedural modelling, shared materials |
 | `src/core/engine.ts` | `Engine` | Renderer, sky, quality tiers, adaptive resolution, shader warm-up, context-loss recovery, two-pass viewmodel |
 | `src/core/save.ts` | `loadSave` | Save data; turns pre-shop saves (`ladder` 1 and 2) into owned guns |
 | `src/game/world.ts` | `World` | Physics, props, damage, fire, chain explosions, debris |
+| `src/game/bots.ts`, `nav.ts` | `Mech`, `Nav` | Robot movers: batches, steering, trampling, attack turns; the 0.5 m floor grid and flow field |
+| `src/game/hostile.ts`, `health.ts` | `Hostile`, `Health` | Bolts, rockets and floor warnings; the player's 100 points |
+| `src/game/waves.ts`, `sky.ts` | `Invasion`, `SkyShift` | Calm, alarm, waves, arrivals; sky changes |
 | `src/game/gunner.ts` | `Gunner` | Firing, ammo, hitscan |
 | `src/game/projectiles.ts` | `Projectiles` | Rockets, grenades, flame, fireworks, the nuke |
 | `src/game/game.ts` | `Game` | State machine, scoring, unlocks, implements `GameApi` |
@@ -26,6 +29,8 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/guns/attachments/` | `ATTACHMENTS: PartDef[]` | Attachments |
 | `src/hands/index.ts` | `createViewModel(audio)` | Hands, stances, reload animation |
 | `src/props/{boom,smash}/` | `BOOM`, `SMASH` | Destructible props |
+| `src/props/robots/` | `SMALL`, `BOSSES`, `core.ts` helpers | Robots, bosses, drop pod |
+| `src/props/{city,mars}.ts`, `src/levels/invasion.ts` | `INVASIONS` | Props of the two new places; who turns up where in act two |
 | `src/levels/index.ts` | `LEVELS` | Levels |
 | `src/ui/index.ts` | `createUi(root, game)` | Menus, HUD, touch controls |
 | `src/gunsmith/index.ts` | `createGunsmith(root, game)` | Gun customiser |
@@ -44,11 +49,48 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 - Anything that must not outlive the level (audio loops, private geometry) goes through `w.own(handle)`. Geometry and unshared materials given to `statics` are freed on unload.
 - Economy: a kill pays `(value + (multiplier - 1) * min(value, 120)) * LEVEL_PAY[level]`, multiplier 1 to 5. The combo gains at most 3 at once and 3.5 per second. A bonus label pays once per 0.35 s. Damage adds to `career` (never spent: rank, opening places) and `cash` (spent in the shop).
 - Shop: a build is legal when `shortfall(save, tree)` is empty. Builds are loadouts, so one Uzi may be in several of them, but each copy on one gun must be owned; akimbo needs two of everything. Gunsmith edits go through `Smith.pay()`: free if owned, otherwise the first tap names the price and the second pays. "Unlock everything" makes every count infinite; builds it leaves behind wait in `save.shelved`.
-- Places are never bought. The next in `LEVEL_IDS` opens at 90% destruction of the one before, or at `LEVEL_GOAL` career. Release version: `package.json`, shown bottom left. Every release needs an entry in `core/changelog.ts` (the build checks); players see it once after updating (`ui/whatsnew.ts`).
+- The campaign is `CAMPAIGN`: act one is `ACT_ONE` (downtown last), act two is `ACT_TWO` (the same places with robots, mars last). `play(level, mode, act)`; act two has its own records in `save.invasion` and only opens by winning, never by money. "Unlock everything" opens it too, but only once the aliens have turned up downtown (`save.invasion.seen`); until then no menu mentions them. `'rampage'` in a place with robots becomes `'invasion'`; `'free'` there means the player cannot die.
+- Act one places are never bought. The next in `ACT_ONE` opens at 90% destruction of the one before, or at `LEVEL_GOAL` career. Release version: `package.json`, shown bottom left. Every release needs an entry in `core/changelog.ts` (the build checks); players see it once after updating (`ui/whatsnew.ts`).
 - Ammo stays with a gun that is put away (`Gunner.stash`); a run starts with everything full. Built guns are cached in `Game.guns`, so never dispose one you were handed.
 - `play()` is synchronous, but the clock and picture hold (`game.warming > 0`, loading screen up) until shaders have compiled. Direct `step()` calls ignore that.
 
+## How to write a robot
+A robot is a `PropDef` with a `bot` block (`BotDef` in `types.ts`), in `src/props/robots/`. Damage, blasts, debris, aim assist and money work as for any prop. Feet at y 0, facing +Z.
+- `onUpdate(p, dt, w)` is the brain. It states wishes every frame (`w.walk`, `w.fly`, `w.face`); the core does walls, steps, gravity, keeping apart, trampling and getting unstuck. Never move the body yourself.
+- Ask `w.mayAttack` before the wind-up. Show the wind-up for at least 0.4 s (`p.bot.tint`, a sound, `w.warn` for anything with an area). Drop the attack while `p.bot.stun > 0`.
+- Hurt the player with `w.hurt` (claw about 10), `w.bolt` (5 to 9), `w.missile`, or `w.explode` with `hurt`. An explosion without `hurt` never touches the player.
+- Named groups in the model are the moving parts: `node(p, 'claw_l').rotation.x`. Everything else fuses into one mesh. Robots draw in batches of 14 per type, one call per moving part: keep to about 5 named groups and 2500 triangles, 7000 for a boss. Shared `mats` only.
+- `parts` are hit zones with their own hp; `h.part` says which one was hit, `p.parts.arm_l.alive` whether it is still on. `node` falls off by itself. Set `follow` only if the zone swings.
+- `onDestroy: (p, h, w) => scrap(p, h, w, ['claw_l'])` throws the named parts. Stop loops there; also hand them to `w.own`.
+- Machines only: metal, glowing eyes, wires. Nothing that ever looked alive.
+
+```ts
+{ id: 'bot_claw', name: 'Manicurist', value: 90, hp: 90, material: 'metal', mass: 70, bot: { weight: 1, r: 0.42, h: 1.35, speed: 5 }, model, colliders,
+  onUpdate(p, dt, w) {
+    const s = p.state; s.cd = (s.cd ?? 0) - dt; if (p.bot!.stun > 0) { s.wind = 0; p.bot!.tint.setRGB(1, 1, 1); return; }
+    const d = w.walk(p, undefined, { stop: 0.95 });
+    if (s.wind > 0) { p.bot!.tint.setRGB(2.4, 1.4, 1.2); if ((s.wind -= dt) <= 0) { p.bot!.tint.setRGB(1, 1, 1); s.cd = 1.1; if (d < 1.75) w.hurt(11, p.center, { knock: 2 }); } }
+    else if (d < 1.5 && s.cd <= 0 && w.mayAttack(p, 'melee', 1)) s.wind = 0.45;
+  }, onDestroy: (p, h, w) => scrap(p, h, w, ['claw_l', 'claw_r']) }
+```
+
+## How to write an invasion level
+Downtown and mars carry `invasion` on their `LevelDef`; the other eleven have an entry in `src/levels/invasion.ts`. Only `waves` is required.
+```ts
+{ waves: [
+  { title: 'WALK-INS', sub: 'No appointment.', groups: [{ bot: 'bot_claw', count: 4 }] },
+  { title: 'BIG KEVIN', boss: true, groups: [{ bot: 'bot_boss_fat', count: 1 }, { bot: 'bot_claw', count: 4, delay: 10, gap: 5 }] } ],
+  arrivals: [{ p: [0, 0, -12], how: 'walk' }], extras(b) { b.spawn('taxi', [4, 0, 2]); } }
+```
+- Without `arrivals` the core finds open, reachable floor away from the player (`w.arrivals`). Indoors robots beam in, outdoors they fall in pods of up to three. `at` in a group picks one arrival.
+- `calm` seconds of peace, then `alarm(b)`: change the sky with `b.skyTo`, crash something, return the seconds until wave one. Nothing on screen hints at robots before that.
+- Stars and the next place count robots killed by `weight`. Robots from `w.summon` count for nothing. Props pay as always, but what a robot breaks pays nobody.
+- At most 8 robots at once on low, 10 medium, 12 high (`BOTS` in `game.ts`), the rest queue. 7 s between waves, in which the player heals.
+- `bot_boss_big` is 5.6 m tall: not under a low ceiling. `sky` recolours a place for act two; fog only changes where the place has fog.
+- Music per place: `LEVEL_SONGS` in `src/audio/songs.ts`.
+
 ## Testing
+- `tests/robots.mjs` covers the invasion rules, `tests/smoke.mjs` every place in act one and two of them in act two.
 - Set `save.settings.quality` explicitly in tests: on `auto` a slow software renderer steps the tier down after 5 s.
 - `NO_HMR=1 npx vite --port <port> --strictPort` then `node tests/shot.mjs <url> .shots/x.png --eval "..."` (software GL: slow, keep viewports small).
 - `window.__gg` is the `Game`. For deterministic runs: `__gg.engine.renderer.setAnimationLoop(null)` then `__gg.step(1/60, false)` in a loop, last call with `true` to draw.
