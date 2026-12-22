@@ -3,6 +3,7 @@ import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.j
 import type { DebrisOpts, ExplosionStyle, HitInfo, Prop, V3, WorldApi } from '../../core/types';
 import { mats, signMaterial, signTexture, type SignStyle } from '../../core/mats';
 import { rand } from '../../core/math';
+import { compact } from './compact';
 import { Sculpt, type Surf, type Xf } from '../../core/sculpt';
 
 export const sc = (name = '') => new Sculpt(name);
@@ -63,7 +64,7 @@ export const toLocal = (p: Prop, w: THREE.Vector3) => w.clone().sub(p.pos).apply
 
 function piece(key: string, build: () => THREE.Object3D, burnt?: boolean) {
   let proto = pieces.get(key);
-  if (!proto) { proto = build(); if (burnt) char(proto); proto.userData.mid = new THREE.Box3().setFromObject(proto).getCenter(v3()); pieces.set(key, proto); }
+  if (!proto) { proto = compact(build()); if (burnt) char(proto); proto.userData.mid = new THREE.Box3().setFromObject(proto).getCenter(v3()); pieces.set(key, proto); }
   return proto;
 }
 /** Throw a cached piece of wreckage outward from the prop. Pieces are modelled once per key; live props stay fully merged. */

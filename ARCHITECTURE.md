@@ -12,10 +12,11 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/core/types.ts` | contracts | All shared interfaces. Read this first. |
 | `src/core/catalog.ts` | ids, `UNLOCKS`, `RANKS` | Every content id and the career ladder |
 | `src/core/sculpt.ts`, `mats.ts` | `Sculpt`, `mats`, `signTexture` | Procedural modelling, shared materials |
-| `src/core/engine.ts` | `Engine` | Renderer, sky, quality tiers, two-pass viewmodel |
+| `src/core/engine.ts` | `Engine` | Renderer, sky, quality tiers, adaptive resolution, shader warm-up, context-loss recovery, two-pass viewmodel |
+| `src/core/save.ts` | `loadSave` | Save data; carries careers over from the first price list |
 | `src/game/world.ts` | `World` | Physics, props, damage, fire, chain explosions, debris |
 | `src/game/gunner.ts` | `Gunner` | Firing, ammo, hitscan |
-| `src/game/projectiles.ts` | `Projectiles` | Rockets, grenades, flame, bowling balls, toast |
+| `src/game/projectiles.ts` | `Projectiles` | Rockets, grenades, flame, fireworks, the nuke |
 | `src/game/game.ts` | `Game` | State machine, scoring, unlocks, implements `GameApi` |
 | `src/audio/index.ts` | `createAudio()` | Synthesised sound and music |
 | `src/fx/index.ts` | `createFx(host, view)` | Particles, explosions, decals, tracers |
@@ -38,6 +39,13 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 - `World.near`, `spawn`, `explode` allocate; fine for events, not for per-frame `onUpdate` on dozens of props.
 - Per-frame code must avoid allocation and work at 60 fps on a phone. Cap every pool.
 
+- `Game` calls `World.settle()` after `build()`: stacks are registered in one weightless step and sleep until hit. Collider mass is split by volume.
+- Anything that must not outlive the level (audio loops, private geometry) goes through `w.own(handle)`. Geometry and unshared materials given to `statics` are freed on unload.
+- Economy: a kill pays `(value + (multiplier - 1) * min(value, 120)) * LEVEL_PAY[level]`, multiplier 1 to 5. The combo gains at most 3 at once and 3.5 per second. A bonus label pays once per 0.35 s. Every ladder step is one thing, priced at a good part of a normal round's pay. Retune `LADDER` in `catalog.ts` if level totals change a lot.
+- Ammo stays with a gun that is put away (`Gunner.stash`); a run starts with everything full. Built guns are cached in `Game.guns`, so never dispose one you were handed.
+- `play()` is synchronous, but the clock and picture hold (`game.warming > 0`, loading screen up) until shaders have compiled. Direct `step()` calls ignore that.
+
 ## Testing
+- Set `save.settings.quality` explicitly in tests: on `auto` a slow software renderer steps the tier down after 5 s.
 - `NO_HMR=1 npx vite --port <port> --strictPort` then `node tests/shot.mjs <url> .shots/x.png --eval "..."` (software GL: slow, keep viewports small).
 - `window.__gg` is the `Game`. For deterministic runs: `__gg.engine.renderer.setAnimationLoop(null)` then `__gg.step(1/60, false)` in a loop, last call with `true` to draw.

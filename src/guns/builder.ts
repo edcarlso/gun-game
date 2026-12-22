@@ -75,7 +75,8 @@ function assemble(node: GunNode, def: PartDef, path: string, depth: number, owne
     const q = quat.clone(); if (sd.type === 'rail') q.multiply(new THREE.Quaternion().setFromAxisAngle(Z, FACE_Z[sd.face ?? 'up']));
     if (kd.weapon) mountWeapon(kid, kd, sp, depth + 1, own, q, ctx, t, mount, g, kd.underslung && sd.face === 'down');
     else {
-      const b = assemble(kid, kd, sp, depth + 1, own, q, ctx, t);
+      const sights = t.optics.length, b = assemble(kid, kd, sp, depth + 1, own, q, ctx, t);
+      if (sd.face === 'up' && def.weapon && t.optics.length > sights) { const r = g.children.find((c) => c.name === 'irons0'); if (r) r.visible = false; }
       if (sd.type === 'mag' && built.rig?.mag) { const mag = built.rig.mag; for (const c of [...mag.children]) if (!c.name.startsWith('@')) c.visible = false; mag.add(b.group); }
       else { mount.add(b.group); if (sd.type === 'stock') { const st = g.children.find((c) => c.name === 'stock0'); if (st) st.visible = false; } }
       if (sd.type === 'muzzle') extendMuzzles(built, b, mount);
@@ -119,7 +120,9 @@ function mountWeapon(node: GunNode, def: PartDef, path: string, depth: number, o
 }
 const own = (g: THREE.Group, z: number, t: Tally) => { g.position.z = z; t.owned.push(...geosOf(g)); return g; };
 
-const BAKE_ABOVE = 48;
+const BAKE_ABOVE = 48, DRAW_BUDGET = 64;
+/** What a passenger gun may lose first when a contraption is over budget: parts nobody can see moving among a dozen others. */
+const FROZEN_FIRST = [['trigger', 'hammer'], ['lever', 'crane', 'cover', 'break', 'charging'], ['bolt', 'slide', 'pump'], ['mag']] as const;
 /**
  * Contraptions with many guns would cost hundreds of draw calls. Everything that never moves is merged per material into the
  * root; the originals stay in the graph for bounds queries but are taken off the render layer.
@@ -127,6 +130,8 @@ const BAKE_ABOVE = 48;
 function bake(root: THREE.Group, t: Tally) {
   let draws = 0; root.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh) draws++; }); if (draws < BAKE_ABOVE) return;
   const moving = new Set<THREE.Object3D>(t.moving), byMat = new Map<THREE.Material, THREE.Mesh[]>(); for (const w of t.weapons) for (const o of Object.values(w.built.rig ?? {})) moving.add(o);
+  const inMotion = (o: THREE.Object3D, live: boolean): number => { if (!o.visible) return 0; live ||= moving.has(o); let n = live && (o as THREE.Mesh).isMesh ? 1 : 0; for (const c of o.children) n += inMotion(c, live); return n; };
+  for (const tier of FROZEN_FIRST) { if (inMotion(root, false) <= DRAW_BUDGET - 14) break; for (const w of t.weapons.slice(1)) for (const n of tier) { const o = w.built.rig?.[n]; if (o) moving.delete(o); } }
   const walk = (o: THREE.Object3D) => { if (!o.visible || moving.has(o) || o.name === 'pilot') return; const m = o as THREE.Mesh; if (m.isMesh && !(m as THREE.InstancedMesh).isInstancedMesh && !m.geometry.index && m.geometry.attributes.color && !Array.isArray(m.material)) { const l = byMat.get(m.material); if (l) l.push(m); else byMat.set(m.material, [m]); } for (const c of o.children) walk(c); }; walk(root);
   const v = new THREE.Vector3(), nm = new THREE.Matrix3();
   for (const [mat, list] of byMat) {

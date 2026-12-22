@@ -32,7 +32,10 @@ function build() {
   texture = new THREE.CanvasTexture(c); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4; texture.userData.shared = true;
   for (const m of Object.values(art)) { m.map = texture; m.needsUpdate = true; }
 }
-export const atlasCanvas = () => { if (!texture) build(); return texture!.image as HTMLCanvasElement; };
+export const atlasTexture = () => { if (!texture) build(); return texture!; };
+export const atlasCanvas = () => atlasTexture().image as HTMLCanvasElement;
+/** Dead centre of the plain white tile, for geometry with no artwork. */
+export const whiteUv = (): [number, number] => { atlasTexture(); const t = tiles.get('white')!; return [(t.x + t.w / 2) / SIZE, 1 - (t.y + t.h / 2) / HEIGHT]; };
 
 /** Remap a geometry's 0..1 uvs into its tile. */
 export function mapTo(geo: THREE.BufferGeometry, id: string) {

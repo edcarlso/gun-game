@@ -3,6 +3,7 @@ import { Timeline, type Track } from '../timeline';
 import { clamp } from '../../core/math';
 import { Act, type Stage } from './act';
 import { TWIN_ANY, TWIN_MAG, type TwinStyle } from './akimboStyles';
+import { DAVY } from './davy';
 import { BELT, FUEL, GATLING, GRENADES, HMG, MK19, QUAD, RECOILLESS, ROCKET, TOMMY, TUBE_JOB } from './heavyStyles';
 import { BOLT_MAG, DRUM_SOLO, inGrip, PISTOL, RIFLE, type Style } from './magStyles';
 import { octopus } from './octopus';
@@ -14,7 +15,7 @@ export const debugStyle = { force: '' };
 /** Every style that suits this weapon. */
 export function stylesFor(a: Act): Style[] {
   const w = a.w, id = w.mw.def.id; let l: Style[];
-  if (w.mw.def.underslung) l = [TUBE_JOB]; else if (id === 'tommy_gun') l = TOMMY; else if (id === 'hmg_50') l = HMG; else if (id === 'mk19') l = MK19; else if (id === 'gau8' || id === 'minigun') l = GATLING; else if (id === 'recoilless') l = RECOILLESS; else if (id === 'quad_rocket') l = QUAD;
+  if (w.mw.def.underslung) l = [TUBE_JOB]; else if (id === 'tommy_gun') l = TOMMY; else if (id === 'hmg_50') l = HMG; else if (id === 'mk19') l = MK19; else if (id === 'gau8' || id === 'minigun') l = GATLING; else if (id === 'recoilless') l = RECOILLESS; else if (id === 'quad_rocket') l = QUAD; else if (id === 'davy_crockett') l = DAVY;
   else switch (w.type) {
     case 'revolver': l = REVOLVER; break; case 'shells': l = w.has('mag') ? RIFLE : SHELLS; break; case 'lever': l = [...LEVER, ...SHELLS]; break; case 'break': l = BREAK; break; case 'bolt': l = [...BOLT_MAG, ...BOLT]; break;
     case 'belt': l = BELT; break; case 'rocket': l = ROCKET; break; case 'grenade_cyl': l = GRENADES; break; case 'fuel': l = FUEL; break; case 'drum': l = w.has('barrels') ? GATLING : [DRUM_SOLO, ...RIFLE]; break; default: l = inGrip(a) ? PISTOL : RIFLE;

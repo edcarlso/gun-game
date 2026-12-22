@@ -83,7 +83,7 @@ export interface SocketDef {
 /** Named moving pieces a weapon may expose. All are Object3Ds inside the weapon group whose rest pose is their built pose. */
 export type RigNode =
   | 'slide' | 'bolt' | 'charging' | 'mag' | 'trigger' | 'hammer' | 'pump' | 'lever' | 'cylinder' /* spins on Z */ | 'crane' /* swings cylinder out; parent of cylinder */
-  | 'break' /* hinged barrels, rotate X */ | 'barrels' /* spin on Z */ | 'cover' /* feed tray, rotate X */ | 'belt' | 'round' /* loaded rocket/ball/toast/cell */ | 'fan' /* any free-spinning thing */;
+  | 'break' /* hinged barrels, rotate X */ | 'barrels' /* spin on Z */ | 'cover' /* feed tray, rotate X */ | 'belt' | 'round' /* loaded rocket or shell */ | 'fan' /* any free-spinning thing */;
 /** Hand anchor frames. Object3D whose origin = palm centre, -Z = direction the fingers' knuckles point (forward), +Y = thumb side/up. */
 export type HandAnchor = 'grip' | 'support' | 'charge' /* where a hand grabs the slide/bolt/charging handle */ | 'magwell' /* mag insertion point; mag axis is local -Y */;
 
@@ -95,7 +95,7 @@ export interface BuiltPart {
   ejector?: THREE.Object3D;        // local +X = eject direction
   optic?: { eye: THREE.Object3D /* where the eye goes, looking down -Z */; zoom: number; overlay?: 'scope' | 'telescope' };
   laser?: { emitter: THREE.Object3D; color: number; kind: 'laser' | 'flashlight' };
-  /** Optional per-frame animation (disco balls, dice physics, spinning rims). `fired` is time since the parent gun last fired. */
+  /** Optional per-frame animation (swinging dice, waving flag). `fired` is time since the parent gun last fired. */
   tick?: (dt: number, time: number, fired: number) => void;
 }
 export interface PartBuildCtx {
@@ -181,6 +181,10 @@ export interface ViewModelApi {
   stanceName(s: StanceId): string;
   /** Eased 0..1 aim amount and whether the vm should be hidden for a scope overlay. */
   readonly aim01: number;
+  /** Guns-on-guns too big to look along: aiming keeps the crosshair and tucks the gun away. */
+  readonly peek: boolean;
+  /** Size on screen, 1 or less for contraptions. Muzzle flashes follow it. */
+  readonly shrink: number;
   /** Recoil for one shot from the given hand. */
   kick(hand: 'right' | 'left', strength: number): void;
   readonly busy: boolean; // reloading, drawing or flourishing
@@ -212,7 +216,7 @@ export interface FxApi {
   /** space 'view' = coordinates in the viewmodel scene; 'world' otherwise. */
   muzzleFlash(p: THREE.Vector3, dir: THREE.Vector3, size: number, color: number, space: 'view' | 'world'): void;
   tracer(from: THREE.Vector3, to: THREE.Vector3, color: number, width?: number): void;
-  beam(from: THREE.Vector3, to: THREE.Vector3, color: number, width: number, life: number): void; // railgun
+  beam(from: THREE.Vector3, to: THREE.Vector3, color: number, width: number, life: number): void; // straight glowing line
   casing(p: THREE.Vector3, vel: THREE.Vector3, kind: CasingKind): void;
   impact(p: THREE.Vector3, n: THREE.Vector3, m: MaterialKind, power: number): void; // particles + bullet hole decal
   explosion(p: THREE.Vector3, style: ExplosionStyle, radius: number): void;
@@ -311,7 +315,8 @@ export interface Prop {
   /** Live transform (base centre). Read-only; move props with body impulses or w.move for fixed ones. */
   readonly pos: THREE.Vector3; readonly quat: THREE.Quaternion;
   readonly center: THREE.Vector3;         // world centre of bounds
-  readonly size: THREE.Vector3;           // unrotated bounds size
+  readonly size: THREE.Vector3;           // unrotated bounds size, scale included
+  readonly scale: number;                 // spawn scale; model space * scale = world size
   object: THREE.Object3D | null;          // null when instanced
   state: Record<string, any>;             // free scratch space for behaviours
 }
@@ -339,6 +344,8 @@ export interface WorldApi {
   /** Fire an actual game projectile from script (missiles cooking off, fireworks). */
   launch(kind: ProjectileKind, p: THREE.Vector3, vel: THREE.Vector3, splash?: WeaponStats['splash']): void;
   after(seconds: number, fn: () => void): void; // cancelled when the level ends
+  /** Hand over anything that must not outlive the level (audio loops, private geometry). Stopped/disposed on unload. Returns it. */
+  own<T extends { dispose(): void } | { stop(): void }>(h: T): T;
   near(p: THREE.Vector3, r: number): Prop[];
   shake(amount: number): void; // 0.1 tap .. 2 nuke
   slowmo(seconds: number, scale?: number): void;
@@ -382,9 +389,9 @@ export type FireGroup = 'all' | 'main' | 'mounted';
 export interface Settings { master: number; music: number; sens: number; invertY: boolean; quality: Quality | 'auto'; aimAssist: boolean; autoFire: boolean; leftHanded: boolean; shake: number; unlockAll: boolean }
 export interface LevelRecord { stars: number; best: number; bestPct: number }
 export interface SaveData {
-  v: 1; career: number; shots: number; destroyed: number;
+  v: 1; ladder?: 2 /* price list the career was earned under */; career: number; shots: number; destroyed: number;
   builds: GunBuild[]; equipped: string; settings: Settings;
-  levels: Partial<Record<LevelId, LevelRecord>>; seen: string[]; biggestCombo: number; lastLevel?: LevelId;
+  levels: Partial<Record<LevelId, LevelRecord>>; seen: string[]; biggestCombo: number; recent?: string[] /* build ids, latest in hand first */; lastLevel?: LevelId;
 }
 
 /** Filled in by keyboard/mouse (core/input.ts) and by touch controls (ui/). Look deltas are accumulated radians, consumed by the game each frame. */
@@ -396,7 +403,7 @@ export interface InputState {
   queue: InputAction[];
   touch: boolean;                        // last used input was touch
 }
-export type InputAction = 'reload' | 'next' | 'prev' | 'stance' | 'flourish' | 'firegroup' | 'pause' | 'gunsmith' | { slot: number };
+export type InputAction = 'reload' | 'next' | 'prev' | 'stance' | 'flourish' | 'firegroup' | 'pause' | 'gunsmith' | 'guns' /* open the rack */ | 'last' /* back to the previous gun */ | { slot: number };
 
 export interface HudState {
   gunName: string; stanceName: string; mode: GameMode; levelName: string;
@@ -420,6 +427,8 @@ export interface GameApi {
   resume(): void; pause(): void; restart(): void; finish(): void /* end run → results */; toMenu(): void;
   openGunsmith(buildId?: string): void; closeGunsmith(): void;
   equip(buildId: string): void;
+  /** Freeze the run while the gun rack is open. */
+  chooseGun(open: boolean): void;
   /** Persist save data after mutating it. */
   commit(): void; applySettings(): void; resetSave(): void;
   unlocked(id: string): boolean;
@@ -437,6 +446,7 @@ export interface UiApi {
   pop(x: number, y: number, text: string, tier: 0 | 1 | 2 | 3): void; // floating $ at screen px
   announce(title: string, sub?: string, kind?: 'combo' | 'style' | 'warn' | 'star'): void;
   unlock(u: Unlock): void;                              // toast during play
+  rack(): void;                                         // open the gun picker
 }
 export interface GunsmithApi {
   readonly scene: THREE.Scene; readonly camera: THREE.PerspectiveCamera;

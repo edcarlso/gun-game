@@ -4,7 +4,7 @@ import type { World } from './world';
 import type { InputState, LevelDef } from '../core/types';
 import { clamp, damp, Spring } from '../core/math';
 
-const EYE = 1.66, R = 0.32, HALF = 0.56;
+const EYE = 1.66, R = 0.32, HALF = 0.56, MAX_SHOVE = 9;
 /** First-person body: capsule character controller, look, head-bob, screen shake. */
 export class Player {
   yaw = 0; pitch = 0; pos = new THREE.Vector3(); vel = new THREE.Vector3(); grounded = true; speed01 = 0; eye = new THREE.Vector3();
@@ -24,9 +24,10 @@ export class Player {
     let mx = i.moveX, my = i.moveY; const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
     const tx = (mx * c - my * s) * sp, tz = (-mx * s - my * c) * sp, a = this.grounded ? 14 : 4;
     this.vel.x = damp(this.vel.x, tx, a, dt); this.vel.z = damp(this.vel.z, tz, a, dt);
+    const fast = Math.hypot(this.vel.x, this.vel.z); if (!Number.isFinite(fast + this.vel.y)) this.vel.set(0, 0, 0); else if (fast > MAX_SHOVE) { this.vel.x *= MAX_SHOVE / fast; this.vel.z *= MAX_SHOVE / fast; } // six elephant guns at once
     this.vel.y -= 13 * dt;
     this.ctl.computeColliderMovement(this.col, { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt });
-    const m = this.ctl.computedMovement(), g = this.ctl.computedGrounded();
+    const m = this.ctl.computedMovement(), g = this.ctl.computedGrounded(); if (!Number.isFinite(m.x + m.y + m.z)) { m.x = m.y = m.z = 0; this.vel.set(0, 0, 0); }
     if (g && !this.grounded && this.vel.y < -3) { this.dip.kick(this.vel.y * 0.25); this.onLand?.(); }
     this.grounded = g; if (g && this.vel.y < 0) this.vel.y = -1; if (this.vel.y > 0 && m.y < this.vel.y * dt * 0.5) this.vel.y = 0;
     const t = this.body.translation(), b = this.level.bounds;
@@ -40,5 +41,7 @@ export class Player {
     this.eye.set(nx + bobX * c, this.pos.y + EYE + bobY + this.dip.update(dt) * 0.08, nz - bobX * s);
     cam.position.copy(this.eye); cam.rotation.set(clamp(this.pitch + this.recoilPitch.update(dt) + n(1) * q, -1.55, 1.55), this.yaw + this.recoilYaw.update(dt) + n(1.3) * q, n(0.8) * q * 1.3, 'YXZ'); cam.updateMatrixWorld();
   }
-  look(dx: number, dy: number) { this.yaw -= dx; this.pitch = clamp(this.pitch - dy, -1.5, 1.5); }
+  /** Recoil from a big bore. Goes through the velocity, so the character controller still stops it at walls. */
+  shove(k: number) { this.vel.x += Math.sin(this.yaw) * k; this.vel.z += Math.cos(this.yaw) * k; }
+  look(dx: number, dy: number) { if (!Number.isFinite(dx + dy)) return; this.yaw -= dx; this.pitch = clamp(this.pitch - dy, -1.5, 1.5); }
 }

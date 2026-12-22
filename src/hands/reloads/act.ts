@@ -32,7 +32,10 @@ export class Act {
 
   // ── gun ──
   /** Gun grip at a camera-space point: r = [pitch up, yaw left, roll (top leans left)]. */
-  gun(t: number, p: P3, r: P3, o?: KeyOpts) { this.tl.gun[this.main].add(t, 'cam', this.camX(p, r), o); return this; }
+  gun(t: number, p: P3, r: P3, o?: KeyOpts) {
+    if (this.gi.gun.weapons.length > 6) return this.nudge(t, [0, 0, -0.03], [r[0] * 0.3, r[1] * 0.3, r[2] * 0.3], o); // a hedge of guns stays where it fits; bringing it to the face shows nothing but stock
+    this.tl.gun[this.main].add(t, 'cam', this.camX(p, r), o); return this;
+  }
   camX(p: P3, r: P3) { return new X([p[0] * this.m * this.st.kx, p[1] - (this.st.portrait ? 0.02 : 0), p[2] - (this.st.portrait ? 0.05 : 0)], rot(r[0], r[1] * this.m, r[2] * this.m)); }
   /** Offset from the live stance pose, in the gun's own frame. */
   nudge(t: number, p: P3, r: P3 = [0, 0, 0], o?: KeyOpts) { this.tl.gun[this.main].add(t, 'home', new X([p[0] * this.m, p[1], p[2]], rot(r[0], r[1] * this.m, r[2] * this.m)), o); return this; }

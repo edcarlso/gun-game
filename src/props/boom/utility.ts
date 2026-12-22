@@ -52,7 +52,7 @@ const waterTower: PropDef = {
   },
   onDestroy(p, _h, w) {
     const f = (p.state.fall as THREE.Vector3 | undefined) ?? v3(rand(-1, 1), 0, rand(-1, 1)).normalize(); let done = false, t = 0;
-    detach(p, w, 'tank', { vel: f.clone().multiplyScalar(3.4).setY(-1), spinV: v3(f.z * 0.5, 0, -f.x * 0.5), life: 4, mass: 5000, collider: { k: 'cyl', r: TR, h: TH }, onUpdate: (o, dt) => { t += dt; if (!done && (o.position.y < TR + 0.35 || t > 2.2)) { done = true; o.visible = false; splash(w, o.position); } } });
+    detach(p, w, 'tank', { vel: f.clone().multiplyScalar(3.4).setY(-1), spinV: v3(f.z * 0.5, 0, -f.x * 0.5), life: 4, mass: 5000, collider: { k: 'cyl', r: TR, h: TH }, onUpdate: (o, dt) => { t += dt; if (!done && (o.position.y < TR + 0.35 || t > 2.2)) { done = true; o.visible = false; const at = o.position.clone(); w.after(0, () => splash(w, at)); /* deferred: see buzz() in aircraft.ts */ } } });
     for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785; toss(p, w, `tower-leg${i}`, () => leg(sc(), i).build(), { vel: v3(Math.cos(a) * 2, 1, Math.sin(a) * 2), spinV: v3(Math.sin(a) * 0.9, rand(-0.6, 0.6), -Math.cos(a) * 0.9), life: 9, mass: 150 }); }
     w.audio.play('break_metal', { pos: p.pos, pitch: 0.5, gain: 1.3 }); w.slowmo(0.6, 0.4); return true;
   },

@@ -156,22 +156,25 @@ export class Smith implements GunsmithApi {
     const open = this.view.k !== 'none', port = this.h > this.w && this.w <= 820, short = this.h <= 520 && !port, sx = this.stats.offsetWidth + this.stats.offsetLeft; let x = 0, y = 0, w = this.w, h = this.h;
     if (port) { y = this.stats.offsetTop + (open ? this.stats.firstElementChild!.clientHeight + 6 : this.stats.offsetHeight + 4); h = (open ? this.h - this.panel.offsetHeight + 14 : this.dock.offsetTop) - y; }
     else { y = short ? 56 : 66; h = this.dock.offsetTop - y + (short ? 4 : 0); x = open && (short || this.w < 1100) ? 10 : sx * (short ? 0.9 : 0.95); w = this.w - x - (open ? this.panel.offsetWidth : short ? 10 : 40); }
-    this.stage.setFree(x, y, w, h); const left = port ? 0 : open && short ? 4 : sx * 0.98, tip = port ? 28 : 12; this.pins.setArea(left, y + tip, port ? w : this.w - left - (open ? this.panel.offsetWidth : 0), h - tip);
+    this.toastEl.style.left = `${x + w / 2}px`; this.toastEl.style.maxWidth = `${Math.min(w - 16, 560)}px`; this.toastEl.style.top = port ? `${y + 8}px` : ''; this.stage.setFree(x, y, w, h); const left = port ? 0 : open && short ? 4 : sx * 0.98, tip = port ? 28 : 12; this.pins.setArea(left, y + tip, port ? w : this.w - left - (open ? this.panel.offsetWidth : 0), h - tip);
   }
 
   // ── input ──
   private gestures() {
     const s = this.surface, pts = new Map<number, { x: number; y: number }>(); let moved = 0, t0 = 0, last = 0, span = 0, lastTap = 0;
-    s.addEventListener('pointerdown', (e) => { s.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) { moved = 0; t0 = last = e.timeStamp; this.stage.dragging = true; } else moved = 99; span = 0; (document.activeElement as HTMLElement | null)?.blur?.(); });
-    s.addEventListener('pointermove', (e) => {
+    const down = (e: PointerEvent, own: boolean) => { if (own) s.setPointerCapture(e.pointerId); else if (e.pointerType === 'mouse') return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) { moved = 0; t0 = last = e.timeStamp; this.stage.dragging = true; } else moved = 99; span = 0; if (own) (document.activeElement as HTMLElement | null)?.blur?.(); };
+    const move = (e: PointerEvent) => {
       const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
       if (pts.size === 1) { if (moved > 6) this.stage.drag(dx, dy, (e.timeStamp - last) / 1000); last = e.timeStamp; } else { const [a, b] = [...pts.values()]; const d = Math.hypot(a!.x - b!.x, a!.y - b!.y); if (span) this.stage.pinch(d / span); span = d; }
-    });
-    const end = (e: PointerEvent) => {
-      if (!pts.delete(e.pointerId)) return; span = 0; if (pts.size) return; this.stage.dragging = false; if (e.type !== 'pointerup' || moved > 8 || e.timeStamp - t0 > 400) return;
+    };
+    const end = (e: PointerEvent, own: boolean) => {
+      if (!pts.delete(e.pointerId)) return; span = 0; if (pts.size) return; this.stage.dragging = false; if (!own || e.type !== 'pointerup' || moved > 8 || e.timeStamp - t0 > 400) return;
       if (e.timeStamp - lastTap < 300) { this.stage.home(); lastTap = 0; return; } lastTap = e.timeStamp; const hit = this.stage.pick(e.clientX, e.clientY); if (this.view.k === 'move') return; if (hit === null) { if (this.view.k !== 'none') this.go({ k: 'none' }); } else { this.click(); this.go({ k: 'part', path: hit }); }
     };
-    s.addEventListener('pointerup', end); s.addEventListener('pointercancel', end); this.root.addEventListener('wheel', (e) => { if (!(e.target as HTMLElement).closest('.gs-panel')) { e.preventDefault(); this.stage.pinch(Math.exp(-e.deltaY * 0.0013)); } }, { passive: false }); this.root.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Fingers that land on a socket button still count: the gun is mostly socket buttons, and a pinch has to work anywhere.
+    for (const [n, own] of [[s, true], [this.pins.root, false]] as const) { n.addEventListener('pointerdown', (e) => down(e, own)); n.addEventListener('pointermove', move); n.addEventListener('pointerup', (e) => end(e, own)); n.addEventListener('pointercancel', (e) => end(e, own)); }
+    this.pins.root.addEventListener('click', (e) => { if (e.detail && moved > 12) { e.stopPropagation(); moved = 0; } }, true);
+    this.root.addEventListener('wheel', (e) => { if (!(e.target as HTMLElement).closest('.gs-panel')) { e.preventDefault(); this.stage.pinch(Math.exp(-e.deltaY * 0.0013)); } }, { passive: false }); this.root.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   private key(e: KeyboardEvent) {
     if (!this.opened || (e.target as HTMLElement)?.tagName === 'INPUT') return; const z = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z';

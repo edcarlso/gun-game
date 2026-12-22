@@ -18,8 +18,9 @@ position:absolute;inset:0;display:none;color:var(--cream);font:500 14px/1.35 sys
 .gs-name .hd{font-size:clamp(25px,3.6vw,46px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 6px 3px 0;color:#fff3e2;text-shadow:0 3px 0 #140c08}
 .gs-name svg{flex:none;opacity:.6;width:18px;height:18px}
 .gs-name input{font-size:clamp(23px,3.2vw,40px);background:var(--ink);color:var(--acid);border-bottom:3px solid var(--acid);width:min(56vw,440px);padding:2px 8px;user-select:text;-webkit-user-select:text}
-.gs-crumb{display:flex;gap:2px 6px;white-space:nowrap;max-width:100%;overflow:hidden;font-size:13px;color:#ffe9cfb8;align-items:center}
-.gs-crumb button{padding:5px 2px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#ff5a1f}
+.gs-crumb{display:flex;gap:2px 6px;white-space:nowrap;max-width:100%;overflow-x:clip;font-size:13px;color:#ffe9cfb8;align-items:center}
+.gs-crumb button{position:relative;padding:5px 2px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#ff5a1f}
+.gs-crumb button::after{content:'';position:absolute;inset:-4px -6px -10px}
 .gs-crumb b{color:var(--acid);font-weight:600}
 .gs-sp{flex:1 0 0}
 .gs-ib{width:46px;height:46px;background:#140c08e0;display:grid;place-items:center;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}

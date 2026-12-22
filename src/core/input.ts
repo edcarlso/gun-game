@@ -47,7 +47,7 @@ export class DesktopInput {
       const q = this.s.queue;
       if (c === 'KeyR') q.push('reload'); else if (c === 'KeyQ') q.push('prev'); else if (c === 'KeyE') q.push('next');
       else if (c === 'KeyV' || c === 'KeyC') q.push('stance'); else if (c === 'KeyF') q.push('flourish'); else if (c === 'KeyX') q.push('firegroup');
-      else if (c === 'KeyP' || c === 'Escape') q.push('pause'); else if (c === 'KeyG' || c === 'Tab') q.push('gunsmith');
+      else if (c === 'KeyP' || c === 'Escape') q.push('pause'); else if (c === 'KeyG') q.push('gunsmith'); else if (c === 'Tab' || c === 'KeyB') q.push('guns');
       else if (/^Digit[1-9]$/.test(c)) q.push({ slot: +c[5]! - 1 });
     }
     down ? this.keys.add(c) : this.keys.delete(c);

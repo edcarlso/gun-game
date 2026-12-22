@@ -1,6 +1,8 @@
-import type { PropDef } from '../../core/types';
+import type * as THREE from 'three';
+import type { Prop, PropDef } from '../../core/types';
 import type { Sculpt, Surf } from '../../core/sculpt';
 import { rand } from '../../core/math';
+import { compact } from './compact';
 import { boom, brag, doom, every, lob, popcorn, puff, sc, smoulder, strut, ticking, toss, v3, wheel, world } from './kit';
 
 const olive: Surf = ['paint', '#66803a'], olive2: Surf = ['paint', '#4a5e2a'], dark: Surf = ['gunmetal', '#2b2d31'], black: Surf = ['matte', '#121214'], brass: Surf = ['gold', '#d9a441'], red: Surf = ['paint', '#e3230f'], yellow: Surf = ['paint', '#ffc414'], white: Surf = ['paint', '#f4f2ea'], steel: Surf = ['steel', '#a9afb6'];
@@ -57,20 +59,23 @@ const rackBase = (s: Sculpt) => {
   for (const x of [-0.2, 0.2]) strut(s, dark, [x, 0.6, -1.3], [0, 0.45, -2.1], 0.07); s.torus(dark, 0.08, 0.025, { p: [0, 0.45, -2.16], r: [1.57, 0, 0] });
   return s.rbox(dark, 0.5, 0.35, 0.4, 0.03, { p: [0.5, 0.93, -1.05] }).box(['glow', '#5dff9a'], 0.2, 0.1, 0.01, { p: [0.5, 1.0, -1.255] });
 };
-const pod = () => {
+/** `live` keeps the missiles separate so they can leave one by one; until it is armed they are part of the pod and cost nothing extra. */
+const pod = (live = false) => {
   const s = sc('pod'); for (const k of [1, -1]) s.box(olive2, 0.1, 0.7, 0.5, { p: [k * 0.86, 0.0, -0.1] }).cyl(dark, 0.14, 0.14, 0.14, { p: [k * 0.9, 0.1, -0.1] }, 'x', 12);
   const body = sc(); body.box(olive, 1.56, 0.06, 2, { p: [0, 0.52, 0] }).box(olive, 1.56, 0.06, 2, { p: [0, -0.52, 0] }); for (const k of [1, -1]) body.box(olive, 0.06, 1.1, 2, { p: [k * 0.77, 0, 0] }); body.box(yellow, 1.6, 0.05, 0.12, { p: [0, 0.55, 0.92] }).box(yellow, 1.6, 0.05, 0.12, { p: [0, -0.55, 0.92] }).box(black, 1.5, 1.02, 0.05, { p: [0, 0, 0.2] });
   for (const [x, y] of TUBES) body.tube(olive2, 0.235, 0.205, 1.9, { p: [x, y, 0.08] }, 'z', 16);
   for (const k of [1, -1]) body.sign('THIS WAY UP \u2192', 1.5, 0.34, { bg: 'transparent', fg: '#ffc414' }, { p: [k * 0.805, 0.2, 0], r: [0, (k * Math.PI) / 2, 0] });
-  TUBES.forEach(([x, y], i) => { const m = sc(`m${i}`); missileBody(m, 1.7, 0.15, [x, y, 0.42], false); body.add(m.build()); });
+  TUBES.forEach(([x, y], i) => { const m = sc(live ? `m${i}` : ''); missileBody(m, 1.7, 0.15, [x, y, 0.42], false); body.add(m.build()); });
   const t = body.build(); t.rotation.x = TILT; t.position.y = 0.42; t.name = 'tilt'; return s.add(t).build();
 };
+let armed: THREE.Object3D | null = null;
+function arm(p: Prop) { const o = p.object?.getObjectByName('pod'); if (!o) return; armed ??= compact(pod(true)); const l = armed.clone(true); l.position.copy(o.position); l.rotation.copy(o.rotation); o.removeFromParent(); p.object!.add(l); }
 const rack: PropDef = {
   id: 'missile_rack', name: 'Six Bad Decisions', value: 1800, hp: 260, armor: 15, material: 'metal', mass: 1600,
   model: () => rackBase(sc()).add(pod(), { p: [0, POD, 0] }).build(),
   colliders: [{ k: 'box', half: [1.0, 0.4, 1.35], p: [0, 0.4, 0] }, { k: 'box', half: [0.82, 0.55, 1.05], p: [0, POD + 0.42, 0], rx: TILT }],
   explosive: { style: 'he', radius: 8, damage: 450, force: 14 },
-  onHit(p, h, w) { if (p.state.doom !== undefined) return true; if (doom(p, h, 2.1)) { p.state.next = 0; p.state.aim = rand(6.28); w.audio.play('servo', { pos: p.center, gain: 1.2 }); w.audio.play('zap', { pos: p.center }); return true; } },
+  onHit(p, h, w) { if (p.state.doom !== undefined) return true; if (doom(p, h, 2.1)) { arm(p); p.state.next = 0; p.state.aim = rand(6.28); w.audio.play('servo', { pos: p.center, gain: 1.2 }); w.audio.play('zap', { pos: p.center }); return true; } },
   onUpdate(p, dt, w) {
     if (!ticking(p, dt, w)) return;
     const o = p.object?.getObjectByName('pod'), tilt = p.object?.getObjectByName('tilt'); if (!o || !tilt) return;
@@ -89,7 +94,7 @@ const rack: PropDef = {
     toss(p, w, 'rack-wheel', () => { const s = sc(); wheel(s, 0, 0, 0, 0.4, 0.24, 1, olive, 5); return s.build(); }, { at: [1, 0.4, 0.4], up: 8, out: 7, trail: 'smoke', mass: 40 }); smoulder(w, p.center, 5, 1.2); return true;
   },
 };
-const podShell = () => { const o = pod(); for (let i = 0; i < 6; i++) o.getObjectByName(`m${i}`)?.removeFromParent(); return o; };
+const podShell = () => { const o = pod(true); for (let i = 0; i < 6; i++) o.getObjectByName(`m${i}`)?.removeFromParent(); return o; };
 
 // ───────────────────────── crates ─────────────────────────
 function crate(s: Sculpt, w: number, h: number, d: number, c: string, edge: string) {

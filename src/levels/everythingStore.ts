@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import type { LevelDef } from '../core/types';
-import type { Surf } from '../core/sculpt';
+import type { LevelDef, Prop } from '../core/types';
+import type { World } from '../game/world';
+import { Sculpt, type Surf } from '../core/sculpt';
+import { fuseModel } from '../props/smash/fuse';
 import type { PropId } from '../core/catalog';
 import { propBounds, Stage, tiles, type Frame } from './kit';
 import { stockShelf } from './scenery';
@@ -33,6 +35,35 @@ function dept(st: Stage, text: string, x: number, z: number, bg: string, w = 5.4
 /** Coloured floor zone. */
 const carpet = (st: Stage, x: number, z: number, w: number, d: number, c: string, edge: string) => st.root.art((s) => { s.box(['matte', edge], w, 0.02, d, { p: [x, 0, z] }); s.box(['matte', c], w - 0.3, 0.026, d - 0.3, { p: [x, 0, z] }); }, false);
 
+/**
+ * The bomb is the last act, not the first. It sits in an armoured cage until enough of the shop is rubble; then the cage sinks into
+ * the plinth and the casing still needs a serious gun, complaining louder at each stage.
+ */
+const OPENS = 0.3, CASING = 1700;
+function finale(st: Stage, n: Frame, nuke: Prop) {
+  const b = st.b, w = b as World, R = 1.28, top = 2.62, s = new Sculpt(), known = new Set<number>(), steel: Surf = ['gunmetal', '#565c66'];
+  for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2, c = Math.cos(a), q = Math.sin(a), at = (x: number, y: number, z: number): [number, number, number] => [x * c + z * q, y, z * c - x * q];
+    for (let k = 0; k < 7; k++) s.cyl(steel, 0.028, 0.028, top, { p: at(-R + (k * 2 * R) / 7, top / 2, R) }, 'y', 7);
+    for (const y of [0.05, top * 0.36, top]) s.box(steel, 2 * R + 0.12, 0.09, 0.09, { p: at(0, y, R), r: [0, a, 0] });
+    for (let k = 0; k < 10; k++) s.box(k % 2 ? YEL : DARK, (2 * R) / 10, 0.13, 0.1, { p: at(-R + ((k + 0.5) * 2 * R) / 10, top - 0.1, R + 0.012), r: [0, a, 0] });
+    s.box(['glass', '#bfe6ff'], 2 * R, top, 0.02, { p: at(0, top / 2, R - 0.04), r: [0, a, 0] }); }
+  for (const z of [1, -1]) s.sign(`GRAND FINALE\nOPENS AT ${OPENS * 100}% DESTROYED`, 2.3, 0.52, { bg: '#e8283c', fg: '#ffffff', border: '#ffc81f' }, { p: [0, top - 0.5, z * (R + 0.07)], r: [0, z > 0 ? 0 : Math.PI, 0] });
+  const cage = fuseModel(s.build()), p = n.w(0, 0.4, 0); cage.position.set(...p);
+  w.phys.colliders.forEach((c) => known.add(c.handle)); b.statics(cage, [0, 1, 2, 3].map((i) => { const x = [0, 1, 0, -1][i]! * R, z = [1, 0, -1, 0][i]! * R; return { k: 'box', half: [x ? 0.05 : R + 0.05, top / 2, x ? R + 0.05 : 0.05], p: [p[0] + x, p[1] + top / 2, p[2] + z] } as const; }), 'glass');
+  const wall = w.phys.colliders.getAll().filter((c) => !known.has(c.handle)), stages = [['CASING DENTED', 250], ['CASING CRACKED', 500], ['ARE YOU SURE?', 1000]] as const; let open = 0, k = 0, beep = 0;
+  nuke.hp = 1e9;
+  b.tick((dt) => {
+    if (!open) {
+      if (nuke.alive) nuke.hp = 1e9; if (!w.ready || w.destroyed < w.total * OPENS) return;
+      open = 1e-6; nuke.hp = CASING; for (const c of wall) w.phys.removeCollider(c, true); b.audio.play('airhorn', { gain: 0.7 }); b.audio.play('servo', { pos: cage.position, gain: 1, pitch: 0.5 }); b.shake(0.4); b.bonus(nuke.center.clone().setY(3.2), 'GRAND FINALE OPEN', 500);
+    }
+    if (open < 1) { open = Math.min(1, open + dt / 1.6); cage.position.y = p[1] - open * open * (top + 0.5); if (open === 1) { cage.visible = false; b.audio.play('clank', { pos: nuke.center, gain: 1.2, pitch: 0.5 }); } }
+    if (!nuke.alive || nuke.state.doom !== undefined) return;
+    while (k < 3 && nuke.hp < CASING * (0.75 - k * 0.25)) { const [label, v] = stages[k++]!; b.bonus(nuke.center.clone().setY(3), label, v); b.audio.play('car_alarm', { pos: nuke.center, gain: 0.5, pitch: 0.7 + k * 0.15 }); b.fx.explosion(nuke.center.clone(), 'electric', 1.4); b.fx.burst(nuke.center, 'sparks', 30, 1.6); b.shake(0.2 * k); }
+    if ((beep -= dt) < 0) { beep = 1.6 - k * 0.4; b.audio.play('tick', { pos: nuke.center, gain: 1.2, pitch: 0.8 + k * 0.2 }); b.fx.light(nuke.center.clone().setY(2.7), 0xff2010, 9, 9, 0.35); }
+  });
+}
+
 export const everythingStore: LevelDef = {
   id: 'everything_store', name: 'MEGA EVERYTHING', blurb: 'Everything must go. Management did not say where.', space: 'indoor', accent: '#ffd21f',
   poster: 'linear-gradient(#ffc81f, #ffc81f) 50% 15%/66% 2% no-repeat, linear-gradient(#e8283c, #c01c30) 50% 5%/62% 15% no-repeat, radial-gradient(ellipse 6% 17% at 50% 54%, #7a8a4a 0 40%, #4f5e30 78%, #ffc81f 80% 92%, transparent 94%), linear-gradient(#ffffff, #cfcad8) 50% 82%/20% 16% no-repeat, linear-gradient(100deg, transparent 42%, #e03a4a 42.5% 57.5%, transparent 58%) 50% 100%/60% 24% no-repeat, repeating-linear-gradient(90deg, #3fb8c8 0 9%, #f6f1e8 9% 11%, #f08a3a 11% 20%, #f6f1e8 20% 22%, #7a5fd8 22% 31%, #f6f1e8 31% 33%, #e85a8a 33% 42%, #f6f1e8 42% 44%) 0 44%/100% 40% no-repeat, linear-gradient(#5a5670 0%, #8d88a8 28%, #cfc9dc 64%, #a49cbc 100%)',
@@ -46,7 +77,8 @@ export const everythingStore: LevelDef = {
     // ── dead centre: one (1) mini nuke, display model ──
     const n = st.at(0, 0, 0.8);
     n.art((s) => { for (const [r, h] of [[3, 0.2], [2.4, 0.4]] as const) { s.cyl(WHITE, r, r, 0.2, { p: [0, h - 0.1, 0] }, 'y', 32); s.torus(glow('#ffc81f', 1.3), r + 0.01, 0.03, { p: [0, h - 0.05, 0], r: [Math.PI / 2, 0, 0] }, 6.3, 40); } s.cyl(DARK, 0.85, 1, 0.7, { p: [0, 0.75, 0] }, 'y', 20); s.cyl(YEL, 0.95, 0.95, 0.06, { p: [0, 1.12, 0] }, 'y', 20); for (const x of [-1.02, 1.02]) for (const z of [-1.02, 1.02]) s.box(CHROME, 0.06, 2.5, 0.06, { p: [x, 1.65, z] }); s.box(CHROME, 2.12, 0.06, 2.12, { p: [0, 2.92, 0] }); });
-    n.solidCyl(3, 0.2, 0, 0, 0).solidCyl(2.4, 0.2, 0, 0.2, 0).solidCyl(0.95, 0.755, 0, 0.4, 0, 'metal').solid(2.12, 0.06, 2.12, 0, 2.89, 0, 'metal'); n.put('mini_nuke', 0, 1.155, 0, { ry: Math.PI / 2 });
+    n.solidCyl(3, 0.2, 0, 0, 0).solidCyl(2.4, 0.2, 0, 0.2, 0).solidCyl(0.95, 0.755, 0, 0.4, 0, 'metal').solid(2.12, 0.06, 2.12, 0, 2.89, 0, 'metal'); 
+    finale(st, n, n.put('mini_nuke', 0, 1.155, 0, { ry: Math.PI / 2 }));
     for (let i = 0; i < 4; i++) { const g = n.at(0, 0.4, 0, (i * Math.PI) / 2); g.put('glass_pane', -0.5, 0.01, 1.02, { v: 0 }); g.put('glass_pane', 0.5, 0.01, 1.02, { v: 0 }); }
     n.sign('MINI NUKE   $9.99', 2.3, 0.44, 0, 3.24, 1.1, { bg: '#ffc81f', fg: '#2b2735', border: '#2b2735' }); n.sign('DISPLAY MODEL\nFULLY FUNCTIONAL', 1.5, 0.46, 0, 0.72, 1.16, { bg: '#f6f1e8', fg: '#e8283c' });
     for (const [x, z] of [[-3.6, 3.6], [3.6, 3.6], [-3.6, -3.6], [3.6, -3.6]] as const) n.put('balloon', x, 0, z, { v: x > 0 ? 1 : 0 });

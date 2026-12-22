@@ -37,7 +37,7 @@ export function createHud(game: GameApi) {
 
   let L = blank(), sig = '', rows: { el: HTMLElement; f: HTMLElement; n: HTMLElement; i: number; v: number }[] = [], ret: Reticle = 'ticks', nextAt = -1, nextFrom = 0, hitKind = '';
   function blank() { return { score: -1, len: 1, career: -1, sec: '', low: false, pct: -1, stars: 0, combo: -1, comboT: -1, mult: 0, tier: 0, gun: '', stance: '', cur: -1, max: -1, gap: -1, on: false, vis: true, rel: false, over: '', grp: '', rlow: false }; }
-  const reset = () => { L = blank(); sig = ''; nextAt = -1; combo.classList.add('off'); cbT.textContent = ''; marks.forEach((m) => m.classList.remove('on')); clearHint(); click.hidden = scope.hidden = tele.hidden = true; t0 = 0; time.classList.remove('low'); arc.classList.remove('on'); ammo.classList.remove('low', 'rel'); xh.classList.remove('on'); xh.style.opacity = '1'; el.classList.remove('scoped'); };
+  const reset = () => { L = blank(); L.len = -1; setScore(0); sig = ''; nextAt = -1; combo.classList.add('off'); cbT.textContent = ''; marks.forEach((m) => m.classList.remove('on')); clearHint(); click.hidden = scope.hidden = tele.hidden = true; t0 = 0; time.classList.remove('low'); arc.classList.remove('on'); ammo.classList.remove('low', 'rel'); xh.classList.remove('on'); xh.style.opacity = '1'; el.classList.remove('scoped'); };
 
   function buildAmmo(a: HudState['ammo']) {
     const rest = a.length - 1; ammo.classList.toggle('many', rest > 5); ammo.classList.toggle('mob', rest > 11); list.replaceChildren(); rows = [];
@@ -65,7 +65,7 @@ export function createHud(game: GameApi) {
     // Combo
     if (s.combo !== L.combo) {
       const was = L.combo; L.combo = s.combo; combo.classList.toggle('off', s.combo < 2);
-      if (s.combo >= 2) { const m = Math.min(10, 1 + Math.floor(s.combo / 5)); if (m !== L.mult) { L.mult = m; cbX.textContent = `x${m}`; combo.style.setProperty('--heat', String((m - 1) / 9)); } cbN.textContent = `${s.combo} wrecked`; if (s.combo > was) cbBump(); }
+      if (s.combo >= 2) { const m = Math.min(5, 1 + Math.floor(s.combo / 5)); if (m !== L.mult) { L.mult = m; cbX.textContent = `x${m}`; combo.style.setProperty('--heat', String((m - 1) / 4)); } cbN.textContent = `${s.combo} wrecked`; if (s.combo > was) cbBump(); }
       const tier = Math.min(TITLES.length - 1, Math.floor(s.combo / 10)); if (tier !== L.tier) { if (s.combo >= 2) { cbT.textContent = TITLES[tier]!; if (tier > L.tier) cbSlam(); L.tier = tier; } }
     }
     if (s.combo >= 2 && Math.abs(s.comboT - L.comboT) > 0.008) { L.comboT = s.comboT; cbF.style.transform = `scaleX(${s.comboT.toFixed(3)})`; }
@@ -101,11 +101,12 @@ export function createHud(game: GameApi) {
   function hints(s: HudState) {
     const now = performance.now(); if (now < tickAt) return; tickAt = now + 250; if (!t0) t0 = now; const age = now - t0;
     if (showing) { if (now > until) clearHint(); else return; }
+    if (age < 2000) return; // the level's own banner goes first, in the same spot
     const a = s.ammo[0], touch = game.input.touch;
     if (!seen('basics')) { if (touch) tell('basics', 7000, [['LEFT'], 'drag to walk'], [['RIGHT'], 'drag to look']); else tell('basics', 8000, [['W', 'A', 'S', 'D'], 'walk'], [['LMB'], 'shoot'], [['RMB'], 'aim']); return; }
-    if (touch) { if (game.save.builds.length > 1 && !seen('swap')) tell('swap', 6000, [['SWAP'], 'tap for next gun, hold for the list']); return; }
+    if (touch) { if (game.save.builds.length > 1 && !seen('swap')) tell('swap', 6000, [['SWAP'], 'tap for all your guns, hold for the last one']); return; }
     if (a && a.cur === 0 && !s.reloading && !seen('reload')) { tell('reload', 4000, [['R'], 'reload']); return; }
-    if (game.save.builds.length > 1 && !seen('swap')) { tell('swap', 6000, [['Q', 'E'], 'swap guns'], [['1-9'], 'pick one']); return; }
+    if (game.save.builds.length > 1 && !seen('swap')) { tell('swap', 6000, [['TAB'], 'all your guns'], [['Q', 'E'], 'next one']); return; }
     if (s.ammo.some((x) => x.alt) && !seen('alt')) { tell('alt', 7000, [['T'], 'or'], [['MMB'], 'fire the grenade launcher']); return; }
     if (age > 20000 && !seen('stance')) { tell('stance', 6000, [['V'], 'hold it differently']); return; }
     if (age > 38000 && !seen('flourish')) { tell('flourish', 5000, [['F'], 'show off']); return; }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { HitInfo, Prop, PropDef, WorldApi } from '../../core/types';
+import type { ColliderSpec, HitInfo, Prop, PropDef, WorldApi } from '../../core/types';
 import { dot, fill, line, poly, star, tile, txt } from './atlas';
 import { curve, kit, type Pt } from './kit';
 import { detach, knock, local, pick, rand, smash, spun, streak, upright } from './util';
@@ -34,18 +34,84 @@ function score(p: Prop, h: HitInfo, w: WorldApi) {
   else if (d < 0.13) { w.audio.play('ding', { pos: h.point, gain: 0.5 }); w.bonus(h.point, 'NICE', 8); } else if (d < 0.27) w.bonus(h.point, 'ON PAPER', 2); else if (!p.state.m) { p.state.m = 1; w.bonus(h.point, 'WARNING SHOT', 1); }
 }
 
-// ── steel gong ──
-function steel() {
-  const k = kit(); for (const s of [-1, 1]) { k.plain('foil', '#2b2f37', new THREE.CylinderGeometry(0.018, 0.022, 1.52, 7), { p: [s * 0.42, 0.74, 0.17], r: [-0.23, 0, s * 0.05] }).plain('foil', '#2b2f37', new THREE.CylinderGeometry(0.018, 0.022, 1.52, 7), { p: [s * 0.42, 0.74, -0.17], r: [0.23, 0, s * 0.05] }).plain('satin', '#ffc800', new THREE.SphereGeometry(0.034, 8, 6), { p: [s * 0.385, 1.48, 0] }); }
-  k.plain('foil', '#2b2f37', new THREE.CylinderGeometry(0.02, 0.02, 0.84, 8).rotateZ(Math.PI / 2), { p: [0, 1.47, 0] }); const g = k.build(), c = kit(); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) c.plain('foil', '#c4cad2', new THREE.TorusGeometry(0.018, 0.0045, 4, 7), { p: [s * 0.11, -0.03 - i * 0.03, 0], r: [0, i % 2 ? 1.57 : 0, 0], s: [0.8, 1.2, 1] });
-  c.plain('foil', '#8f98a4', new THREE.CylinderGeometry(0.25, 0.25, 0.022, 26).rotateX(Math.PI / 2), { p: [0, -0.4, 0] }).disc('foil', 'gong', 0.24, { p: [0, -0.4, 0.0125] }, 24).disc('foil', 'gong', 0.24, { p: [0, -0.4, -0.0125], r: [0, Math.PI, 0] }, 24); const d = c.build(); d.name = 'plate'; d.position.y = 1.46; g.add(d); return g;
+// ── reactive steel ──
+tile('splat', 64, 64, (g, w, h) => { // lead splash: a bright star of bare metal round a dark dimple
+  for (let i = 0; i < 17; i++) { const a = i * 2.4, l = w * (0.26 + ((i * 7919) % 11) / 11 * 0.2), c = Math.cos(a), q = Math.sin(a); poly(g, i % 3 ? '#8d9298' : '#5d636b', w / 2 - q * 3.4, h / 2 + c * 3.4, w / 2 + c * l, h / 2 + q * l, w / 2 + q * 3.4, h / 2 - c * 3.4); }
+  dot(g, w / 2, h / 2, w * 0.2, '#aeb4bb'); dot(g, w / 2, h / 2, w * 0.13, '#3d424a');
+});
+/**
+ * Target sizes, all AR500 plate. 0 stands on its own A-frame; 1-4 hang from a bar and swing; 5 sits on a rack and drops to one hit;
+ * 6 is a dueling-tree paddle that flips to the other side of the post. `y` is the plate centre in prop space, `pivot` where it hinges.
+ */
+interface Plate { r: number; y: number; pivot: number; x?: number; square?: boolean; pitch: number; mass: number }
+const hung = (r: number, chain: number, pitch: number, mass: number, square = false): Plate => ({ r, y: r, pivot: r * 2 + chain, pitch, mass, square });
+export const STEEL_PLATES: readonly Plate[] = [{ r: 0.3, y: 0.86, pivot: 1.46, pitch: 0.7, mass: 9 }, hung(0.34, 0.17, 0.6, 11), hung(0.25, 0.17, 0.78, 6), hung(0.17, 0.2, 1.08, 3), hung(0.27, 0.12, 0.88, 5, true), { r: 0.105, y: 0.125, pivot: 0, pitch: 1.4, mass: 1.5 }, { r: 0.14, y: 0.14, pivot: 0.14, x: 0.3, pitch: 1.12, mass: 2 }];
+const THICK = 0.024;
+function steel(v: number) {
+  const P = STEEL_PLATES[v]!, g = new THREE.Group(), c = kit(), y = P.y - P.pivot, x = P.x ?? 0, seg = P.square ? 4 : 28, R = P.r;
+  if (!v) {
+    const k = kit(); for (const s of [-1, 1]) { k.plain('foil', '#2b2f37', new THREE.CylinderGeometry(0.018, 0.022, 1.52, 7), { p: [s * 0.42, 0.74, 0.17], r: [-0.23, 0, s * 0.05] }).plain('foil', '#2b2f37', new THREE.CylinderGeometry(0.018, 0.022, 1.52, 7), { p: [s * 0.42, 0.74, -0.17], r: [0.23, 0, s * 0.05] }).plain('satin', '#ffc800', new THREE.SphereGeometry(0.034, 8, 6), { p: [s * 0.385, 1.48, 0] }); }
+    g.add(k.plain('foil', '#2b2f37', new THREE.CylinderGeometry(0.02, 0.02, 0.84, 8).rotateZ(Math.PI / 2), { p: [0, 1.47, 0] }).build());
+  }
+  const turn = P.square ? 0 : Math.PI / 4;
+  c.plain('foil', '#6d747d', new THREE.CylinderGeometry(R, R, THICK, seg).rotateX(Math.PI / 2).rotateZ(turn), { p: [x, y, 0] });
+  // White paint, red heart, on both faces: it has to read as "shoot this" on a phone at 18 m.
+  for (const q of [-1, 1]) for (const [k, col] of [[0.95, '#f6f3ea'], [0.55, '#e8202c'], [0.2, '#f6f3ea']] as const) c.plain('satin', col, new THREE.CircleGeometry(R * k, seg, P.square ? Math.PI / 2 : 0), { p: [x, y, q * (THICK / 2 + 0.0015 + (1 - k) * 0.002)], r: [0, q > 0 ? 0 : Math.PI, 0] });
+  if (v < 5) { const top = y + R * (P.square ? 0.94 : 0.9), n = Math.max(2, Math.round(-top / 0.034)); for (const s of P.square ? [0] : [-1, 1]) for (let i = 0; i <= n; i++) c.plain('foil', '#c4cad2', new THREE.TorusGeometry(0.02, 0.0055, 4, 7), { p: [s * R * 0.42, top * (i / n), 0], r: [0, i % 2 ? 1.57 : 0, 0], s: [0.8, 1.25, 1] }); }
+  else if (v === 5) c.plain('foil', '#2b2f37', new THREE.BoxGeometry(0.05, 0.03, 0.05), { p: [0, 0.015, 0] });
+  else c.plain('foil', '#c4cad2', new THREE.BoxGeometry(0.14, 0.05, 0.018), { p: [0.11, 0, 0] }).plain('foil', '#2b2f37', new THREE.CylinderGeometry(0.042, 0.042, 0.1, 10), { p: [0, 0, 0] });
+  const d = c.build(); d.name = 'plate'; d.position.y = P.pivot; g.add(d); return g;
 }
+const steelCols = (v: number): ColliderSpec[] => {
+  const P = STEEL_PLATES[v]!, o: ColliderSpec[] = [P.square ? { k: 'box', half: [P.r * 0.707, P.r * 0.707, 0.025], p: [0, P.y, 0], rz: Math.PI / 4 } : { k: 'cyl', r: P.r, h: 0.05, p: [P.x ?? 0, P.y, 0], axis: 'z' }];
+  if (!v) o.push({ k: 'box', half: [0.44, 0.03, 0.03], p: [0, 1.47, 0] }, { k: 'box', half: [0.03, 0.72, 0.2], p: [0.42, 0.72, 0] }, { k: 'box', half: [0.03, 0.72, 0.2], p: [-0.42, 0.72, 0] });
+  return o;
+};
+/** Stick a splash mark on the plate itself so it swings (and eventually leaves) with it. One mesh per plate, eight marks. */
+const MARKS = 8;
+function mark(p: Prop, h: HitInfo) {
+  const P = STEEL_PLATES[p.variant]!, d = spun(p, 'plate'); if (!d) return; const q = local(p, h.point), n = h.normal.clone().applyQuaternion(p.quat.clone().invert()), x = q.x, y = q.y - P.pivot;
+  if (Math.hypot(x - (P.x ?? 0), q.y - P.y) > P.r * (P.square ? 0.75 : 0.98) || Math.abs(n.z) < 0.5) return;
+  let m = p.state.marks as THREE.Mesh | undefined;
+  if (!m) { const g = kit().art('decal', 'splat', new THREE.PlaneGeometry(1, 1)).build().children[0] as THREE.Mesh, one = g.geometry, all = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(one.attributes)) { const src = (a as THREE.BufferAttribute).array, out = new Float32Array(src.length * MARKS); for (let i = 0; i < MARKS; i++) out.set(src, i * src.length); all.setAttribute(k, new THREE.BufferAttribute(k === 'position' ? out.fill(0) : out, (a as THREE.BufferAttribute).itemSize)); } m = p.state.marks = new THREE.Mesh(all, g.material); m!.frustumCulled = false; m!.receiveShadow = true; d.add(m!); }
+  const f = n.z > 0 ? 1 : -1, z = f * (THICK / 2 + 0.006), s = Math.min(0.075, P.r * 0.42) * rand(0.85, 1.15), a = rand(6.28), c = Math.cos(a) * s, e = Math.sin(a) * s, pos = m!.geometry.attributes.position!, nor = m!.geometry.attributes.normal!, i0 = ((p.state.mk = (p.state.mk ?? -1) + 1) % MARKS) * 6;
+  ([[-1, 1], [-1, -1], [1, 1], [-1, -1], [1, -1], [1, 1]] as const).forEach(([u, w], i) => { pos.setXYZ(i0 + i, x + (u * c - w * e) * f, y + u * e + w * c, z); nor.setXYZ(i0 + i, 0, 0, f); }); pos.needsUpdate = nor.needsUpdate = true;
+}
+/** The best noise in the game. Carries further than physics says it should, because hearing it is the point. */
+function ring(p: Prop, at3: THREE.Vector3, w: WorldApi, k = 1) {
+  const P = STEEL_PLATES[p.variant]!, far = Math.min(2.4, Math.max(1, at3.distanceTo(w.playerPos) / 6)), n = (p.state.n ?? 1) as number;
+  w.audio.play('ding', { pos: at3, gain: 1.15 * k * far, pitch: P.pitch * (1 + Math.min(n, 5) * 0.045) }); if (P.r > 0.2) w.audio.play('bell', { pos: at3, gain: 0.55 * k * far, pitch: P.pitch * 1.5 });
+}
+const WHITE_STEEL = [0xf6f3ea, 0xe8202c, 0x8f98a4];
 function steelHit(p: Prop, h: HitInfo, w: WorldApi): boolean {
   if (h.source === 'script') return false; if (h.source === 'fire') return true;
-  const s = p.state, n = (s.n = (s.n ?? 0) + 1), f = h.dir.clone().applyQuaternion(p.quat.clone().invert()).z; s.v = (s.v ?? 0) + (f > 0 ? -1 : 1) * Math.min(11, 5 + h.damage * 0.05); w.audio.play('ding', { pos: h.point, gain: 1, pitch: 0.9 + n * 0.12 }); w.fx.burst(h.point, 'sparks', 6, 0.8);
-  if (h.source === 'blast' || h.damage >= 200 || n >= 5) { w.bonus(h.point, n >= 5 ? 'GONG SHOW' : 'STEEL YEETED', 40); const o = detach(p, 'plate'); if (o) w.debris(o, { vel: knock(h, 6, 4), mass: 6 }); w.audio.play('bell', { pos: h.point, pitch: 0.6 }); w.destroy(p, h); } else w.bonus(h.point, pick(['DING', 'DONG', 'CLANG', 'TINK']), n * 3); return true;
+  const s = p.state, P = STEEL_PLATES[p.variant]!, v = p.variant, li = h.dir.clone().applyQuaternion(p.quat.clone().invert()), big = h.source === 'blast' || h.damage >= 200;
+  s.n = (s.n ?? 0) + (h.damage >= 60 ? 2 : 1); if (h.source === 'bullet') mark(p, h); ring(p, h.point, w);
+  w.fx.burst(h.point, 'sparks', 9, 1, h.normal); w.fx.light(h.point.clone().addScaledVector(h.normal, 0.3), 0xfff0c0, 3, 5, 0.09);
+  if (v === 5 || big || s.n >= 5) {
+    const o = detach(p, 'plate'); if (o) w.debris(o, { vel: v === 5 && !big ? new THREE.Vector3(h.dir.x * 2, 1.4, h.dir.z * 2) : knock(h, 5, 3.4), spin: v === 5 ? new THREE.Vector3(h.dir.z * 9, 0, -h.dir.x * 9) : undefined, mass: P.mass, life: 9 }); s._plate = undefined;
+    if (P.r > 0.2) w.audio.play('bell', { pos: h.point, gain: 1, pitch: 0.55 }); const at3 = h.point.clone(); w.after(0.55, () => w.audio.play('clank', { pos: at3, gain: 0.8, pitch: 0.75 + (0.35 - P.r) * 1.5 }));
+    if (v === 5) { const k = streak(w, 'rack', 3.5); w.bonus(h.point, k === 6 ? 'CLEAN SWEEP' : 'TING', k === 6 ? 100 : 5 * Math.min(k, 6)); if (k === 6) w.audio.play('ui_fanfare', { gain: 0.5 }); } else w.bonus(h.point, big ? 'STEEL YEETED' : v === 6 ? 'TIMBER' : 'GONG SHOW', 40);
+    w.destroy(p, h); return true;
+  }
+  w.bonus(h.point, pick(['DING', 'DONG', 'CLANG', 'PING']), 3 + s.n * 2);
+  if (v === 6) { s.side = s.side ? 0 : 1; s.turn = 1; return true; }
+  // Light plates fly, heavy ones sway; an off-centre hit also twists the plate on its chains.
+  const kick = Math.min(7.8, (4.2 + h.damage * 0.05) * Math.sqrt(8 / P.mass)); s.v = Math.max(-7.8, Math.min(7.8, (s.v ?? 0) + (li.z > 0 ? -1 : 1) * kick)); s.tv = (s.tv ?? 0) + (local(p, h.point).x / P.r) * (li.z > 0 ? -1 : 1) * 9; return true;
 }
-function swing(p: Prop, dt: number) { const s = p.state; if (!s.v && !s.a) return; const d = spun(p, 'plate'); if (!d) return; s.v = (s.v ?? 0) - (s.a ?? 0) * 34 * dt; s.v *= 1 - 0.9 * dt; s.a = (s.a ?? 0) + s.v * dt; if (Math.abs(s.a) > 2.6) { s.a = Math.sign(s.a) * 2.6; s.v *= -0.4; } if (Math.abs(s.a) < 0.004 && Math.abs(s.v) < 0.02) s.a = s.v = 0; d.rotation.x = s.a; }
+type Posable = Prop & { body: { setRotation(q: THREE.Quaternion, wake: boolean): void }; sync(): void };
+const UP = new THREE.Vector3(0, 1, 0);
+function swing(p: Prop, dt: number) {
+  const s = p.state;
+  if (s.turn !== undefined) { // paddle whips round the post, collider and all
+    s.ry ??= 2 * Math.atan2(p.quat.y, p.quat.w); s.turn = Math.max(0, s.turn - dt * 4.5); const e = 1 - s.turn ** 2; const q = p as Posable;
+    q.quat.setFromAxisAngle(UP, s.ry + Math.PI * (s.side ? e : 1 - e)); q.body.setRotation(q.quat, false); q.sync(); if (!s.turn) s.turn = undefined; return;
+  }
+  if (!s.v && !s.a && !s.tv && !s.t) return; const d = spun(p, 'plate'); if (!d) return;
+  s.v = (s.v ?? 0) - Math.sin(s.a ?? 0) * 38 * dt; s.v *= 1 - 0.75 * dt; s.a = (s.a ?? 0) + s.v * dt; if (Math.abs(s.a) > 2.4) { s.a = Math.sign(s.a) * 2.4; s.v *= -0.4; }
+  s.tv = ((s.tv ?? 0) - (s.t ?? 0) * 150 * dt) * (1 - 1.6 * dt); s.t = (s.t ?? 0) + s.tv * dt;
+  if (Math.abs(s.a) + Math.abs(s.t) < 0.005 && Math.abs(s.v) + Math.abs(s.tv) < 0.03) s.a = s.v = s.t = s.tv = 0; d.rotation.set(s.a, s.t, 0, 'XYZ');
+}
 
 // ── spinner ──
 const HUB = 1.15;
@@ -82,7 +148,7 @@ function bowling() { const k = kit(); k.plain('gloss', '#fdfbf4', lathe(pinProf,
 const STEEL = { colors: [0x2b2f37, 0xffc800, 0xc4cad2], count: 9 };
 export const TARGETS: PropDef[] = [
   { id: 'target_paper', name: 'Paper Target', value: 15, hp: 60, material: 'paper', mass: 8, fixed: true, instanced: true, variants: 3, burns: true, model: paper, colliders: [{ k: 'box', half: [0.32, 0.43, 0.02], p: [0, AIM, 0] }, { k: 'box', half: [0.32, 0.47, 0.02], p: [0, 0.47, -0.02] }], onHit: score, shatter: { colors: [0xfbf6e6, 0xe8202c, 0xb98448, 0xffd21f], count: 14 }, bursts: [['paper', 12]] },
-  { id: 'target_steel', name: 'Steel Gong', value: 60, hp: 100, material: 'metal', mass: 20, fixed: true, model: steel, colliders: [{ k: 'cyl', r: 0.255, h: 0.05, p: [0, 1.06, 0], axis: 'z' }, { k: 'box', half: [0.44, 0.03, 0.03], p: [0, 1.47, 0] }, { k: 'box', half: [0.03, 0.72, 0.2], p: [0.42, 0.72, 0] }, { k: 'box', half: [0.03, 0.72, 0.2], p: [-0.42, 0.72, 0] }], onHit: steelHit, onUpdate: swing, shatter: STEEL },
+  { id: 'target_steel', name: 'Steel Gong', value: 40, hp: 100, material: 'metal', mass: 20, fixed: true, variants: STEEL_PLATES.length, model: steel, colliders: steelCols, onHit: steelHit, onUpdate: swing, shatter: STEEL, onDestroy: (p, h, w) => (p.variant ? smash(p, h, w, { colors: WHITE_STEEL, count: 4, sound: 'clank', gain: 0.6 }) : undefined) },
   { id: 'target_spinner', name: 'Dizzy Lizzy', value: 60, hp: 100, material: 'metal', mass: 20, fixed: true, model: spinner, colliders: [{ k: 'cyl', r: 0.13, h: 0.05, p: [0, HUB + 0.33, 0], axis: 'z' }, { k: 'cyl', r: 0.11, h: 0.05, p: [0, HUB - 0.3, 0], axis: 'z' }, { k: 'box', half: [0.21, 0.2, 0.03], p: [0, HUB, 0] }, { k: 'box', half: [0.2, 0.36, 0.1], p: [0, 0.36, 0] }], onHit: spinHit, onUpdate: (p, dt) => { const s = p.state; if (!s.w) return; const o = spun(p, 'spin'); if (o) o.rotation.x += s.w * dt; s.w *= 1 - 0.55 * dt; if (Math.abs(s.w) < 0.15) s.w = 0; }, shatter: STEEL },
   { id: 'target_popup', name: 'Mister Persistent', value: 60, hp: 100, material: 'metal', mass: 20, fixed: true, variants: 3, model: popup, colliders: [{ k: 'box', half: [0.22, 0.42, 0.015], p: [0, 0.6, 0] }, { k: 'box', half: [0.28, 0.08, 0.15], p: [0, 0.08, -0.02] }], onHit: popHit, onUpdate: popAnim, shatter: STEEL },
   { id: 'bowling_pin', name: 'Bowling Pin', value: 10, hp: 14, material: 'wood', mass: 1.5, instanced: true, model: bowling, colliders: [...upright(0.045, 0.38, 0.034)], onDestroy: (p, h, w) => { const n = streak(w, 'pins', 1.2); if (n === 6) { w.bonus(p.center, 'STRIKE', 150); w.audio.play('ui_fanfare', { gain: 0.5 }); } w.audio.play('clank', { pos: p.center, gain: 0.7, pitch: rand(1.3, 1.7) }); return smash(p, h, w, { colors: [0xfdfbf4, 0xfdfbf4, 0xe01020, 0xe0b878], count: 7, power: 1.2 }); } },

@@ -58,39 +58,46 @@ export const SMASH_PROP_IDS = [
 export type PropId = (typeof BOOM_PROP_IDS)[number] | (typeof SMASH_PROP_IDS)[number];
 
 /**
- * Career ladder. `at` is lifetime destruction value ($). Start: plain 9mm in the backyard. Then a .22. Then it gets out of hand.
+ * What each level pays per dollar of damage. Evens out how much there is to break, so a round pays about $3k in the backyard, then
+ * 12k, 20k, 22k, 31k, 40k and up to 100k. Without this the china shop pays nine backyards and the early ladder falls over at once.
+ */
+export const LEVEL_PAY: Record<LevelId, number> = { backyard: 1, china_shop: 0.45, gas_station: 0.75, pinata_shop: 1.3, army_depot: 0.75, fireworks_factory: 0.85, everything_store: 1 };
+
+/**
+ * Career ladder. `at` is lifetime destruction value ($). One thing per step, never a bundle, priced so a normal round is worth about one
+ * new toy and a great one two or three.
+ * Each row is [price of every step in it, ...ids].
+ * Start: plain 9mm in the backyard. Then a .22. Then it gets out of hand.
  * 'perk_mount' is the licence that lets whole weapons be bolted onto other weapons.
  */
 export interface Unlock { id: PartId | LevelId | 'perk_akimbo' | 'perk_mount'; type: 'weapon' | 'attachment' | 'level' | 'perk'; at: number }
-const W = (id: WeaponId, at: number): Unlock => ({ id, type: 'weapon', at });
-const A = (at: number, ...ids: AttachmentId[]): Unlock[] => ids.map((id) => ({ id, type: 'attachment', at }));
-const L = (id: LevelId, at: number): Unlock => ({ id, type: 'level', at });
-
+const LADDER: [number, ...Unlock['id'][]][] = [
+  [800, 'rifle_22'],
+  [2200, 'red_dot', 'revolver_357', 'laser_red', 'shotgun_pump', 'china_shop'],
+  [8500, 'stock_wood', 'perk_akimbo', 'mag_extended', 'uzi', 'suppressor', 'shotgun_db'],
+  [8500, 'perk_mount', 'mount_riser', 'lever_action', 'fuzzy_dice', 'gas_station'],
+  [14000, 'flashlight', 'smg_mp5', 'holo', 'scope_sniper', 'rifle_ar', 'grip_vertical', 'launcher_underbarrel', 'brake', 'pinata_shop'],
+  [14000, 'acog', 'hand_cannon', 'mount_y', 'sniper_bolt', 'rubber_duck', 'rifle_ak', 'mag_drum', 'army_depot'],
+  [22000, 'bayonet', 'tommy_gun', 'bipod', 'shotgun_auto', 'dragon_breath', 'elephant_gun', 'stock_tactical', 'lmg_belt', 'mount_t', 'launcher_grenade', 'laser_green', 'fireworks_factory'],
+  [28000, 'scope_huge', 'bazooka', 'mag_belt_box', 'grip_angled', 'sniper_50', 'cup_holder', 'flamethrower', 'mag_double_drum', 'everything_store'],
+  [50000, 'scope_thermal', 'hmg_50', 'stock_folding', 'minigun', 'duckbill', 'mk19', 'mount_hydra', 'recoilless', 'flag', 'quad_rocket'],
+  [90000, 'gau8'],
+  [180000, 'davy_crockett'],
+];
+const has = (l: readonly string[], id: string) => l.includes(id);
+const kind = (id: string): Unlock['type'] => (has(WEAPON_IDS, id) ? 'weapon' : has(ATTACHMENT_IDS, id) ? 'attachment' : has(LEVEL_IDS, id) ? 'level' : 'perk');
+let total = 0;
 export const UNLOCKS: Unlock[] = [
-  W('pistol_9mm', 0), L('backyard', 0),
-  W('rifle_22', 150),
-  ...A(300, 'red_dot'),
-  W('revolver_357', 450),
-  ...A(650, 'laser_red', 'stock_wood'),
-  W('shotgun_pump', 900), L('china_shop', 1200),
-  { id: 'perk_akimbo', type: 'perk', at: 1600 },
-  W('uzi', 2000), ...A(2500, 'suppressor', 'mag_extended', 'flashlight'),
-  W('shotgun_db', 3200), ...A(3600, 'fuzzy_dice', 'grip_vertical', 'scope_sniper'),
-  L('gas_station', 4200), W('lever_action', 5200),
-  W('smg_mp5', 6500), ...A(7200, 'holo', 'brake', 'bayonet', 'rubber_duck'),
-  { id: 'perk_mount', type: 'perk', at: 8500 }, ...A(8500, 'mount_riser'),
-  W('rifle_ar', 10000), W('launcher_underbarrel', 11000), L('pinata_shop', 12000), ...A(12500, 'acog', 'mag_drum', 'grip_angled', 'stock_tactical'),
-  W('hand_cannon', 15000), ...A(17000, 'mount_y', 'laser_green', 'cup_holder'),
-  W('sniper_bolt', 20000), W('rifle_ak', 25000), ...A(28000, 'bipod', 'duckbill', 'flag'),
-  L('army_depot', 32000), W('tommy_gun', 36000), W('shotgun_auto', 42000), ...A(46000, 'mount_t', 'scope_huge'),
-  W('elephant_gun', 50000), W('lmg_belt', 57000), W('launcher_grenade', 68000), ...A(75000, 'dragon_breath', 'stock_folding'),
-  L('fireworks_factory', 85000), W('bazooka', 100000), ...A(115000, 'mag_double_drum', 'mag_belt_box'),
-  W('sniper_50', 130000), W('flamethrower', 155000), ...A(170000, 'scope_thermal'),
-  L('everything_store', 190000), W('hmg_50', 220000), W('minigun', 260000), ...A(290000, 'mount_hydra'),
-  W('mk19', 330000), W('recoilless', 400000), W('quad_rocket', 500000), W('gau8', 666000), W('davy_crockett', 1000000),
+  { id: 'pistol_9mm', type: 'weapon', at: 0 }, { id: 'backyard', type: 'level', at: 0 },
+  ...LADDER.flatMap(([price, ...ids]) => ids.map((id): Unlock => ({ id, type: kind(id), at: (total += price) }))),
+];
+
+/** What the first public build charged. Only used to carry old saves over without taking anybody's toys away. */
+export const LADDER_V1: readonly (readonly [Unlock['id'], number])[] = [
+  ['rifle_22', 150], ['red_dot', 300], ['revolver_357', 450], ['laser_red', 650], ['stock_wood', 650], ['shotgun_pump', 900], ['china_shop', 1200], ['perk_akimbo', 1600], ['uzi', 2000], ['suppressor', 2500], ['mag_extended', 2500], ['flashlight', 2500], ['shotgun_db', 3200], ['fuzzy_dice', 3600], ['grip_vertical', 3600], ['scope_sniper', 3600], ['gas_station', 4200], ['lever_action', 5200], ['smg_mp5', 6500], ['holo', 7200], ['brake', 7200], ['bayonet', 7200], ['rubber_duck', 7200], ['perk_mount', 8500], ['mount_riser', 8500], ['rifle_ar', 10000], ['launcher_underbarrel', 11000], ['pinata_shop', 12000], ['acog', 12500], ['mag_drum', 12500], ['grip_angled', 12500], ['stock_tactical', 12500], ['hand_cannon', 15000], ['mount_y', 17000], ['laser_green', 17000], ['cup_holder', 17000], ['sniper_bolt', 20000], ['rifle_ak', 25000], ['bipod', 28000], ['duckbill', 28000], ['flag', 28000], ['army_depot', 32000], ['tommy_gun', 36000], ['shotgun_auto', 42000], ['mount_t', 46000], ['scope_huge', 46000], ['elephant_gun', 50000], ['lmg_belt', 57000], ['launcher_grenade', 68000], ['dragon_breath', 75000], ['stock_folding', 75000], ['fireworks_factory', 85000], ['bazooka', 100000], ['mag_double_drum', 115000], ['mag_belt_box', 115000], ['sniper_50', 130000], ['flamethrower', 155000], ['scope_thermal', 170000], ['everything_store', 190000], ['hmg_50', 220000], ['minigun', 260000], ['mount_hydra', 290000], ['mk19', 330000], ['recoilless', 400000], ['quad_rocket', 500000], ['gau8', 666000], ['davy_crockett', 1000000],
 ];
 
 export const RANKS: [number, string][] = [
-  [0, 'Tin Can Enthusiast'], [900, 'Bottle Bully'], [4200, 'Bull In A China Shop'], [12000, 'Noise Complaint'], [32000, 'Licensed Menace'],
-  [85000, 'Demolition Dad'], [190000, 'Warranty Voider'], [400000, 'Act Of God'], [666000, 'BRRRRRT'], [1000000, 'THE GUN GAME'],
+  [0, 'Tin Can Enthusiast'], [9600, 'Bottle Bully'], [45800, 'Bull In A China Shop'], [133300, 'Noise Complaint'], [259300, 'Licensed Menace'],
+  [431300, 'Demolition Dad'], [607300, 'Warranty Voider'], [959300, 'Act Of God'], [1449300, 'BRRRRRT'], [1629300, 'THE GUN GAME'],
 ];

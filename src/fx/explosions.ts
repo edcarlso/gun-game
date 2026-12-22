@@ -133,26 +133,6 @@ const firework: Boom = (c, p, R) => {
   else { spray(s, shape === 4 ? ST.shellCrackle : ST.shell, c.n(62), x, y, z, v * 0.94, v * 1.02, T, T + 0.3, sz * 0.9, sz * 1.15, a.r, a.g, a.b); spray(s, ST.shell, c.n(26), x, y, z, v * 0.5, v * 0.55, T * 0.7, T, sz * 0.8, sz, b.r, b.g, b.b); }
   spray(s, ST.smoke, c.n(4), x, y, z, R * 0.1, R * 0.3, 1, 1.8, R * 0.14, R * 0.2, 0.3, 0.3, 0.33); c.light(x, y, z, a.r, a.g, a.b, 60 + R * 12, R * 4, 0.7);
 };
-const nuke: Boom = (c, p, R) => {
-  const s = c.sp, H = R * 1.15, { x, z } = p, y = Math.max(p.y, 1);
-  c.vs.emit(ST.glow, 0, 0, -0.5, 0, 0, 0, 0.75, 3.2, 3, 2.8, 2.4); // whiteout over the gun too
-  s.emit(ST.glow, x, y + R * 0.2, z, 0, 0, 0, 0.85, R * 2.6, 2.4, 1.7, 0.9); s.emit(ST.glow, x, y + H * 0.6, z, 0, H * 0.12, 0, 5, R * 1.5, 1, 0.36, 0.08); s.emit(ST.flashStar, x, y + R * 0.1, z, 0, 0, 0, 0.35, R * 1.5, 1.4, 1.25, 1);
-  for (let i = 0; i < 3; i++) s.emit(ST.ringFlat, x, 0.15 + i * 0.05, z, 0, 0, 0, 0.9 + i * 0.5, R * (1.5 + i * 0.35), 1.5, 1.1 - i * 0.2, 0.6 - i * 0.2, i * 0.18);
-  s.emit(ST.ring, x, y, z, 0, 0, 0, 0.8, R * 1.5, 0.9, 0.8, 0.7);
-  // Velocities are distance*drag, so each ring of puffs coasts to its place in the mushroom.
-  const D = 0.85, U = H * D;
-  const put = (ang: number, rad: number, h: number, size: number, life: number, delay: number, hot = true) => { const v = rad * D * 1.05; s.emit(hot ? ST.nukeCap : ST.nukeDust, x + Math.cos(ang) * rad * 0.1, y + R * 0.05, z + Math.sin(ang) * rad * 0.1, Math.cos(ang) * v, h * U, Math.sin(ang) * v, life * rand(0.9, 1.12), size, hot ? 1 : 0.5, hot ? 1 : 0.4, hot ? 1 : 0.32, delay); };
-  const k = Math.max(0.75, c.q);
-  for (let i = 0, n = Math.round(17 * k); i < n; i++) put((i / n) * TAU, R * rand(0.4, 0.47), rand(0.88, 0.98), R * rand(0.17, 0.22), 6, rand(0.12));       // cap rim
-  for (let i = 0, n = Math.round(12 * k); i < n; i++) put((i / n) * TAU + 0.3, R * rand(0.18, 0.3), rand(1.05, 1.16), R * rand(0.18, 0.22), 6.2, rand(0.1)); // dome
-  for (let i = 0; i < 4; i++) put(i * 1.6, R * 0.08, rand(1.15, 1.22), R * 0.2, 6.3, 0);
-  for (let i = 0, n = Math.round(12 * k); i < n; i++) put((i / n) * TAU, R * rand(0.24, 0.32), rand(0.78, 0.86), R * rand(0.13, 0.17), 5.6, rand(0.1, 0.3));    // curling under
-  for (let i = 0, n = Math.round(20 * k); i < n; i++) { const t = i / n; put(i * 2.4, R * (0.05 + (1 - t) ** 3 * 0.1), t * 0.88, R * rand(0.11, 0.155), 6, 0.15 + rand(0.35)); } // stem
-  for (let i = 0, n = Math.round(24 * k); i < n; i++) put((i / n) * TAU, R * rand(0.55, 1.1), rand(0.01, 0.06), R * rand(0.09, 0.15), 4.6, rand(0.2), false); // base surge
-  spray(s, ST.streakFire, c.n(14), x, y, z, R * 0.6, R * 1.1, 1, 2, R * 0.016, R * 0.03, 1, 1, 1, 1);
-  spray(s, ST.ember, c.n(70), x, y + R * 0.2, z, R * 0.4, R * 1.4, 2, 5, 0.04, 0.12, 1, 1, 1, 0.6, R * 0.3, 0.6);
-  clods(c, p, R * 0.6, 26, 0x4a382a, 1.4); c.de.add(x, 0, z, 0, 1, 0, R * 0.6, 20, SPR.scorch, 0.02, 0.016, 0.013, true);
-  c.light(x, y + R * 0.25, z, 1, 0.9, 0.75, 9000, R * 6, 0.9); c.light(x, y + H * 0.7, z, 1, 0.45, 0.15, 3500, R * 5, 4.5);
-};
+const nuke: Boom = (c, p, R) => c.nukes.detonate(c, p, R);
 
 export const BOOM_FX: Record<ExplosionStyle, Boom> = { fuel, propane, he, small, electric, confetti, candy, toxic, water, firework, nuke };

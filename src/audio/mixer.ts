@@ -20,7 +20,7 @@ export class Mixer {
   readonly c: BaseAudioContext; readonly lite: boolean; readonly duck: GainNode;
   /** Everything belonging to the game world; faded out while paused so menus still click. */
   readonly world: GainNode;
-  private bus = {} as Record<Bus, GainNode>; private master: GainNode; private musicVol: GainNode; private stun: BiquadFilterNode; private verb: ConvolverNode; private wet: GainNode;
+  private bus = {} as Record<Bus, GainNode>; private master: GainNode; private musicVol: GainNode; private stun: BiquadFilterNode; private verb: ConvolverNode | null = null; private wet: GainNode;
   private voices: Voice[] = []; private max: number; private irs = new Map<string, AudioBuffer>(); private floor = 1;
 
   constructor(c: BaseAudioContext, lite: boolean) {
@@ -35,7 +35,7 @@ export class Mixer {
     const trim = g(1.05); comp.connect(trim); trim.connect(pre);
     this.world = g(); this.world.connect(comp);
     this.stun = c.createBiquadFilter(); this.stun.type = 'lowpass'; this.stun.frequency.value = 20000; this.stun.Q.value = 0.5; this.stun.connect(this.world);
-    this.verb = c.createConvolver(); this.verb.normalize = false; this.wet = g(0.5); this.verb.connect(this.wet); this.wet.connect(this.stun);
+    this.wet = g(0.5); this.wet.connect(this.stun); try { const v = c.createConvolver(); v.normalize = false; v.connect(this.wet); this.verb = v; } catch { /* no reverb: a dry game beats a silent one */ }
     this.bus.gun = g(0.86); this.bus.gun.connect(this.stun); this.bus.sfx = g(0.8); this.bus.sfx.connect(this.stun); this.bus.boom = g(0.95); this.bus.boom.connect(this.world); this.bus.ui = g(0.7); this.bus.ui.connect(comp);
     this.duck = g(); this.musicVol = g(0.5); this.bus.music = g(0.6); this.bus.music.connect(this.duck); this.duck.connect(this.musicVol); this.musicVol.connect(comp);
     // Megaphone: squeeze through a cheap horn, then overdrive the horn.
@@ -44,10 +44,12 @@ export class Mixer {
     const wrap = c.createBiquadFilter(), muf = g(0.62); wrap.type = 'lowpass'; wrap.frequency.value = 900; wrap.Q.value = 0.6; muf.connect(wrap); wrap.connect(this.bus.gun); this.bus.muffle = muf;
     this.setSpace('outdoor');
   }
-  setVolume(m: number, mu: number) { const t = this.c.currentTime; this.master.gain.setTargetAtTime(Math.min(1, Math.max(0, m)), t, 0.03); this.musicVol.gain.setTargetAtTime(Math.max(0, mu) * 0.8, t, 0.05); }
+  setVolume(m: number, mu: number) { if (!Number.isFinite(m)) m = 0.8; if (!Number.isFinite(mu)) mu = 0.5; const t = this.c.currentTime; this.master.gain.setTargetAtTime(Math.min(1, Math.max(0, m)), t, 0.03); this.musicVol.gain.setTargetAtTime(Math.max(0, mu) * 0.8, t, 0.05); }
   setSpace(s: 'outdoor' | 'indoor') {
-    let b = this.irs.get(s); if (!b) { const [l, r] = impulse(this.c.sampleRate, s, !this.lite); b = this.c.createBuffer(2, l.length, this.c.sampleRate); b.getChannelData(0).set(l); b.getChannelData(1).set(r); this.irs.set(s, b); }
-    this.verb.buffer = b; this.wet.gain.value = s === 'indoor' ? 0.42 : 0.34;
+    if (!this.verb) return; try {
+      let b = this.irs.get(s); if (!b) { const [l, r] = impulse(this.c.sampleRate, s, !this.lite); b = this.c.createBuffer(2, l.length, this.c.sampleRate); b.getChannelData(0).set(l); b.getChannelData(1).set(r); this.irs.set(s, b); }
+      this.verb.buffer = b; this.wet.gain.value = s === 'indoor' ? 0.42 : 0.34;
+    } catch { this.verb.disconnect(); this.verb = null; }
   }
 
   input(b: Bus): AudioNode { return this.bus[b]; }
@@ -60,7 +62,7 @@ export class Mixer {
     let tail: AudioNode = src, lp: BiquadFilterNode | null = null, pan: StereoPannerNode | null = null;
     if (o.lowpass !== undefined) { lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.lowpass; lp.Q.value = 0.4; tail.connect(lp); tail = lp; }
     tail.connect(amp); tail = amp; if (o.pan !== undefined && typeof c.createStereoPanner === 'function') { pan = c.createStereoPanner(); pan.pan.value = o.pan; tail.connect(pan); tail = pan; }
-    tail.connect(o.to ?? this.bus[bus]); let send: GainNode | null = null; if (o.send) { send = c.createGain(); send.gain.value = o.send; tail.connect(send); send.connect(this.verb); }
+    tail.connect(o.to ?? this.bus[bus]); let send: GainNode | null = null; if (o.send && this.verb) { send = c.createGain(); send.gain.value = o.send; tail.connect(send); send.connect(this.verb); }
     const v: Voice = { src, amp, pan, lp, end: src.loop ? Infinity : when + buf.duration / rate, level, keep: o.keep ?? false, dead: false };
     src.onended = () => { v.dead = true; src.disconnect(); amp.disconnect(); lp?.disconnect(); pan?.disconnect(); send?.disconnect(); if (bus !== 'music') { const i = this.voices.indexOf(v); if (i >= 0) this.voices.splice(i, 1); } };
     src.start(when); if (bus !== 'music') this.voices.push(v); return v;

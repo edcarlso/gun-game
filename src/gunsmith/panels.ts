@@ -33,7 +33,7 @@ function card(s: Smith, d: PartDef, o: { path?: string; on?: boolean; click: () 
 }
 function permitNote(s: Smith) {
   const at = priceOf('perk_mount'), have = s.game.save.career, bar = el('u'); bar.style.clipPath = `inset(0 ${100 - Math.min(100, (have / at) * 100)}% 0 0)`;
-  return el('div', 'gs-note', el('b', 'hd gs-sub', 'Guns-On-Guns Permit'), `Bolting guns to guns needs a permit, issued at ${money(at)} of career damage. You are at ${money(have)}.`, el('div', 'gs-bar', bar));
+  return el('div', 'gs-note', el('b', 'hd gs-sub', 'Guns-On-Guns Permit'), el('p', '', 'Guns can carry other guns, once you have the paperwork. Smash things in any level: every dollar of damage counts, and nothing gets spent.'), el('div', 'gs-bar', bar), el('p', '', `${money(have)} of ${money(at)}. `, el('b', '', `${money(Math.max(0, at - have))} to go.`)));
 }
 function head(s: Smith, title: string, sub: string, back?: () => void) {
   return el('div', 'gs-ph', back ? btn('gs-ib', [icon('back')], back, 'Back') : null, el('div', '', el('h2', 'hd', title), sub ? el('p', '', sub) : null), btn('gs-ib', [icon('x')], () => s.go({ k: 'none' }), 'Close panel'));

@@ -6,6 +6,7 @@ import { burstFx, impactFx, shatterFx } from './bits';
 import { col, dir, type Ctx } from './ctx';
 import { Decals } from './decals';
 import { BOOM_FX } from './explosions';
+import { Nukes } from './nuke';
 import { Solids } from './solids';
 import { MAX_LIGHTS, Sprites } from './sprites';
 import { ST, TRAIL } from './styles';
@@ -19,8 +20,8 @@ const CASE: Record<Exclude<CasingKind, 'none'>, [number, number]> = { pistol: [0
 
 /** `host` is re-parented into each level's scene by the game. `view` is the viewmodel scene. */
 export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
-  const map = makeAtlas(), sp = new Sprites(map, 2400, true), vs = new Sprites(map, 160, false), so = new Solids(sp, TRAIL.smoke), de = new Decals(map);
-  host.add(de.mesh, so.group, sp.mesh); view.add(vs.mesh);
+  const map = makeAtlas(), sp = new Sprites(map, 2400, true), vs = new Sprites(map, 160, false), so = new Solids(sp, TRAIL.smoke), de = new Decals(map), nukes = new Nukes(host, sp.uniforms.uAmb);
+  host.add(de.mesh, so.group, sp.mesh, nukes.group); view.add(vs.mesh, nukes.flashView);
 
   // The light count never changes: idle lights sit at intensity 0 so no material ever recompiles.
   const lights: Lite[] = Array.from({ length: MAX_LIGHTS }, () => { const l = new THREE.PointLight(0xffffff, 0, 10, 1.8); host.add(l); return { l, i: 0, age: 1, life: 1, key: 0 }; });
@@ -36,7 +37,7 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
 
   let warm = 0, stand = 0, lastCamY = 0, steady = 0, time = 0;
   const c: Ctx = {
-    sp, vs, so, de, q: 0.75, cam: new THREE.Vector3(0, 1.66, 0), right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0), light,
+    sp, vs, so, de, nukes, q: 0.75, cam: new THREE.Vector3(0, 1.66, 0), right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0), light,
     n: (k) => { const v = k * c.q * clamp(1.5 - sp.load, 0.3, 1); return Math.max(k > 0 ? 1 : 0, Math.floor(v + Math.random() * 0.999)); },
     floor: (x, y, z) => (stand > 0.4 && y > stand - 0.1 && (x - c.cam.x) ** 2 + (z - c.cam.z) ** 2 < 64 ? stand : 0),
   };
@@ -160,7 +161,7 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
       dt = Math.min(dt, 0.1); time += dt; const e = camera.matrixWorld.elements; c.cam.set(e[12]!, e[13]!, e[14]!); c.right.set(e[0]!, e[1]!, e[2]!); c.up.set(e[4]!, e[5]!, e[6]!); fwd.set(-e[8]!, -e[9]!, -e[10]!).normalize();
       if (host.parent && host.parent !== litParent) readAmbient(host.parent);
       steady = Math.abs(c.cam.y - lastCamY) < 0.5 * dt + 0.002 ? steady + dt : 0; lastCamY = c.cam.y; if (steady > 0.25) stand = c.cam.y > 2.1 ? c.cam.y - 1.66 : 0;
-      updateFires(dt); sp.update(dt); vs.update(dt); so.update(dt, warm > 0); de.update(dt, warm > 0);
+      nukes.update(c, dt, warm > 0); updateFires(dt); sp.update(dt); vs.update(dt); so.update(dt, warm > 0); de.update(dt, warm > 0);
       const L = sp.uniforms.uL.value, C = sp.uniforms.uLC.value;
       for (let i = 0; i < MAX_LIGHTS; i++) { const l = lights[i]!; if (l.age < 0) l.age = 0; else if (l !== fireLight) l.age += dt; const v = l === fireLight ? l.i : energy(l); l.l.intensity = v; const q = l.l.position; L[i]!.set(q.x, q.y, q.z, l.l.distance * 0.7); const k = Math.min(1.6, v * 0.016); C[i]!.set(l.l.color.r * k, l.l.color.g * k, l.l.color.b * k); }
       gunLight.intensity = gunT > 0 ? gunI * gunT : 0; gunT = Math.max(0, gunT - dt * 16);
@@ -168,7 +169,7 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
     },
     setQuality(q) { c.q = q === 'high' ? 1 : q === 'medium' ? 0.7 : 0.4; sp.puffScale = q === 'high' ? 1 : q === 'medium' ? 1.08 : 1.28; sp.setLimit(q === 'high' ? 2400 : q === 'medium' ? 1500 : 800); so.setScale(q === 'high' ? 1 : q === 'medium' ? 0.7 : 0.36); },
     clear() {
-      sp.clear(); vs.clear(); so.clear(); de.clear(); tr.fill(0); bm.fill(0); lsOn.fill(0); for (const f of fires) { f.on = false; f.gen++; } for (const j of jets) { j.on = false; j.gen++; }
+      sp.clear(); vs.clear(); so.clear(); de.clear(); nukes.clear(); tr.fill(0); bm.fill(0); lsOn.fill(0); for (const f of fires) { f.on = false; f.gen++; } for (const j of jets) { j.on = false; j.gen++; }
       for (const l of lights) { l.i = 0; l.age = 1; l.life = 1; l.l.intensity = 0; } gunT = 0; gunLight.intensity = 0; litParent = null; stand = 0;
     },
   };
