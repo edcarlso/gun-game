@@ -82,6 +82,8 @@ position:absolute;inset:0;display:none;color:var(--cream);font:500 14px/1.35 sys
 .gs-chips{display:flex;flex-wrap:wrap;gap:1px 9px;margin-top:5px;font-size:12px;font-weight:600;color:#ffe9cf}.gs-chips .g{color:#9be36a}.gs-chips .r{color:#ff8a78}.gs-chips .w{color:var(--acid)}
 .gs-card.lock{cursor:default}.gs-card.lock img{filter:brightness(0) invert(.92) sepia(.4) opacity(.3)}.gs-card.lock h3{color:#ffe9cf99}.gs-card.lock p{color:#ffe9cf80}
 .gs-card .lk{color:var(--acid);font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center;margin-top:5px}.gs-card .lk svg{width:13px;height:13px;flex:none}
+.gs .gs-card .lk.own{color:#9be36a}.gs-card .lk.poor{color:#ffb199}.gs-card .lk.go,.gs-row .lk.go{background:var(--acid);color:var(--ink);padding:4px 8px;font-size:14px;font-weight:700;width:fit-content}.gs-row .lk{font-size:14px;font-weight:600;color:var(--acid)}
+.gs-cash{align-self:center;color:var(--acid);font-size:24px;padding:0 6px;text-shadow:0 2px 0 #140c08}
 .gs-card.on{box-shadow:inset 4px 0 0 var(--acid)}
 .gs-card.wide{grid-template-columns:140px 1fr}.gs-card.wide img{width:140px;height:82px}
 .gs-hero{display:grid;place-items:center;background:#26180f;padding:8px}.gs-hero img{width:220px;height:124px}

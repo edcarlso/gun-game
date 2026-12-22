@@ -6,7 +6,8 @@
  * Prop space: origin at bottom centre, front faces +Z.
  */
 import type * as THREE from 'three';
-import type { LevelId, PartId, PropId, Unlock, WeaponId } from './catalog';
+import type { LevelId, News, PartId, PropId, WeaponId } from './catalog';
+import type { Need } from './shop';
 import type { Sculpt, Surf } from './sculpt';
 
 export type V3 = readonly [number, number, number];
@@ -177,7 +178,7 @@ export interface ViewModelApi {
   equip(right: BuiltGun, left: BuiltGun | null, stance: StanceId): void;
   setStance(s: StanceId, left: BuiltGun | null): void;
   readonly stance: StanceId;
-  stancesFor(gun: BuiltGun, akimboUnlocked: boolean): StanceId[];
+  stancesFor(gun: BuiltGun, twoOwned: boolean): StanceId[];
   stanceName(s: StanceId): string;
   /** Eased 0..1 aim amount and whether the vm should be hidden for a scope overlay. */
   readonly aim01: number;
@@ -244,7 +245,7 @@ export type SfxName =
   // explosions
   | 'boom_small' | 'boom_big' | 'boom_huge' | 'boom_nuke'
   // gun foley
-  | 'mag_out' | 'mag_in' | 'mag_drop' | 'slide_back' | 'slide_release' | 'bolt_open' | 'bolt_close' | 'pump' | 'shell_in' | 'cylinder_open' | 'cylinder_close' | 'cylinder_spin' | 'break_open' | 'break_close' | 'lever_cock' | 'belt_rattle' | 'cover_open' | 'cover_slam' | 'rocket_in' | 'charge_up' | 'dry_fire' | 'whoosh' | 'slap' | 'casing' | 'toast_pop' | 'twirl' | 'servo'
+  | 'mag_out' | 'mag_in' | 'mag_drop' | 'slide_back' | 'slide_release' | 'bolt_open' | 'bolt_close' | 'bolt22_open' | 'bolt22_close' | 'pump' | 'shell_in' | 'cylinder_open' | 'cylinder_close' | 'cylinder_spin' | 'break_open' | 'break_close' | 'lever_cock' | 'belt_rattle' | 'cover_open' | 'cover_slam' | 'rocket_in' | 'charge_up' | 'dry_fire' | 'whoosh' | 'slap' | 'casing' | 'toast_pop' | 'twirl' | 'servo'
   // ui
   | 'ui_click' | 'ui_back' | 'ui_attach' | 'ui_detach' | 'ui_unlock' | 'ui_star' | 'ui_fanfare' | 'hitmarker' | 'cash' | 'combo_up' | 'tick' | 'footstep' | 'land';
 export type LoopName = 'fire' | 'flame' | 'minigun_spin' | 'chainsaw' | 'hum' | 'rocket_fly' | 'gas_leak' | 'gau8' /* the BRRRT itself: ripping ~65 Hz growl. stop() releases into a long rolling echo tail */;
@@ -389,8 +390,8 @@ export type FireGroup = 'all' | 'main' | 'mounted';
 export interface Settings { master: number; music: number; sens: number; invertY: boolean; quality: Quality | 'auto'; aimAssist: boolean; autoFire: boolean; leftHanded: boolean; shake: number; unlockAll: boolean }
 export interface LevelRecord { stars: number; best: number; bestPct: number }
 export interface SaveData {
-  v: 1; ladder?: 2 /* price list the career was earned under */; career: number; shots: number; destroyed: number;
-  builds: GunBuild[]; equipped: string; settings: Settings;
+  v: 1; ladder?: 2 | 3 /* 3 = guns are bought, see core/shop.ts */; career: number /* earned in all */; cash: number /* left to spend */; owned: Partial<Record<PartId, number>> /* copies */; opened: LevelId[]; shots: number; destroyed: number;
+  builds: GunBuild[]; shelved?: GunBuild[] /* builds from "unlock everything" that need parts you have not bought */; equipped: string; settings: Settings;
   levels: Partial<Record<LevelId, LevelRecord>>; seen: string[]; biggestCombo: number; recent?: string[] /* build ids, latest in hand first */; lastLevel?: LevelId;
 }
 
@@ -412,12 +413,12 @@ export interface HudState {
   score: number; combo: number; comboT: number;        // comboT 1..0 time left
   timeLeft: number | null;                              // seconds, null in free mode
   destruction: number;                                  // 0..1
-  career: number; aim01: number; overlay: 'none' | 'scope' | 'telescope';
+  cash: number; aim01: number; overlay: 'none' | 'scope' | 'telescope';
   spread: number;                                       // crosshair gap, px-ish 0..60
   onTarget: boolean;
   fps: number;
 }
-export interface Results { level: LevelId; mode: GameMode; score: number; pct: number; stars: number; best: boolean; destroyed: number; shots: number; topCombo: number; biggest: { name: string; value: number } | null; unlocked: Unlock[] }
+export interface Results { level: LevelId; mode: GameMode; score: number; pct: number; stars: number; best: boolean; destroyed: number; shots: number; topCombo: number; biggest: { name: string; value: number } | null; news: News[] }
 
 /** What UI modules can ask the game to do. */
 export interface GameApi {
@@ -431,8 +432,10 @@ export interface GameApi {
   chooseGun(open: boolean): void;
   /** Persist save data after mutating it. */
   commit(): void; applySettings(): void; resetSave(): void;
-  unlocked(id: string): boolean;
-  nextUnlock(): { unlock: Unlock; from: number } | null;
+  /** Pay for everything on the list, or nothing at all. */
+  buy(need: Need): boolean;
+  /** What a second copy of the gun in hand would take, or null when it is already paid for or too big for one hand. */
+  pairNeed(): Need | null;
   displayName(id: string): string;
   rank(): { name: string; index: number; next: number | null };
   stancesForEquipped(): { id: StanceId; name: string }[];
@@ -445,7 +448,7 @@ export interface UiApi {
   hit(kind: 'hit' | 'kill' | 'armor'): void;            // hitmarker
   pop(x: number, y: number, text: string, tier: 0 | 1 | 2 | 3): void; // floating $ at screen px
   announce(title: string, sub?: string, kind?: 'combo' | 'style' | 'warn' | 'star'): void;
-  unlock(u: Unlock): void;                              // toast during play
+  news(n: News): void;                                  // toast during play
   rack(): void;                                         // open the gun picker
 }
 export interface GunsmithApi {

@@ -1,5 +1,6 @@
-import type { GameApi, Results, StanceId } from '../core/types';
-import type { WeaponId, Unlock } from '../core/catalog';
+import type { GameApi, GameMode, Results, StanceId } from '../core/types';
+import { PRICES, type LevelId, type News, type WeaponId } from '../core/catalog';
+import { isOpen, levelAfter } from '../core/shop';
 import { icon, iconSvg } from './icons';
 import { btn, calm, h, money, type Nav, type Screen } from './dom';
 import { careerPanel } from './menu';
@@ -18,27 +19,29 @@ export function pauseScreen(game: GameApi, nav: Nav, stance: () => string): Scre
 }
 
 const DENIED = ['denied: act of gun', 'denied: policyholder still firing', 'pending: adjuster is hiding', 'denied: \u201cit just went off\u201d', 'denied: photographs too funny', 'approved, then we saw the video'];
-const typeLabel: Record<Unlock['type'], string> = { weapon: 'NEW GUN', attachment: 'NEW PART', level: 'NEW LEVEL', perk: 'NEW LICENCE' };
-export function unlockCard(game: GameApi, u: Unlock) {
-  const pic = h('span', 'un-pic'), lvl = u.type === 'level' && game.levels.find((l) => l.id === u.id);
-  if (u.type === 'weapon') pic.append(gunImg(stockBuild(u.id as WeaponId))); else if (lvl) pic.style.background = lvl.poster; else pic.append(icon(u.type === 'perk' ? 'perk' : 'part'));
-  return h('div', `un un-${u.type}`, pic, h('span', 'un-t', h('small', '', typeLabel[u.type]), h('b', '', game.displayName(u.id))));
+/** A tappable reward: the gun leads to the shop, the place starts it. */
+function newsCard(game: GameApi, nav: { shop(id?: string): void }, n: News, play: (id: LevelId) => void) {
+  const pic = h('span', 'un-pic'), l = n.type === 'level' && game.levels.find((x) => x.id === n.id); if (l) pic.style.background = l.poster; else pic.append(gunImg(stockBuild(n.id as WeaponId)));
+  const c = h('button', `un un-${n.type}`, pic, h('span', 'un-t', h('small', '', l ? 'NEW LEVEL' : `YOU CAN AFFORD, ${money(PRICES[n.id as WeaponId])}`), h('b', '', game.displayName(n.id)))); c.type = 'button';
+  c.onclick = () => { game.audio.play('ui_click'); if (l) play(l.id); else nav.shop(n.id); }; return c;
 }
-export function resultsScreen(game: GameApi, nav: { levels(): void } & Nav): Screen {
+export function resultsScreen(game: GameApi, nav: { levels(): void; shop(id?: string): void } & Nav): Screen {
   const title = h('h2', 'rs-title'), sub = h('p', 'rs-sub'), stars = h('div', 'rs-stars'), score = h('div', 'rs-score', '$0'), best = h('div', 'rs-best', 'NEW RECORD'), stats = h('dl', 'rs-stats'), got = h('div', 'rs-got'), career = careerPanel(game);
   stars.innerHTML = [35, 65, 90].map((p) => `<span class="rs-star"><i>${iconSvg('star')}</i><small>${p}%</small></span>`).join('');
-  const acts = h('footer', 'rs-acts', btn('AGAIN', 'primary', () => game.restart(), { icon: 'restart', auto: true }), btn('LEVELS', 'slab', () => nav.levels(), { icon: 'map' }), btn('GUNSMITH', 'slab', () => game.openGunsmith(), { icon: 'wrench' }), btn('MENU', 'slab', () => game.toMenu(), { icon: 'home', sfx: 'ui_back' }));
+  let mode: GameMode = 'rampage', next: LevelId | null = null; const go = (id: LevelId) => game.play(id, mode), onward = btn('NEXT LEVEL', 'primary', () => { if (next) go(next); }, { icon: 'play' }), again = btn('AGAIN', 'primary', () => game.restart(), { icon: 'restart', auto: true });
+  const acts = h('footer', 'rs-acts', onward, again, btn('SHOP', 'slab', () => nav.shop(), { icon: 'gun' }), btn('LEVELS', 'slab', () => nav.levels(), { icon: 'map' }), btn('GUNSMITH', 'slab', () => game.openGunsmith(), { icon: 'wrench' }), btn('MENU', 'slab', () => game.toMenu(), { icon: 'home', sfx: 'ui_back' }));
   const el = h('section', 'screen results', h('div', 'rs-body scroll', h('div', 'rs-a', title, sub, stars, h('div', 'rs-sc', score, best)), h('div', 'rs-b2', stats, got, career.el)), acts);
   let timers: number[] = [], raf = 0; const at = (ms: number, f: () => void) => { timers.push(window.setTimeout(f, ms)); };
   return { el, hide() { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf); }, show(arg) {
-    if (!arg) return; const d = arg as Results, l = game.levels.find((x) => x.id === d.level), quick = calm(); this.hide!(); career.sync();
+    if (!arg) return; const d = arg as Results, l = game.levels.find((x) => x.id === d.level), quick = calm(); this.hide!(); career.sync(); mode = d.mode;
+    const after = levelAfter(d.level); next = after && isOpen(game.save, after) && (d.stars === 3 || d.news.some((n) => n.id === after)) ? after : null; onward.hidden = !next; again.className = `btn ${next ? 'slab' : 'primary'}`;
     title.textContent = d.pct >= 0.995 ? 'NOTHING LEFT' : ['BARELY SCRATCHED', 'WELL DENTED', 'THOROUGHLY WRECKED', 'CONDEMNED'][d.stars]!; sub.textContent = `${l?.name ?? ''}, ${d.mode === 'rampage' ? 'Rampage' : 'Free Fire'}`;
     const claim = d.score * 3.7 + d.shots * 1.15 + d.topCombo * 240, dl = (k: string, v: string, note = '', cls = '') => h('div', cls, h('dt', '', k), h('dd', '', v, note && h('small', '', note)));
     stats.replaceChildren(dl('Destroyed', `${Math.floor(d.pct * 100)}%`, `${d.destroyed} thing${d.destroyed === 1 ? '' : 's'}`), dl('Top combo', String(d.topCombo)), dl('Shots fired', d.shots.toLocaleString('en-US')), dl('Biggest victim', d.biggest?.name ?? 'None', d.biggest ? money(d.biggest.value) : 'the furniture thanks you'), dl('Estimated insurance claim', money(claim), DENIED[(d.score + d.shots) % DENIED.length], 'wide'));
-    got.replaceChildren(...d.unlocked.map((u, i) => { const c = unlockCard(game, u); c.style.animationDelay = quick ? '0s' : `${1.6 + Math.min(i, 8) * 0.14}s`; return c; })); el.querySelector('.scroll')!.scrollTop = 0;
+    got.replaceChildren(...d.news.map((n, i) => { const c = newsCard(game, nav, n, go); c.style.animationDelay = quick ? '0s' : `${1.6 + Math.min(i, 8) * 0.14}s`; return c; })); el.querySelector('.scroll')!.scrollTop = 0;
     best.hidden = true; const ss = [...stars.children] as HTMLElement[]; ss.forEach((s) => s.classList.remove('on'));
     // A finger still hammering FIRE must not hit AGAIN by accident.
-    acts.inert = true; at(650, () => { acts.inert = false; if (el.dataset.kb) acts.querySelector('button')!.focus(); });
+    acts.inert = true; at(650, () => { acts.inert = false; if (el.dataset.kb) (next ? onward : again).focus(); });
     const last = () => { score.textContent = money(d.score); if (d.best && d.score > 0) { best.hidden = false; game.audio.play('cash'); } };
     if (quick) { last(); ss.forEach((s, i) => s.classList.toggle('on', i < d.stars)); return; }
     const t0 = performance.now(), dur = 1100, tick = (t: number) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); score.textContent = money(d.score * e); if (k < 1) raf = requestAnimationFrame(tick); else last(); }; raf = requestAnimationFrame(tick);

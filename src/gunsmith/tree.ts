@@ -1,5 +1,5 @@
 import { WEAPON_IDS, type PartId } from '../core/catalog';
-import type { GameApi, GunBuild, GunNode, PartDef, SocketDef } from '../core/types';
+import type { GunBuild, GunNode, PartDef, SocketDef } from '../core/types';
 import { getPart } from '../guns';
 
 export const MAX_DEPTH = 5, MAX_GUNS = 24;
@@ -29,12 +29,9 @@ export const twinPath = (path: string) => { const t = path.split('/').map(swap).
 /** Mirror image of a branch: everything on its left goes to its right. */
 export const mirrored = (n: GunNode): GunNode => ({ part: n.part, ...(n.kids ? { kids: Object.fromEntries(Object.entries(n.kids).map(([k, c]) => [swap(k), mirrored(c)])) } : null) });
 
-export const needsPermit = (d: PartDef) => !!d.weapon && !d.underslung;
-export type Block = { why: 'locked' | 'permit' | 'depth' | 'count'; id?: string } | null;
-/** Why this part cannot go on this socket right now. */
-export function blockOf(game: GameApi, tree: GunNode, d: PartDef, path: string): Block {
-  if (!game.unlocked(d.id)) return { why: 'locked', id: d.id };
-  if (path && needsPermit(d) && !game.unlocked('perk_mount')) return { why: 'permit', id: 'perk_mount' };
+export type Block = { why: 'depth' | 'count' } | null;
+/** Why this part cannot go on this socket at any price. */
+export function blockOf(tree: GunNode, d: PartDef, path: string): Block {
   if (depthOf(path) > MAX_DEPTH) return { why: 'depth' };
   const old = nodeAt(tree, path); if (path && d.weapon && gunCount(tree) - (old ? gunCount(old) : 0) >= MAX_GUNS) return { why: 'count' };
   return null;
@@ -52,12 +49,6 @@ export function fitTree(n: GunNode, depth = 0): GunNode {
   }
   if (Object.keys(kids).length) out.kids = kids; return out;
 }
-export const partsIn = (t: GunNode) => { const s = new Set<PartId>(); walk(t, (n) => s.add(n.part)); return s; };
-/** Unlock ids still missing before this tree can be built. */
-export function missing(game: GameApi, t: GunNode): string[] {
-  const need = new Set<string>(); walk(t, (n, p) => { if (!game.unlocked(n.part)) need.add(n.part); if (p && needsPermit(getPart(n.part)) && !game.unlocked('perk_mount')) need.add('perk_mount'); }); return [...need];
-}
-
 export interface Tally { guns: number; sps: number; dmg: number; kg: number; legal: number; noise: number }
 export function tally(b: GunBuild, stats: readonly { def: PartDef; stats: NonNullable<PartDef['weapon']>; loudness: number }[]): Tally {
   let kg = 0, sps = 0, dmg = 0, noise = 0, menace = 0;

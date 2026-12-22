@@ -21,12 +21,12 @@ export function createUi(root: HTMLElement, game: GameApi): UiApi {
   setSfx((n) => game.audio.play(n));
   const hud = createHud(game), feed = createFeed(game), touch = createTouch(game), rack = createRack(game), bar = h('i'), lbl = h('p', 'ld-l'), mark = h('div', 'ld-logo'); mark.innerHTML = logo();
   const loading = h('div', 'loading', mark, h('div', 'bar', bar), lbl), menus = h('div', 'menus'), play = h('div', 'play', hud.el, touch.el, feed.el, rack.el), el = h('div', 'gg', play, menus, loading); play.hidden = menus.hidden = loading.hidden = true; root.append(el, createSoundChip(game.audio));
-  let stack: ScreenId[] = [], state: GameState = 'loading', cameFrom: ScreenId | null = null, wanted: ScreenId | null = null, stance = '', keys = false, touchOn = false, clicked = false;
+  let stack: ScreenId[] = [], state: GameState = 'loading', cameFrom: ScreenId | null = null, wanted: ScreenId | null = null, wantedArg: string | undefined, stance = '', keys = false, touchOn = false, clicked = false;
 
-  const nav: Nav & { levels(): void } = {
+  const nav: Nav & { levels(): void; shop(id?: string): void } = {
     go(id, arg) { const top = stack[stack.length - 1]; if (top) screens[top].hide?.(); stack.push(id); open(id, arg); },
     back() { if (stack.length < 2) return; screens[stack.pop()!].hide?.(); open(stack[stack.length - 1]!); },
-    levels() { wanted = 'levels'; game.toMenu(); },
+    levels() { wanted = 'levels'; game.toMenu(); }, shop(id) { wanted = 'guns'; wantedArg = id; game.toMenu(); },
   };
   const screens: Record<ScreenId, Screen> = { home: homeScreen(game, nav), levels: levelsScreen(game, nav), guns: gunsScreen(game, nav), settings: settingsScreen(game, nav, touch.measure), how: howScreen(game, nav), pause: pauseScreen(game, nav, () => stance), results: resultsScreen(game, nav) };
   for (const s of Object.values(screens)) { s.el.hidden = true; menus.append(s.el); }
@@ -44,7 +44,7 @@ export function createUi(root: HTMLElement, game: GameApi): UiApi {
       return;
     }
     touch.reset(); if (s !== 'paused') feed.clear(); const base = BASE[s]; if (!base) return;
-    stack.push(base); const extra = s === 'menu' ? (wanted ?? (was === 'gunsmith' && cameFrom === 'guns' ? 'guns' : null)) : null; wanted = null; if (extra) stack.push(extra); open(stack[stack.length - 1]!, data); if (s !== 'paused') { warmOwned(game.save.builds); warmUpcoming(game.save.career); }
+    stack.push(base); const extra = s === 'menu' ? (wanted ?? (was === 'gunsmith' && cameFrom === 'guns' ? 'guns' : null)) : null; wanted = null; if (extra) stack.push(extra); open(stack[stack.length - 1]!, extra ? wantedArg : data); wantedArg = undefined; if (s !== 'paused') { warmOwned(game.save.builds); warmUpcoming(game.save); }
   }
 
   // ── keyboard navigation ──
@@ -75,6 +75,6 @@ export function createUi(root: HTMLElement, game: GameApi): UiApi {
     hud(s: HudState) { hud.update(s); stance = s.stanceName; if (touchOn) touch.update(s); const n = performance.now(); if (n > nextCheck) { nextCheck = n + 200; showTouch(); hud.needClick(!touchOn && !clicked && !document.pointerLockElement); } },
     hit(k) { hud.hit(k); touch.hit(k === 'kill'); },
     pop(x, y, t, tier) { feed.pop(x, y, t, tier); if (tier === 3) touch.boom(); },
-    announce: feed.announce, unlock: feed.unlock, rack() { touch.reset(); rack.show(); },
+    announce: feed.announce, news: feed.news, rack() { touch.reset(); rack.show(); },
   };
 }

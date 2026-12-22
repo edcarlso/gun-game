@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { UNLOCKS, type WeaponId } from '../core/catalog';
-import type { BuiltGun, GunBuild } from '../core/types';
+import type { WeaponId } from '../core/catalog';
+import { forSale } from '../core/shop';
+import type { BuiltGun, GunBuild, SaveData } from '../core/types';
 import { buildGun, getPart } from '../guns';
 
 /**
@@ -84,6 +85,6 @@ export const stockBuild = (id: WeaponId): GunBuild => ({ id: `stock:${id}`, name
 export function gunImg(b: GunBuild, cls = ''): HTMLImageElement {
   const i = new Image(W, H); i.className = `gun-img ${cls}`; i.alt = ''; i.draggable = false; i.style.opacity = '0'; portrait(b, (c) => { if (c.url) { i.src = c.url; i.style.opacity = '1'; } }); return i;
 }
-/** Paint the next few rewards ahead of time so the unlock toast can show them mid-run. */
-export function warmUpcoming(career: number) { UNLOCKS.filter((u) => u.type === 'weapon' && u.at > career).slice(0, 4).forEach((u) => portrait(stockBuild(u.id as WeaponId), () => {})); }
+/** Paint the next few guns ahead of time so the "you can afford" toast can show them mid-run. */
+export function warmUpcoming(s: SaveData) { forSale(s).slice(0, 6).forEach((id) => portrait(stockBuild(id), () => {})); }
 export const taglineOf = (id: string) => { try { return getPart(id as WeaponId).tagline; } catch { return ''; } };

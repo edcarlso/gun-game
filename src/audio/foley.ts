@@ -1,9 +1,9 @@
 /** Hands-on gun noises. Close-miked, exaggerated, and always at least two parts metal. */
 import type { SfxName } from '../core/types';
 import { type Buf, type Kit, R, type Recipes } from './dsp';
-import { clack, scrape, spring, swish, thump, tick } from './mech';
+import { clack, knock, scrape, spring, swish, thump, tick } from './mech';
 
-export type FoleyName = Extract<SfxName, 'mag_out' | 'mag_in' | 'mag_drop' | 'slide_back' | 'slide_release' | 'bolt_open' | 'bolt_close' | 'pump' | 'shell_in' | 'cylinder_open' | 'cylinder_close' | 'cylinder_spin' | 'break_open' | 'break_close' | 'lever_cock' | 'belt_rattle' | 'cover_open' | 'cover_slam' | 'rocket_in' | 'charge_up' | 'dry_fire' | 'whoosh' | 'slap' | 'casing' | 'toast_pop' | 'twirl' | 'servo'>;
+export type FoleyName = Extract<SfxName, 'mag_out' | 'mag_in' | 'mag_drop' | 'slide_back' | 'slide_release' | 'bolt_open' | 'bolt_close' | 'bolt22_open' | 'bolt22_close' | 'pump' | 'shell_in' | 'cylinder_open' | 'cylinder_close' | 'cylinder_spin' | 'break_open' | 'break_close' | 'lever_cock' | 'belt_rattle' | 'cover_open' | 'cover_slam' | 'rocket_in' | 'charge_up' | 'dry_fire' | 'whoosh' | 'slap' | 'casing' | 'toast_pop' | 'twirl' | 'servo'>;
 
 /** Place layers at times: [when, gain, sound]. Slight timing jitter keeps repeats human. */
 function seq(k: Kit, len: number, peak: number, ...ev: [number, number, Buf][]): Buf {
@@ -20,6 +20,8 @@ export const FOLEY: Recipes<FoleyName> = {
   slide_release: R(3, S, function* (k) { return seq(k, 0.3, 0.76, [0, 0.5, tick(k, 3000, 0.006)], [0.008, 0.9, scrape(k, 0.04, 3600, 1500, 700)], [0.044, 1.7, clack(k, 1150, 1.3, 0.024)], [0.046, 0.35, spring(k, 0.16, 1300)]); }),
   bolt_open: R(3, S, function* (k) { return seq(k, 0.36, 0.68, [0, 1, clack(k, 1700, 0.4, 0.012)], [0.055, 1.1, scrape(k, 0.12, 1100, 2700, 560)], [0.172, 1.2, clack(k, 1050, 0.8, 0.022)]); }),
   bolt_close: R(3, S, function* (k) { return seq(k, 0.36, 0.74, [0, 1, scrape(k, 0.11, 2700, 1200, 560)], [0.108, 1.2, clack(k, 1250, 0.8, 0.02)], [0.172, 1.5, clack(k, 820, 1.3, 0.024)]); }),
+  bolt22_open: R(3, S, function* (k) { return seq(k, 0.26, 0.4, [0, 0.8, knock(k, 1150, 0.4)], [0.045, 0.5, k.env(k.sweep(k.noise(0.1), 'bp', (t) => 1500 + t * 9000, 0.8), [0, 0], [0.03, 0.8], [0.08, 1], [0.1, 0])], [0.142, 1.2, knock(k, 820, 0.9)]); }),
+  bolt22_close: R(3, S, function* (k) { return seq(k, 0.28, 0.46, [0, 0.5, k.env(k.sweep(k.noise(0.09), 'bp', (t) => 2500 - t * 10000, 0.8), [0, 0], [0.02, 0.8], [0.07, 1], [0.09, 0])], [0.088, 1, knock(k, 900, 0.8)], [0.15, 1.4, knock(k, 640, 1.3)]); }),
   pump: R(4, S, function* (k) {
     const up = scrape(k, 0.08, 700, 2000, 380), down = scrape(k, 0.08, 2000, 800, 380); yield; // ch-CHAK
     return seq(k, 0.46, 0.82, [0, 1.3, up], [0.078, 1.5, clack(k, 900, 1.2, 0.024)], [0.08, 0.7, thump(k, 230, 110, 0.02)], [0.19, 1.2, down], [0.262, 2, clack(k, 680, 1.8, 0.028)], [0.264, 1, thump(k, 190, 85, 0.026)], [0.275, 0.6, tick(k, 2400, 0.014)]);

@@ -16,7 +16,7 @@ try {
       g.equip(s[(i * 4) % s.length].id); g.input.touch = true; g.play(id, i % 2 ? 'free' : 'rampage'); run(10); out.playing = g.state === 'playing';
       g.input.fire = g.input.alt = true; for (let k = 0; k < 12; k++) { g.input.lookX = k < 6 ? 0.05 : -0.05; run(6); } g.input.fire = g.input.alt = false; out.shots = g.shots; run(20);
       const was = g.save.equipped; g.input.queue.push('next'); run(2); out.swapped = g.save.equipped !== was; run(40);
-      g.input.fire = true; run(20); g.input.fire = false; run(5); g.input.queue.push('reload'); let saw = false; for (let k = 0; k < 40; k++) { run(1); saw ||= g.gunner.reloading; } out.reloaded = saw; run(60); g.step(1 / 60, true);
+      /* a blast can leave the game in slow motion, so wait for the new gun to come up */ for (let k = 0; k < 240 && g.vm.busy; k++) run(1); out.up = !g.vm.busy; g.input.fire = true; run(20); g.input.fire = false; run(5); g.input.queue.push('reload'); let saw = false; for (let k = 0; k < 40; k++) { run(1); saw ||= g.gunner.reloading; } out.reloaded = saw; run(60); g.step(1 / 60, true);
       g.input.queue.push('gunsmith'); g.step(1 / 60, false); out.smith = g.state === 'gunsmith'; for (let k = 0; k < 5; k++) g.step(1 / 60, k === 4); g.closeGunsmith(); out.back = g.state === 'playing'; run(5);
       g.finish(); g.step(1 / 60, false); out.done = g.state === 'results' && !!document.querySelector('.screen.results')?.offsetParent; return out;
     }, [id, i]);

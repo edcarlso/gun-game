@@ -112,7 +112,7 @@ export class Gunner {
         const h = w.raycast(cam.position, d, 120), target = h ? h.point : cam.position.clone().addScaledVector(d, 80), start = from.clone();
         const block = w.raycast(cam.position, _a.copy(start).sub(cam.position).normalize(), cam.position.distanceTo(start)); if (block) start.copy(cam.position).addScaledVector(d, 0.2);
         const v = target.sub(start); if (v.dot(d) < 0.5) v.copy(d); v.normalize().multiplyScalar(st.speed ?? 30);
-        if (st.projectile === 'grenade' || st.projectile === 'nuke') v.y += (st.speed ?? 20) * 0.07;
+        if (st.projectile === 'grenade') v.y += (st.speed ?? 20) * 0.07;
         proj.add(st.projectile, start, v, st.splash, st.damage, true);
       }
     }

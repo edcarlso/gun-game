@@ -1,3 +1,4 @@
+import { Color } from 'three';
 import type { LevelDef } from '../core/types';
 import type { Surf } from '../core/sculpt';
 import type { PropId } from '../core/catalog';
@@ -5,7 +6,10 @@ import { cracks, deg, speckle, Stage } from './kit';
 import { cactus, mesa, powerLine, ridge, rock, stockShelf, grass } from './scenery';
 
 type Item = readonly [PropId, number?];
-const RED: Surf = ['paint', '#d8342b'], CREAM: Surf = ['paint', '#fff0d0'], TEAL: Surf = ['paint', '#1f9c94'], STEEL: Surf = ['steel', '#b9bec4'], DARK: Surf = ['matte', '#2b2a30'];
+const RED: Surf = ['paint', '#d8342b'], CREAM: Surf = ['paint', '#f3dfb6'], TEAL: Surf = ['paint', '#1f9c94'], STEEL: Surf = ['steel', '#b9bec4'], DARK: Surf = ['matte', '#2b2a30'];
+
+/** Brighter than white, so only the tubes themselves bloom on 'high'. */
+const NEON: Surf = ['glow', new Color(2.6, 0.75, 0.22) as never];
 
 function canopy(st: Stage) {
   const f = st.at(-4, 0, -4), w = 14, d = 8.4, h = 4.7;
@@ -17,17 +21,7 @@ function canopy(st: Stage) {
   f.art((s) => { for (const x of [-4.6, -1.6, 1.6, 4.6]) for (const z of [-2.2, 2.2]) s.box(['glow', '#fff3cf'], 1.6, 0.03, 0.42, { p: [x, h - 0.015, z] }); }, false);
   for (const x of [-3.4, 3.4]) { for (const z of [-3.1, 3.1]) f.solid(0.46, h, 0.46, x, 0, z, 'metal'); f.solid(1.34, 0.18, 7.44, x, 0, 0); } f.solid(w, 0.75, d, 0, h, 0, 'metal');
   for (const [x, z] of [[-3.4, -1.45], [-3.4, 1.45], [3.4, -1.45], [3.4, 1.45]] as const) f.put('gas_pump', x, 0.18, z, { ry: x < 0 ? Math.PI / 2 : -Math.PI / 2, v: z < 0 ? 0 : 1 });
-  f.sign('LAST CHANCE GAS', 8.4, 0.92, 0, h + 1.06, d / 2 - 0.15, { bg: 'transparent', fg: '#ff4b32' }, true); f.art((s) => { s.box(DARK, 8.8, 0.08, 0.1, { p: [0, h + 0.62, d / 2 - 0.22] }); for (const x of [-3.6, -1.2, 1.2, 3.6]) s.box(DARK, 0.05, 0.9, 0.05, { p: [x, h + 1.05, d / 2 - 0.25] }); });
-}
-
-function bigBoot(st: Stage, x: number, y: number, z: number, ry: number) {
-  st.at(x, y, z, ry).art((s) => {
-    const L: Surf = ['paint', '#b5562a'], D: Surf = ['paint', '#6e2f1a'], G: Surf = ['paint', '#ffd23f'];
-    s.profile(L, [[1.75, 0.5], [1.75, 0.95], [1.35, 1.25], [0.55, 1.55], [0.3, 1.9], [0.38, 3.9], [0.05, 3.55], [-0.35, 3.45], [-0.75, 3.6], [-1.1, 3.95], [-0.95, 1.8], [-1.05, 1.1], [-0.95, 0.5]], 1.05, {}, 0.18);
-    s.profile(D, [[1.9, 0.36], [1.88, 0.52], [-1.05, 0.52], [-1.05, 0.36]], 1.12); s.profile(D, [[-0.25, 0], [-0.1, 0.4], [-1.05, 0.4], [-0.95, 0]], 1);
-    for (const sd of [-1, 1]) { for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; s.box(G, 0.04, 0.42, 0.16, { p: [sd * 0.54, 2.6 + Math.cos(a) * 0.22, -0.33 + Math.sin(a) * 0.22], r: [a, 0, 0] }); } for (const k of [0, 0.28]) s.pipe(G, [[sd * 0.54, 0.75, 1.45 - k], [sd * 0.56, 1.05, 0.9 - k], [sd * 0.56, 1.1, 0.35 - k], [sd * 0.54, 0.8, -0.3 - k]], 0.035, 12, 5); }
-    s.torus(['chrome', '#dddddd'], 0.2, 0.05, { p: [0, 0.95, -1.35], r: [0, Math.PI / 2, 0] }, Math.PI * 2, 10); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; s.cone(['chrome', '#dddddd'], 0.06, 0.18, { p: [0, 0.95 + Math.cos(a) * 0.3, -1.35 + Math.sin(a) * 0.3], r: [a, 0, 0] }, 'y', 5); }
-  });
+  f.sign('LAST CHANCE GAS', 8.4, 0.92, 0, h + 1.31, d / 2 - 0.15, { bg: 'transparent', fg: '#ff5a2e' }, true); f.art((s) => { s.rbox(DARK, 8.8, 1.12, 0.08, 0.04, { p: [0, h + 1.31, d / 2 - 0.22] }, 1); for (const x of [-3.6, -1.2, 1.2, 3.6]) s.box(DARK, 0.05, 0.9, 0.05, { p: [x, h + 1.05, d / 2 - 0.29] }); for (const y of [0.77, 1.85]) s.box(NEON, 8.6, 0.035, 0.035, { p: [0, h + y, d / 2 - 0.16] }); for (const x of [-4.3, 4.3]) s.box(NEON, 0.035, 1.08, 0.035, { p: [x, h + 1.31, d / 2 - 0.16] }); });
 }
 
 function store(st: Stage) {
@@ -50,7 +44,7 @@ function store(st: Stage) {
   for (const [i, x] of [-6.2, -3.6, -1].entries()) stockShelf(f.at(x, 0.11, -3.2), [junk.c!, junk.a!, junk.b!, i % 2 ? junk.d! : junk.a!], { max: 6 });
   f.put('vending_machine', 3.4, 0.11, -d + 0.65); f.put('vending_machine', 4.6, 0.11, -d + 0.65, { v: 1 }); f.put('atm', 6.7, 0.11, -d + 0.6); f.put('slot_machine', 6.95, 0.11, -4.4, { ry: -Math.PI / 2 });
   const c = f.at(4.6, 0.11, -3.6); c.box(['wood', '#8f5a34'], 2.6, 0.95, 0.7, 0, 0, 0, { mat: 'wood' }).box(STEEL, 2.7, 0.05, 0.8, 0, 0.95, 0, { mat: 'metal' }); c.put('lucky_cat', -0.9, 1, 0); c.put('candy_jar', -0.3, 1, 0.1); c.put('lava_lamp', 0.4, 1, 0); c.put('gumball_machine', 1.75, 0, 0.1);
-  bigBoot(st, 2.4, h + 0.27, -18.4, deg(62)); st.b.lamp([-3, 3, -20.6], 0xffe2b0, 16, 13);
+  st.at(2.4, h + 0.1, -18.4, deg(62)).put('boot_sign', 0, 0, 0); st.b.lamp([-3, 2.2, -20.6], 0xffe2b0, 9, 13);
 }
 
 function billboard(st: Stage) {
@@ -63,7 +57,7 @@ function billboard(st: Stage) {
 export const gasStation: LevelDef = {
   id: 'gas_station', name: 'Last Chance Gas', blurb: 'No smoking. No naked flames. Nobody mentioned bazookas.', space: 'outdoor', accent: '#ff6a3a',
   poster: 'radial-gradient(circle at 74% 50%, #fff0b8 0 7%, #ffb648 8% 10%, transparent 30%), linear-gradient(#fff0d0 0 60%, #d8342b 60%) 20% 46%/48% 9% no-repeat, linear-gradient(90deg, #fff0d0 0 5%, transparent 5% 95%, #fff0d0 95%) 23% 74%/34% 26% no-repeat, linear-gradient(#d8342b, #d8342b) 30% 71%/5% 13% no-repeat, linear-gradient(#8d4030, #6a2a26) 100% 60%/18% 22% no-repeat, linear-gradient(#a3523a, #7a3428) 82% 62%/12% 13% no-repeat, linear-gradient(#5a3a86 0%, #d8527a 34%, #ff8f4a 65%, #c4703c 66%, #8a4a2c 100%)',
-  sky: { top: 0x4a4fae, horizon: 0xff9a5c, ground: 0xb06a42, sun: [0.72, 0.36, 0.3], sunColor: 0xffb070, sunIntensity: 4.2, ambient: 0xffd9e0, ambientIntensity: 1.35, fog: { color: 0xff9f6c, near: 70, far: 420 } },
+  sky: { top: 0x4a4fae, horizon: 0xee8850, ground: 0xb06a42, sun: [0.72, 0.36, 0.3], sunColor: 0xffb070, sunIntensity: 3.2, ambient: 0xffd9e0, ambientIntensity: 1.05, fog: { color: 0xee8f60, near: 70, far: 420 } },
   spawn: { p: [1.5, 0, 9.5], yaw: deg(4) }, bounds: { min: [-25, 0, -31], max: [25, 20, 19] },
   build(b) {
     const st = new Stage(b, 33), f = st.root;
@@ -95,9 +89,8 @@ export const gasStation: LevelDef = {
     const pal = st.at(-3.4, 0, 4.4, deg(16)); pal.put('pallet', 0, 0, 0); pal.stack('paint_can', 4, 0, 0.153, 0.1, { vs: [0, 1, 2] }); f.put('crate_wood', -1.7, 0, 4.7, { ry: 0.3 }); f.row([['bottle_beer'], ['can'], ['bottle_beer', 1]], 3, -1.86, -1.54, 0.606, 4.7);
     f.put('toilet', -12, 0, 9.4, { ry: 0.8 }); f.put('tv_old', -12.9, 0, 8.8, { ry: 0.9 }); f.put('crate_wood', 13, 0, -13.2); f.put('watermelon', 13, 0.606, -13.2);
 
-    // tyres, painted white, holding cactus: the only landscaping budget
-    const tyre = (x: number, z: number, n: number) => { const t = st.at(x, 0, z); t.art((s) => { for (let i = 0; i < n; i++) s.torus(['rubber', '#26252b'], 0.3, 0.12, { p: [st.r(-0.03, 0.03), 0.12 + i * 0.22, st.r(-0.03, 0.03)], r: [Math.PI / 2, 0, 0] }, Math.PI * 2, 14); }); t.solidCyl(0.42, n * 0.22 + 0.02, 0, 0, 0, 'rubber'); };
-    tyre(-11, -11.6, 5); tyre(-11.9, -11.3, 3); tyre(-11.5, -10.5, 2); tyre(9.6, 9.2, 2);
+    // stacks of old tyres: the only landscaping budget
+    for (const [x, z, v] of [[-11, -11.6, 2], [-11.9, -11.3, 1], [-11.5, -10.5, 0], [9.6, 9.2, 0]] as const) f.put('tyre_stack', x, 0, z, { v });
     for (const [x, z, h] of [[-15.5, 10, 3.4], [-22, 3, 4.2], [10.4, -26, 3.6], [23.6, -8, 3.2], [24, 12, 4], [-8, -28.5, 3], [-23.5, -17, 3.8], [-9.5, 16.5, 2.8], [6.4, 17.6, 2.4]] as const) cactus(st.at(x, 0, z, x), h);
     for (let i = 0; i < 16; i++) { const a = st.r(0, 6.28), r = st.r(34, 70), x = Math.sin(a) * r, z = Math.cos(a) * r; if (x < 12 || x > 23) cactus(st.at(x, 0, z, a), st.r(3, 5), true); }
     for (const [x, z, r] of [[-20, 8, 1.1], [-24, -5, 1.4], [23.7, 4, 0.8], [11.2, -22, 0.7], [-17, 16, 0.9], [24, -20, 1.3], [-12, -29, 1], [9.4, 13.4, 0.35], [-7, 11, 0.3]] as const) rock(st.at(x, 0, z, z), r, '#8a4a34', '#d99a6a');
@@ -105,7 +98,7 @@ export const gasStation: LevelDef = {
     powerLine(st, [[24.5, 40], [24.5, 8], [24.5, -26], [24.5, -60], [24.5, -94], [24.5, -128]], 9);
     for (const [x, z, w, h] of [[-90, -150, 70, 46], [-38, -190, 46, 62], [62, -200, 90, 50], [118, -120, 60, 38], [-150, -60, 80, 44], [140, 10, 70, 40], [-120, 60, 80, 36], [10, 170, 120, 40], [-4, -230, 40, 34]] as const) mesa(st.at(x, -1, z, x), w, h);
     ridge(st, 300, -1.9, 1.9, 10, 38, '#8f4f5e', 44, 0.5);
-    b.lamp([-4, 4.2, -4], 0xfff0c8, 18, 12);
+    b.lamp([-4, 2.6, -4], 0xffe6b4, 7, 12); // well below the soffit: half a metre under it, it burned a white hole in the canopy
     st.outer(700, '#c98a55');
     st.ground(76, '#c98a55', 'dirt', (g, px, m, rng) => { speckle(g, px, m, rng, ['#b87743', '#d99c64', '#e2ab74', '#a9683a'], 1800, 0.2, 2.2, 0.22); speckle(g, px, m, rng, ['#7a4a2c', '#f0c491'], 1400, 0.02, 0.09, 0.5); cracks(g, px, rng, 60, 'rgba(120,66,36,0.4)'); });
     st.finish();

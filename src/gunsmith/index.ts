@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { FinishId, GameApi, GunBuild, GunNode, GunsmithApi, SocketInstance } from '../core/types';
-import type { PartId } from '../core/catalog';
-import { UNLOCKS } from '../core/catalog';
+import { WEAPON_IDS, type PartId } from '../core/catalog';
+import { costOf, ownedOf, shortfall, sizeOf, type Need } from '../core/shop';
 import { getPart } from '../guns';
 import { Stage } from './stage';
 import { Pins, type PinSpec } from './pins';
@@ -17,16 +17,16 @@ const same = (a: Snap, b: Snap) => a.finish === b.finish && JSON.stringify(a.tre
 
 export class Smith implements GunsmithApi {
   readonly stage: Stage; readonly thumbs = new Thumbs(); readonly scene: THREE.Scene; readonly camera: THREE.PerspectiveCamera; cur!: GunBuild; tab: PartKindTab = 'weapon'; view: View = { k: 'none' }; private opened = false;
-  private root = el('div', 'gs'); private surface = el('div', 'gs-stage'); private pins: Pins; private panel = el('aside', 'gs-panel'); private dock = el('nav', 'gs-dock'); private stats = el('div', 'gs-stats'); private title = el('div', 'gs-id'); private toastEl = el('div', 'gs-toast hd'); private toastT = 0; private bUndo: HTMLButtonElement; private bRedo: HTMLButtonElement; private bBolt: HTMLButtonElement; private tabs: Partial<Record<View['k'], HTMLButtonElement>> = {};
+  private root = el('div', 'gs'); private surface = el('div', 'gs-stage'); private pins: Pins; private panel = el('aside', 'gs-panel'); private dock = el('nav', 'gs-dock'); private stats = el('div', 'gs-stats'); private title = el('div', 'gs-id'); private toastEl = el('div', 'gs-toast hd'); private cash = el('div', 'gs-cash hd'); private toastT = 0; private bUndo: HTMLButtonElement; private bRedo: HTMLButtonElement; private bBolt: HTMLButtonElement; private tabs: Partial<Record<View['k'], HTMLButtonElement>> = {};
   private undo: Snap[] = []; private redo: Snap[] = []; private dumb = 0; private dumbId = ''; private w = innerWidth; private h = innerHeight; private lastGuns = 0; private nums: HTMLElement[] = []; private meters: { t: HTMLElement; u: HTMLElement }[] = []; private pendingSound: (() => void) | null = null;
 
   constructor(host: HTMLElement, readonly game: GameApi) {
     if (!document.getElementById('gs-css')) { const st = el('style'); st.id = 'gs-css'; st.textContent = CSS; document.head.append(st); }
     this.stage = new Stage(game.audio); this.scene = this.stage.scene; this.camera = this.stage.camera; this.pins = new Pins(this.stage, (p) => this.tapPin(p)); this.stage.onLand = () => { this.game.audio.play('ui_attach'); this.pendingSound?.(); this.pendingSound = null; };
     this.bUndo = btn('gs-ib', [icon('undo')], () => this.step(this.undo, this.redo), 'Undo'); this.bRedo = btn('gs-ib', [icon('redo')], () => this.step(this.redo, this.undo), 'Redo');
-    const top = el('header', 'gs-top', this.title, el('div', 'gs-sp'), this.bUndo, this.bRedo, btn('gs-done hd', ['Done'], () => this.done()));
+    const top = el('header', 'gs-top', this.title, el('div', 'gs-sp'), this.cash, this.bUndo, this.bRedo, btn('gs-done hd', ['Done'], () => this.done()));
     const tabBtn = (k: 'presets' | 'armoury' | 'finish' | 'stance', name: string, cls: string) => (this.tabs[k] = btn(`gs-b hd opt ${cls}`, [name], () => { this.click(); this.go(this.view.k === k ? { k: 'none' } : { k }); }));
-    this.bBolt = btn('gs-b hd pri', [], () => this.boltOn(this.view.k === 'part' ? this.view.path : undefined)); const fire = btn('gs-b hd fire', [icon('fire'), 'Fire'], (e) => { if (e.detail === 0) { this.stage.fire(true); setTimeout(() => this.stage.fire(false), 60); } });
+    this.bBolt = btn('gs-b hd pri', [icon('plus'), 'Bolt on a gun'], () => this.boltOn(this.view.k === 'part' ? this.view.path : undefined)); const fire = btn('gs-b hd fire', [icon('fire'), 'Fire'], (e) => { if (e.detail === 0) { this.stage.fire(true); setTimeout(() => this.stage.fire(false), 60); } });
     fire.addEventListener('pointerdown', (e) => { fire.setPointerCapture(e.pointerId); this.game.audio.unlock(); this.stage.fire(true); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) fire.addEventListener(t, () => this.stage.fire(false));
     this.dock.append(this.bBolt, btn('gs-b hd dumb opt half', ['Make it stupid'], () => this.makeStupid()), tabBtn('presets', 'Blueprints', 'half'), tabBtn('armoury', 'Armoury', ''), tabBtn('finish', 'Paint', ''), tabBtn('stance', 'Stance', ''), fire);
     this.buildStats(); this.root.append(this.surface, el('div', 'gs-vig'), this.pins.root, this.stats, this.dock, this.panel, top, this.toastEl); this.toastEl.setAttribute('role', 'status'); host.append(this.root); this.gestures();
@@ -44,6 +44,21 @@ export class Smith implements GunsmithApi {
   /** closeGunsmith() re-equips whatever is marked equipped, so calling equip() first would build the contraption twice. */
   private done() { this.game.save.equipped = this.cur.id; this.click(); this.game.closeGunsmith(); }
 
+  // ── buying ──
+  /** What is still missing for a tree, on top of what you own. */
+  quote(t: GunNode): Need { return shortfall(this.game.save, t); }
+  /** Copies you own that are not on this gun yet. */
+  spare(id: PartId) { let n = ownedOf(this.game.save, id); walk(this.cur.tree, (x) => { if (x.part === id) n--; }); return Math.max(0, n); }
+  /** The purchase waiting for its second tap. */
+  armed = '';
+  /** Do it at once when every part is yours. Otherwise the first tap names the price and the second one pays. */
+  pay(need: Need, key: string, go: () => void) {
+    if (!need.size) { this.armed = ''; go(); return; } const cost = costOf(need), short = cost - this.game.save.cash;
+    if (short > 0) { this.armed = ''; this.game.audio.play('dry_fire', { gain: 0.5 }); this.toast(`${money(short)} short. Go and break things.`); return; }
+    if (this.armed !== key) { this.armed = key; this.click(); this.refresh(); this.toast(`Tap again to pay ${money(cost)}`); return; }
+    this.armed = ''; if (this.game.buy(need)) go();
+  }
+
   // ── editing ──
   /** Factory builds are read-only: the first change forks a personal copy. */
   private own() {
@@ -60,24 +75,32 @@ export class Smith implements GunsmithApi {
     const s = from.pop(); if (!s) return; this.own(); to.push({ tree: clone(this.cur.tree), finish: this.cur.finish }); this.cur.tree = s.tree; this.cur.finish = s.finish; this.game.commit(); this.click(); this.stage.show(this.cur);
     if ('path' in this.view && !nodeAt(s.tree, this.view.k === 'fit' ? parentPath(this.view.path) : this.view.path)) this.view = { k: 'none' }; this.refresh(); this.layout();
   }
+  /** The gun with this part on that socket. What sat there comes off; its own attachments move over when they fit. */
+  withPart(path: string, id: PartId) { const t = clone(this.cur.tree), old = nodeAt(t, path); setAt(t, path, fitTree({ part: id, ...(old?.kids && isWeapon(old.part) === isWeapon(id) ? { kids: old.kids } : null) }, depthOf(path))); return t; }
   attach(path: string, id: PartId) {
-    const d = getPart(id); if (blockOf(this.game, this.cur.tree, d, path)) return; const old = nodeAt(this.cur.tree, path); this.game.audio.play('whoosh', { gain: 0.5 }); this.pendingSound = d.weapon ? () => { this.game.audio.play('clank', { gain: 0.7, pitch: 0.8 }); } : null;
-    this.edit((t) => { setAt(t, path, fitTree({ part: id, ...(old?.kids && isWeapon(old.part) === isWeapon(id) ? { kids: old.kids } : null) }, depthOf(path))); }, { arrive: [path], leave: old ? [path] : undefined, view: { k: 'part', path } });
+    const d = getPart(id); if (blockOf(this.cur.tree, d, path)) return; const old = nodeAt(this.cur.tree, path), next = this.withPart(path, id);
+    this.pay(this.quote(next), `fit|${path}|${id}`, () => {
+      this.game.audio.play('whoosh', { gain: 0.5 }); this.pendingSound = d.weapon ? () => { this.game.audio.play('clank', { gain: 0.7, pitch: 0.8 }); } : null; this.edit(() => next, { arrive: [path], leave: old ? [path] : undefined, view: { k: 'part', path } });
+    });
   }
   detach(path: string) { this.game.audio.play('ui_detach'); this.edit((t) => { setAt(t, path, null); }, { leave: [path], view: { k: 'none' } }); }
   canMirror(path: string) {
     const tw = twinPath(path), n = nodeAt(this.cur.tree, path); if (!tw || !n || nodeAt(this.cur.tree, tw) || gunCount(this.cur.tree) + gunCount(n) > MAX_GUNS) return false; const host = nodeAt(this.cur.tree, parentPath(tw)); return !!host && getPart(host.part).sockets.some((s) => s.id === tw.split('/').pop() && getPart(n.part).fits.includes(s.type));
   }
-  mirror(path: string) { const tw = twinPath(path)!; this.game.audio.play('whoosh', { gain: 0.5 }); this.edit((t) => { setAt(t, tw, mirrored(nodeAt(t, path)!)); }, { arrive: [tw] }); this.toast('A matching pair'); }
+  withMirror(path: string) { const t = clone(this.cur.tree); setAt(t, twinPath(path)!, mirrored(nodeAt(t, path)!)); return t; }
+  mirror(path: string) { const tw = twinPath(path)!, next = this.withMirror(path); this.pay(this.quote(next), `twin|${path}`, () => { this.game.audio.play('whoosh', { gain: 0.5 }); this.edit(() => next, { arrive: [tw] }); this.toast('A matching pair'); }); }
   moveTargets(path: string): SocketInstance[] {
     const n = nodeAt(this.cur.tree, path); if (!n) return []; const d = getPart(n.part), tall = height(n); return this.sockets().filter((s) => !s.part && s.path !== path && !s.path.startsWith(path + '/') && d.fits.includes(s.def.type) && depthOf(s.path) + tall <= MAX_DEPTH);
   }
   move(from: string, to: string) { this.game.audio.play('whoosh', { gain: 0.5 }); this.edit((t) => { const n = nodeAt(t, from)!; setAt(t, from, null); setAt(t, to, n); }, { arrive: [to], view: { k: 'part', path: to } }); }
-  swapBase(id: PartId) { this.game.audio.play('ui_attach'); this.edit((t) => fitTree({ part: id, kids: t.kids }), { view: { k: 'part', path: '' } }); this.stage.home(); }
+  withBase(id: PartId) { return fitTree({ part: id, kids: clone(this.cur.tree).kids }); }
+  swapBase(id: PartId) { const next = this.withBase(id); this.pay(this.quote(next), `base|${id}`, () => { this.game.audio.play('ui_attach'); this.edit(() => next, { view: { k: 'part', path: '' } }); this.stage.home(); }); }
   setFinish(f: FinishId) { this.game.audio.play('hiss', { gain: 0.4 }); this.edit(() => {}, { finish: f }); }
   stances() {
     const sig = this.cur.id + JSON.stringify(this.cur.tree); if (this.held !== sig || this.game.save.equipped !== this.cur.id) { this.held = sig; this.game.equip(this.cur.id); } return this.game.stancesForEquipped();
   }
+  /** The second gun for the other hand. */
+  buyPair() { this.stances(); const need = this.game.pairNeed(); if (need) this.pay(need, 'pair', () => { this.held = ''; this.stances(); this.toast('One for each hand'); this.refresh(); }); }
   private held = '';
   setStance(s: GunBuild['stance']) { this.click(); if (s === 'auto') { this.cur.stance = 'auto'; this.game.equip(this.cur.id); } else { this.stances(); this.game.setStance(s); this.cur.stance = s; } this.game.commit(); this.refresh(); }
 
@@ -91,12 +114,14 @@ export class Smith implements GunsmithApi {
     i.addEventListener('blur', () => save(true)); i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') save(true); else if (e.key === 'Escape') save(false); }); this.title.replaceChildren(el('div', 'gs-name', i)); i.focus(); i.select();
   }
   preset(p: Preset) { return fitTree(clone(p.tree)); }
-  usePreset(p: Preset) { const taken = this.game.save.builds.some((b) => b.name === p.name), b = this.add(taken ? `${p.name} II` : p.name, this.preset(p), p.finish); this.view = { k: 'none' }; this.load(b); this.fanfare(p.name); }
+  usePreset(p: Preset) { this.pay(this.quote(this.preset(p)), `set|${p.id}`, () => this.takePreset(p)); }
+  private takePreset(p: Preset) { const taken = this.game.save.builds.some((b) => b.name === p.name), b = this.add(taken ? `${p.name} II` : p.name, this.preset(p), p.finish); this.view = { k: 'none' }; this.load(b); this.fanfare(p.name); }
   private makeStupid() {
-    if (this.dumb >= 7 || this.dumbId !== this.cur.id) this.dumb = 0; this.dumb++; const t = fitTree(stupid(this.dumb, (id) => this.game.unlocked(id))); let next = this.cur;
+    if (this.dumb >= 7 || this.dumbId !== this.cur.id) this.dumb = 0; this.dumb++; const t = fitTree(stupid(this.dumb, (id) => ownedOf(this.game.save, id))); let next = this.cur;
     if (this.dumbId !== this.cur.id) { next = this.add(this.newName(), t, this.cur.finish); this.undo.length = this.redo.length = 0; this.cur = next; this.dumbId = next.id; this.view = { k: 'none' }; const first = this.rootSockets(t); this.stage.show(next, { arrive: first, intro: true }); this.game.commit(); this.refresh(); this.layout(); }
     else this.edit(() => t, { arrive: this.rootSockets(t), view: { k: 'none' } });
-    this.stage.home(); this.game.audio.play('servo', { gain: 0.6 }); this.pendingSound = () => { this.game.audio.play('clank', { pitch: 0.7 }); }; const g = gunCount(t); this.toast(g < 2 ? 'As stupid as your parts allow' : this.dumb >= 7 ? `${g} guns. That is the limit.` : ['', 'A bit stupid', 'Quite stupid', 'Very stupid', 'Remarkably stupid', 'Medically stupid', 'Award-winning stupid'][this.dumb] ?? 'Stupid');
+    this.stage.home(); this.game.audio.play('servo', { gain: 0.6 }); this.pendingSound = () => { this.game.audio.play('clank', { pitch: 0.7 }); }; const g = gunCount(t), all = WEAPON_IDS.reduce((a, id) => a + ownedOf(this.game.save, id), 0);
+    this.toast(all < 2 ? 'You own one gun. Buy another and try again' : g < 2 ? 'As stupid as your parts allow' : g >= all ? `That is all ${g} guns you own. Buy more` : this.dumb >= 7 ? `${g} guns. That is the limit.` : ['', 'A bit stupid', 'Quite stupid', 'Very stupid', 'Remarkably stupid', 'Medically stupid', 'Award-winning stupid'][this.dumb] ?? 'Stupid');
   }
   private rootSockets = (t: GunNode) => Object.keys(t.kids ?? {});
   private fanfare(name: string) { this.game.audio.play('ui_fanfare', { gain: 0.6 }); this.toast(name); }
@@ -109,11 +134,9 @@ export class Smith implements GunsmithApi {
     return l.length ? l.reduce((a, b) => (cost(b) < cost(a) ? b : a)) : null;
   }
   boltOn(path?: string) { const s = this.freeRail(path) ?? this.freeRail(); this.click(); if (!s) { this.toast('No rails left. Swap something for a mount.'); return; } this.tab = 'weapon'; this.go({ k: 'fit', path: s.path }); }
-  /** Before the permit there is nothing but padlocks under Guns, so open on optics. */
-  railTab() { return this.game.unlocked('perk_mount') ? 'weapon' : 'optic'; }
-  private tapPin(path: string) { this.click(); if (this.view.k === 'move') { if (this.moveTargets(this.view.path).some((s) => s.path === path)) this.move(this.view.path, path); return; } const s = this.sockets().find((x) => x.path === path); if (!s) return; if (!s.part && s.def.type === 'rail') this.tab = this.railTab(); this.go({ k: s.part ? 'part' : 'fit', path }); }
+  private tapPin(path: string) { this.click(); if (this.view.k === 'move') { if (this.moveTargets(this.view.path).some((s) => s.path === path)) this.move(this.view.path, path); return; } const s = this.sockets().find((x) => x.path === path); if (!s) return; if (!s.part && s.def.type === 'rail') this.tab = 'weapon'; this.go({ k: s.part ? 'part' : 'fit', path }); }
   go(v: View) {
-    this.view = v; if ('path' in v && v.path && v.k !== 'move') { const s = this.sockets().find((x) => x.path === v.path); if (s) this.stage.present(s); } this.refresh(); this.layout();
+    this.view = v; if (this.armed) { this.armed = ''; this.toastT = 0; this.toastEl.classList.remove('on'); } if ('path' in v && v.path && v.k !== 'move') { const s = this.sockets().find((x) => x.path === v.path); if (s) this.stage.present(s); } this.refresh(); this.layout();
   }
   /** Nearest weapon at or above a path: its sockets are the ones on show. */
   private scope(path: string): string { for (let p = path; p; p = parentPath(p)) { const n = nodeAt(this.cur.tree, p); if (n && isWeapon(n.part)) return p; } return ''; }
@@ -131,7 +154,7 @@ export class Smith implements GunsmithApi {
   private refresh() {
     const v = this.view, at = 'path' in v ? v.path : null; this.pins.set(this.pinSpecs(), at); this.bUndo.disabled = !this.undo.length; this.bRedo.disabled = !this.redo.length; for (const [k, b] of Object.entries(this.tabs)) b.classList.toggle('sel', v.k === k);
     const open = v.k !== 'none'; if (open) { const old = this.panel.querySelector('.gs-body'), keep = this.panel.dataset.k === JSON.stringify(v) ? (old?.scrollTop ?? 0) : 0, [top, body] = renderPanel(this, v); if (this.view !== v) return; this.panel.dataset.k = JSON.stringify(v); this.panel.replaceChildren(...top, body); body.scrollTop = keep; } this.root.classList.toggle('open', open);
-    this.drawTitle(); this.drawStats(); this.drawBolt();
+    this.drawTitle(); this.drawStats(); this.cash.textContent = this.game.save.settings.unlockAll ? '' : money(this.game.save.cash);
   }
   private drawTitle() {
     const name = btn('gs-name', [el('span', 'hd', this.cur.name), icon('pen')], () => this.rename(), `Rename ${this.cur.name}`), c = el('div', 'gs-crumb'), at = 'path' in this.view ? this.view.path : ''; const segs = at ? at.split('/') : []; const crumb = (p: string) => btn('', [getPart(nodeAt(this.cur.tree, p)!.part).name], () => { this.click(); this.go({ k: 'part', path: p }); });
@@ -145,9 +168,6 @@ export class Smith implements GunsmithApi {
     const g = this.stage.gun; if (!g) return; const t = tally(this.cur, g.weapons), big = (v: number) => (v >= 1e4 ? `${(v / 1000).toFixed(v >= 1e5 ? 0 : 1)}k` : v >= 100 ? Math.round(v).toLocaleString('en-US') : v >= 10 ? String(Math.round(v)) : v.toFixed(1).replace('.0', '')); [String(t.guns), big(t.sps), big(t.dmg), big(t.kg)].forEach((x, i) => { this.nums[i]!.textContent = x; });
     this.nums[0]!.nextElementSibling!.textContent = t.guns === 1 ? 'gun' : 'guns'; const row = this.nums[0]!.parentElement!; if (t.guns > this.lastGuns && this.lastGuns) { row.classList.remove('up'); void row.offsetWidth; row.classList.add('up'); } this.lastGuns = t.guns;
     [[legality(t.legal), t.legal], [neighbours(t.noise), t.noise]].forEach(([s, v], i) => { this.meters[i]!.t.textContent = s as string; this.meters[i]!.u.style.clipPath = `inset(0 ${(100 - Math.max(4, (v as number) * 100)).toFixed(0)}% 0 0)`; });
-  }
-  private drawBolt() {
-    const ok = this.game.unlocked('perk_mount'), at = UNLOCKS.find((u) => u.id === 'perk_mount')!.at; this.bBolt.classList.toggle('lock', !ok); this.bBolt.replaceChildren(icon(ok ? 'plus' : 'lock'), el('span', '', ok ? 'Bolt on a gun' : 'Guns on guns', ok ? null : el('small', '', `Permit in ${money(Math.max(0, at - this.game.save.career))}`)));
   }
   toast(s: string) { this.toastEl.textContent = s; this.toastEl.classList.add('on'); this.toastT = 1.8; }
   private click() { this.game.audio.play('ui_click', { gain: 0.5 }); }

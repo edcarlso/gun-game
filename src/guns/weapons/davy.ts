@@ -12,7 +12,7 @@ const trefoil = (g: CanvasRenderingContext2D, w: number, h: number) => {
 export const davy_crockett: PartDef = {
   id: 'davy_crockett', name: 'M29 Davy Crockett', tagline: 'Smallest nuke ever fielded. Range: slightly under regret.', kind: 'weapon', fits: ['rail'], weight: 14, size: 'shoulder',
   sockets: [sock.top(0.176, -0.12, 0.18), sock.front(0.176, -0.38, 0.18), sock.left(0.0575, 0.105, -0.36, 0.2), sock.right(0.0575, 0.105, -0.36, 0.2), sock.at('left_rear', 'left', [-0.0575, 0.105, 0.1], 'Left Rear', 0.14), sock.at('right_rear', 'right', [0.0575, 0.105, 0.1], 'Right Rear', 0.14), sock.under(0.043, -0.46, 0.12)],
-  weapon: { damage: 2600, rpm: 40, auto: false, pellets: 1, spread: 0.3, range: 400, recoil: 7, magSize: 1, reloadTime: 3.5, reloadType: 'rocket', projectile: 'nuke', speed: 26, splash: { radius: 32, damage: 9000, force: 34, style: 'nuke' }, impulse: 200, sound: 'davy', flash: 7, casing: 'none', tracer: 0xffd27a },
+  weapon: { damage: 2600, rpm: 40, auto: false, pellets: 1, spread: 0.3, range: 400, recoil: 7, magSize: 1, reloadTime: 3.5, reloadType: 'rocket', projectile: 'nuke', speed: 36, splash: { radius: 32, damage: 9000, force: 34, style: 'nuke' }, impulse: 200, sound: 'davy', flash: 7, casing: 'none', tracer: 0xffd27a },
   build(c) {
     const t = tones(c, { body: ['paint', '#4a5534'], furniture: ['polymer', '#24262a'], accent: BRASS, dark: ['gunmetal', '#33383c'] }), g = new Gun(c, 'davy_crockett'), b = g.body, Y = 0.105, W: Surf = c.finish === 'stock' ? paint('#5c6b3a') : t.body;
     // Launch tube with reinforcing bands and a bell-mouthed breech.

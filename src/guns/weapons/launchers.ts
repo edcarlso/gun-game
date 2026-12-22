@@ -153,7 +153,7 @@ const quad_rocket: PartDef = {
     g.node('trigger', [0, 0.044, -0.042], (s) => { blade(s, STEEL, 0.03); }, { local: true });
     g.anchor('grip', [0, -0.01, 0.014], [-0.28, 0, 0]).anchor('support', [0, -0.002, -0.234], [-0.22, 0, 0]).anchor('charge', [0, 0.05, 0.05]).anchor('magwell', [0, CY, -0.5], [-PI / 2, 0, 0]);
     for (let i = 0; i < 4; i++) { const [x, y] = at(i); g.muzzle([x, y, -0.48]); }
-    return g.done({ sight: [0.2552, 0.03], eyeBack: 0.24, rot: { trigger: [-0.3, 0, 0] } });
+    return g.done({ sight: [0.2552, 0.03], eyeBack: 0.6, rot: { trigger: [-0.3, 0, 0] } });
   },
 };
 export const LAUNCHERS = [launcher_underbarrel, launcher_grenade, bazooka, recoilless, quad_rocket];

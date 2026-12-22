@@ -137,7 +137,11 @@ export class Engine {
     if (this.composer) return; const rt = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(this.renderer, rt); this.composer.setPixelRatio(this.dpr); this.composer.setSize(this.w, this.h);
     this.worldPass = new RenderPass(scene, camera); this.vmPass = new RenderPass(this.vmScene, this.vmCamera); this.vmPass.clear = false; this.vmPass.clearDepth = true;
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(this.w / 2, this.h / 2), 0.42, 0.5, 1.0);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(this.w / 2, this.h / 2), 0.5, 0.5, 1.3);
+    // Glow by how far a pixel is above the threshold, not all or nothing: sunlit porcelain sits at 1.1 and used to fog the whole china shop.
+    // The cap keeps a one-pixel glint (they reach 130) from lighting up half the screen.
+    this.bloom.materialHighPassFilter.fragmentShader = `uniform sampler2D tDiffuse; uniform float luminosityThreshold; varying vec2 vUv;
+      void main(){ vec3 c = min(texture2D(tDiffuse, vUv).rgb, vec3(64.)); float l = dot(c, vec3(.299,.587,.114)); gl_FragColor = vec4(c * clamp(l - luminosityThreshold, 0., 3.) / max(l, 1e-3), 1.); }`;
     for (const p of [this.worldPass, this.vmPass, this.bloom, new OutputPass()]) this.composer.addPass(p);
   }
   /** Keep shadows centred on the player; swing viewmodel light as they turn. */

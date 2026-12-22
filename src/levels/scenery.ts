@@ -177,19 +177,6 @@ export function papel(st: Stage, a: [number, number, number], b: [number, number
   const g = new THREE.BufferGeometry(); for (const [k, v] of [['position', pos], ['normal', nor], ['color', col]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); st.root.geo('matte', g, false);
   st.root.art((s) => s.pipe(['matte', '#efe6d0'], [a, P(0.25, 0, 0) as never, P(0.5, 0, 0) as never, P(0.75, 0, 0) as never, b], 0.008, 10, 3), false);
 }
-/** Striped awning over a counter. Counter top at y=0.9, depth 0.8, front at +Z. */
-export function stall(f: Frame, w: number, c1: string, c2: string, wood = '#b5793f', name?: string, bg = '#7a1f3d') {
-  const n = Math.round(w / 0.32), top = 2.75, front = 2.2;
-  f.art((s) => {
-    for (const sx of [-1, 1]) { s.box(['wood', wood], 0.09, top, 0.09, { p: [sx * (w / 2 - 0.05), top / 2, -0.75] }); s.box(['wood', wood], 0.09, front + 0.05, 0.09, { p: [sx * (w / 2 - 0.05), front / 2, 0.55] }); }
-    s.box(['wood', '#c98d4e'], w, 0.06, 0.86, { p: [0, 0.87, 0.1] }); for (let i = 0; i < Math.round(w / 0.24); i++) s.box(['wood', i % 2 ? wood : '#a56a35'], w / Math.round(w / 0.24) - 0.01, 0.82, 0.04, { p: [-w / 2 + (i + 0.5) * (w / Math.round(w / 0.24)), 0.42, 0.44] });
-    const L = Math.hypot(1.6, top - front), a = Math.atan2(top - front, 1.6);
-    for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * (w / n), c: Surf = ['matte', i % 2 ? c2 : c1]; s.box(c, w / n + 0.002, 0.03, L, { p: [x, (top + front) / 2 + 0.06, -0.02], r: [a, 0, 0] }); s.box(c, w / n + 0.002, 0.2, 0.02, { p: [x, front - 0.03, 0.78] }); s.cyl(c, w / n / 2, w / n / 2, 0.02, { p: [x, front - 0.13, 0.78] }, 'z', 10); }
-    if (name) s.sign(name, w * 0.72, 0.42, { bg, fg: '#ffe9b0', border: '#ffc84a' }, { p: [0, top + 0.22, 0.1] });
-  });
-  f.solid(w, 0.9, 0.86, 0, 0, 0.1, 'wood');
-  for (const sx of [-1, 1]) f.solid(0.09, front, 0.09, sx * (w / 2 - 0.05), 0, -0.75, 'wood');
-}
 export function sandbags(f: Frame, w: number, rows = 3) {
   f.art((s) => { for (let r = 0; r < rows; r++) { const n = Math.round(w / 0.52) - (r % 2); for (let i = 0; i < n; i++) s.geo(['matte', f.st.pick(['#a5946b', '#b3a278', '#97875f', '#ad9a6d'])], new THREE.SphereGeometry(0.3, 8, 5), { p: [(i - (n - 1) / 2) * 0.52, 0.12 + r * 0.21, f.st.r(-0.03, 0.03)], r: [0, f.st.r(-0.15, 0.15), f.st.r(-0.06, 0.06)], s: [1, 0.48, 0.72] }); } });
   f.solid(w, rows * 0.21 + 0.04, 0.42, 0, 0, 0, 'dirt');

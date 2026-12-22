@@ -61,6 +61,7 @@ function blocks(info: GunInfo, x: X, rx: number, ry: number, up: boolean) {
 }
 /** Several guns in one, or a box the size of a microwave: the plain fitter would park the player's face inside it. */
 const hulking = (info: GunInfo) => info.gun.weapons.filter((w) => !w.def.underslung).length > 1 || info.gun.bounds.max.x > 0.13;
+const st_box = (info: GunInfo) => info.gun.size === 'shoulder' && info.gun.weapons[0]!.def.id === 'quad_rocket';
 const GRID = 14, _cells = new Float32Array(GRID * GRID);
 /**
  * How badly a contraption sits on screen: crosshair covered, view swamped (or empty), or the good parts out of frame.
@@ -109,6 +110,8 @@ export function restPose(info: GunInfo, h: Hold, left: boolean, aspect: number, 
   const m = left ? -1 : 1, port = aspect < 1, kx = port ? clamp(0.42 + aspect * 0.25, 0.4, 0.75) : clamp(aspect / 1.6, 0.8, 1.12), base = new X(), push = port ? 0.06 : 0;
   const bulk = Math.max(0, info.gun.bounds.max.x - 0.12) * 0.25; let fit = 0; const far = Math.max(h.converge, -info.gun.bounds.min.z * 2 + 0.6);
   if (hulking(info)) return bigPose(info, h, m, port, aspect, kx, far, pair, out);
+  // A crate of rockets is carried low and well forward, or its back end fills the picture.
+  if (st_box(info)) { const s = h.away[1] > 0 ? 1 : -1; h = { ...h, p: [h.p[0] + (h.p[0] < 0 ? -0.09 : 0.09), h.p[1] + 0.15 * s, h.p[2] - 0.24] }; }
   // Room for the eyecup of a scope.
   const o = info.gun.optics[0], relief = o?.overlay ? clamp(0.12 + info.eye.p.z * 0.6 - (h.p[2] + 0.31) * -1, 0, 0.16) : 0;
   for (let k = 0; k <= 36; k++) {

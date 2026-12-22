@@ -10,7 +10,7 @@ import { type Bus, Mixer, type Voice, type VoiceOpts } from './mixer';
 interface GunMix { g: number; send: number; duck: number; sup: ['gun:sup_small' | 'gun:sup_big', number, number] | null }
 const small = (p: number, g = 1): GunMix['sup'] => ['gun:sup_small', p, g], big = (p: number, g = 1): GunMix['sup'] => ['gun:sup_big', p, g];
 const GUN: Record<GunSound, GunMix> = {
-  plink22: { g: 0.8, send: 0.1, duck: 0.85, sup: small(1.35, 0.8) }, pistol: { g: 0.9, send: 0.16, duck: 0.7, sup: small(1) }, magnum: { g: 1, send: 0.3, duck: 0.5, sup: big(1.1) }, shotgun: { g: 1.05, send: 0.3, duck: 0.45, sup: big(0.82, 1.2) },
+  plink22: { g: 0.95, send: 0.2, duck: 0.72, sup: small(1.35, 0.8) }, pistol: { g: 0.9, send: 0.16, duck: 0.7, sup: small(1) }, magnum: { g: 1, send: 0.3, duck: 0.5, sup: big(1.1) }, shotgun: { g: 1.05, send: 0.3, duck: 0.45, sup: big(0.82, 1.2) },
   smg: { g: 0.85, send: 0.12, duck: 0.6, sup: small(1.12, 0.95) }, tommy: { g: 0.95, send: 0.15, duck: 0.55, sup: small(0.8, 1.2) }, rifle: { g: 0.95, send: 0.2, duck: 0.55, sup: big(1.3) }, ak: { g: 1, send: 0.2, duck: 0.5, sup: big(1.15, 1.1) },
   sniper: { g: 1.05, send: 0.45, duck: 0.4, sup: big(1, 1.15) }, fifty: { g: 1.15, send: 0.5, duck: 0.3, sup: big(0.7, 1.5) }, lmg: { g: 1, send: 0.2, duck: 0.45, sup: big(0.95, 1.1) }, hmg: { g: 1.12, send: 0.35, duck: 0.35, sup: big(0.72, 1.4) }, minigun: { g: 0.72, send: 0.1, duck: 0.4, sup: null },
   rocket: { g: 1.05, send: 0.3, duck: 0.35, sup: null }, grenade: { g: 1, send: 0.2, duck: 0.6, sup: null }, mk19: { g: 1, send: 0.25, duck: 0.5, sup: null }, recoilless: { g: 1.2, send: 0.55, duck: 0.25, sup: null }, davy: { g: 1.2, send: 0.6, duck: 0.2, sup: null }, flame: { g: 0.7, send: 0.05, duck: 0.7, sup: null }, gau8: { g: 0.5, send: 0, duck: 1, sup: null },
@@ -18,7 +18,7 @@ const GUN: Record<GunSound, GunMix> = {
 /** If a take has not been rendered yet, the closest thing that has. */
 const NEAR: Partial<Record<BankId, [BankId, number]>> = { 'gun:tommy': ['gun:pistol', 0.8], 'gun:hmg': ['gun:pistol', 0.6], 'gun:recoilless': ['sfx:boom_small', 1], 'sfx:boom_huge': ['sfx:boom_big', 0.8], 'sfx:boom_nuke': ['sfx:boom_huge', 0.7], 'gun:mk19': ['gun:grenade', 0.9], 'gun:davy': ['sfx:boom_big', 0.9] };
 const BOOM: Partial<Record<SfxName, { near: number; duck: number; stun: number }>> = { boom_small: { near: 10, duck: 0.45, stun: 0 }, boom_big: { near: 16, duck: 0.28, stun: 0 }, boom_huge: { near: 26, duck: 0.15, stun: 0.62 }, boom_nuke: { near: 80, duck: 0.04, stun: 1 } };
-const FOLEY = new Set<string>('mag_out mag_in mag_drop slide_back slide_release bolt_open bolt_close pump shell_in cylinder_open cylinder_close cylinder_spin break_open break_close lever_cock belt_rattle cover_open cover_slam rocket_in charge_up dry_fire whoosh slap casing toast_pop twirl servo hitmarker cash combo_up tick footstep land'.split(' '));
+const FOLEY = new Set<string>('mag_out mag_in mag_drop slide_back slide_release bolt_open bolt_close bolt22_open bolt22_close pump shell_in cylinder_open cylinder_close cylinder_spin break_open break_close lever_cock belt_rattle cover_open cover_slam rocket_in charge_up dry_fire whoosh slap casing toast_pop twirl servo hitmarker cash combo_up tick footstep land'.split(' '));
 const NOOP: LoopHandle = { set() {}, stop() {} };
 
 interface Spot { gain: number; pan: number; lowpass: number; dist: number }
