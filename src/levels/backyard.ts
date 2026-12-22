@@ -1,6 +1,6 @@
 import type { LevelDef } from '../core/types';
 import { deg, speckle, Stage } from './kit';
-import { boardFence, bush, grass, hayBale, house, plankRail, powerLine, ridge, rock, stump, tree } from './scenery';
+import { boardFence, bush, duelingTree, gongFrame, grass, hayBale, house, plankRail, plateRack, powerLine, ridge, rock, stump, tree } from './scenery';
 
 const PLANKS = ['#c79a68', '#b98a58', '#d2a674', '#ad7f50'];
 
@@ -89,8 +89,11 @@ export const backyard: LevelDef = {
     }).solid(0.95, 1.18, 0.7, 0, 0, 0, 'metal').solid(0.5, 0.03, 0.4, 0.78, 0.815, 0, 'wood');
     q.put('propane_tank', -0.95, 0, 0.1); q.put('jar', 0.72, 0.848, 0.05); q.put('jar', 0.9, 0.848, -0.06, { v: 1 });
 
-    // ── the range: straight back from spawn, 10 to 27 m ──
-    f.put('target_steel', -2.1, 0, -3); f.put('target_paper', 1.9, 0, -5); f.put('target_spinner', -0.4, 0, -7.5); f.put('target_paper', -3.6, 0, -10); f.put('target_popup', 2.6, 0, -10.5); f.put('target_steel', 0.8, 0, -14); f.put('target_paper', -1.7, 0, -17.5); f.put('target_steel', 3.4, 0, -18.5);
+    // ── the steel: spread sideways so 8, 10, 11, 12 and 18 m all show at once, even on an upright phone, above the bottles ──
+    gongFrame(st.at(-2.05, 0, 0, deg(4)), 2.3, 2.2, [1, 2], 'SHOOT THE STEEL');
+    plateRack(st.at(1.95, 0, -2, deg(-3))); duelingTree(st.at(-0.15, 0, -3)); gongFrame(st.at(2.35, 0, -4.2, deg(-4)), 2.5, 2.6, [3, 4, 2]); gongFrame(st.at(5.1, 0, -10, deg(-10)), 2.4, 2.75, [2, 3, 1]);
+    // ── and the rest of the range, back to 27 m ──
+    f.put('target_paper', -7.4, 0, -10.6, { ry: 0.3 }); f.put('target_spinner', 0.7, 0, -7.5); f.put('target_paper', -3.8, 0, -9.5); f.put('target_popup', 2.4, 0, -11.5); f.put('target_steel', 0.8, 0, -14); f.put('target_paper', -1.7, 0, -17.5); f.put('target_steel', 3.4, 0, -18.5);
     for (const [x, z, r] of [[-3, -20.6, 0.06], [-1.65, -20.5, -0.05], [-0.3, -20.6, 0.02], [1.05, -20.55, 0.05], [2.4, -20.6, -0.04], [3.75, -20.5, 0.03]] as const) hayBale(st.at(x, 0, z, r));
     for (const [x, z] of [[-2.3, -20.6], [-0.95, -20.55], [0.4, -20.6], [1.75, -20.55], [3.05, -20.55]] as const) hayBale(st.at(x, 0.7, z));
     f.row([['pumpkin'], ['bottle_wine'], ['watermelon'], ['bottle_wine', 1], ['pumpkin']], 5, -2.3, 3.05, 1.403, -20.56);

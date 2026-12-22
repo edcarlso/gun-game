@@ -7,7 +7,9 @@ import { logo } from './logo';
 import { homeScreen, howScreen, levelsScreen } from './menu';
 import { pauseScreen, resultsScreen } from './runend';
 import { settingsScreen } from './settings';
-import { holdThumbs, warmUpcoming } from './thumbs';
+import { createSoundChip } from './sound';
+import { createRack } from './rack';
+import { holdThumbs, warmOwned, warmUpcoming } from './thumbs';
 import { createTouch } from './touch';
 import './base.css';
 import './screens.css';
@@ -17,8 +19,8 @@ const BASE: Partial<Record<GameState, ScreenId>> = { menu: 'home', paused: 'paus
 
 export function createUi(root: HTMLElement, game: GameApi): UiApi {
   setSfx((n) => game.audio.play(n));
-  const hud = createHud(game), feed = createFeed(game), touch = createTouch(game), bar = h('i'), lbl = h('p', 'ld-l'), mark = h('div', 'ld-logo'); mark.innerHTML = logo();
-  const loading = h('div', 'loading', mark, h('div', 'bar', bar), lbl), menus = h('div', 'menus'), play = h('div', 'play', hud.el, touch.el, feed.el), el = h('div', 'gg', play, menus, loading); play.hidden = menus.hidden = loading.hidden = true; root.append(el);
+  const hud = createHud(game), feed = createFeed(game), touch = createTouch(game), rack = createRack(game), bar = h('i'), lbl = h('p', 'ld-l'), mark = h('div', 'ld-logo'); mark.innerHTML = logo();
+  const loading = h('div', 'loading', mark, h('div', 'bar', bar), lbl), menus = h('div', 'menus'), play = h('div', 'play', hud.el, touch.el, feed.el, rack.el), el = h('div', 'gg', play, menus, loading); play.hidden = menus.hidden = loading.hidden = true; root.append(el, createSoundChip(game.audio));
   let stack: ScreenId[] = [], state: GameState = 'loading', cameFrom: ScreenId | null = null, wanted: ScreenId | null = null, stance = '', keys = false, touchOn = false, clicked = false;
 
   const nav: Nav & { levels(): void } = {
@@ -35,14 +37,14 @@ export function createUi(root: HTMLElement, game: GameApi): UiApi {
   const showTouch = () => { const v = game.input.touch || isCoarse(); if (v !== touchOn) { touchOn = v; play.classList.toggle('touchy', v); if (!v) touch.reset(); } };
 
   function setState(s: GameState, data?: Results) {
-    const top = stack[stack.length - 1]; if (top) screens[top].hide?.(); if (s === 'gunsmith') cameFrom = top ?? null; const was = state; state = s;
+    const top = stack[stack.length - 1]; if (top) screens[top].hide?.(); if (s === 'gunsmith') cameFrom = top ?? null; const was = state; state = s; rack.close(true);
     el.hidden = s === 'gunsmith'; loading.hidden = s !== 'loading'; play.hidden = s !== 'playing'; menus.hidden = !BASE[s]; holdThumbs(s === 'playing' || s === 'gunsmith'); stack = [];
     if (s === 'playing') {
       (document.activeElement as HTMLElement | null)?.blur?.(); if (isCoarse() && !document.pointerLockElement) game.input.touch = true; touch.reset(); touch.measure(); showTouch(); clicked = false; hud.start(); hud.needClick(false); if (was !== 'paused' && was !== 'gunsmith') { feed.clear(); hud.reset(); }
       return;
     }
     touch.reset(); if (s !== 'paused') feed.clear(); const base = BASE[s]; if (!base) return;
-    stack.push(base); const extra = s === 'menu' ? (wanted ?? (was === 'gunsmith' && cameFrom === 'guns' ? 'guns' : null)) : null; wanted = null; if (extra) stack.push(extra); open(stack[stack.length - 1]!, data); if (s !== 'paused') warmUpcoming(game.save.career);
+    stack.push(base); const extra = s === 'menu' ? (wanted ?? (was === 'gunsmith' && cameFrom === 'guns' ? 'guns' : null)) : null; wanted = null; if (extra) stack.push(extra); open(stack[stack.length - 1]!, data); if (s !== 'paused') { warmOwned(game.save.builds); warmUpcoming(game.save.career); }
   }
 
   // ── keyboard navigation ──
@@ -73,6 +75,6 @@ export function createUi(root: HTMLElement, game: GameApi): UiApi {
     hud(s: HudState) { hud.update(s); stance = s.stanceName; if (touchOn) touch.update(s); const n = performance.now(); if (n > nextCheck) { nextCheck = n + 200; showTouch(); hud.needClick(!touchOn && !clicked && !document.pointerLockElement); } },
     hit(k) { hud.hit(k); touch.hit(k === 'kill'); },
     pop(x, y, t, tier) { feed.pop(x, y, t, tier); if (tier === 3) touch.boom(); },
-    announce: feed.announce, unlock: feed.unlock,
+    announce: feed.announce, unlock: feed.unlock, rack() { touch.reset(); rack.show(); },
   };
 }

@@ -1,7 +1,7 @@
 import type { LevelDef } from '../core/types';
 import type { Surf } from '../core/sculpt';
 import { cracks, deg, speckle, Stage, type Frame } from './kit';
-import { bush, grass, pine, ridge, rock, sandbags } from './scenery';
+import { bush, gongFrame, grass, pine, plateRack, ridge, rock, sandbags } from './scenery';
 
 const OLIVE: Surf = ['matte', '#66704a'], OLIVE2: Surf = ['matte', '#59633f'], CONC: Surf = ['matte', '#a5a69c'], CONC2: Surf = ['matte', '#8e9088'], RUST: Surf = ['matte', '#8a5a3c'], WIRE: Surf = ['steel', '#9aa0a2'], YEL: Surf = ['paint', '#f2b81f'], BLK: Surf = ['matte', '#2a2c2a'];
 
@@ -69,6 +69,8 @@ export const armyDepot: LevelDef = {
     f.stack('barrel_fuel', 3, -10.4, 0, 14.6, { spread: 1.08, levels: 2 }); f.put('barrel_toxic', -8.6, 0, 14.9); f.put('barrel_toxic', -8.5, 0, 14); f.put('jerry_can', -11.9, 0, 15.4); f.put('jerry_can', -12.3, 0, 15.1, { ry: 1 });
     const pal = st.at(10, 0, 14.6, -0.3); pal.put('pallet', 0, 0, 0); pal.put('tnt_crate', -0.12, 0.153, 0, { ry: 0.1 }); pal.put('tnt_crate', -1.1, 0, 0.1, { ry: -0.2 }); pal.put('ammo_crate', 1.5, 0, 0.2); 
     for (const [x, z, v] of [[-3.4, 12, 0], [3.4, 12, 0], [-1.7, 6, 0], [1.7, 6, 0]] as const) f.put(z > 8 ? 'target_popup' : 'target_steel', x, 0, z, { v });
+
+    gongFrame(st.at(-2.7, 0, 16.6, deg(8)), 2.6, 2.3, [1, 4, 2]); plateRack(st.at(2.7, 0, 18, deg(-8)), 1.3);
 
     // ── the good stuff ──
     const heli = (x: number, z: number, r: number, v: number) => {

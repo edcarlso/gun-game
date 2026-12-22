@@ -7,7 +7,7 @@ import { buildDraw, buildFlourish, buildRack } from './moves';
 import { POSE_LEN, POSES, type Pose } from './poses';
 import { buildReload } from './reloads';
 import type { Stage } from './reloads/act';
-import { AKIMBO, aimEase, aimPose, holdFor, restPose, STANCE_NAMES, stancesFor, type Hold } from './stances';
+import { AKIMBO, aimEase, aimPose, holdFor, restPose, STANCE_NAMES, stancesFor, tuck, type Hold } from './stances';
 import type { Hand, Timeline } from './timeline';
 import { handQ, rot, X } from './xf';
 
@@ -26,6 +26,7 @@ class Side {
 }
 
 export class ViewModel implements ViewModelApi {
+  private size = 1; private pivot = new THREE.Vector3(); peek = false; shrink = 1;
   readonly object = new THREE.Group(); stance: StanceId = 'classic'; aim01 = 0;
   private readonly sides = { right: new Side('right'), left: new Side('left') };
   private tl: Timeline | null = null; private loaded: ((i: number) => void) | null = null; private done: (() => void) | null = null; private pending = new Set<number>();
@@ -61,15 +62,16 @@ export class ViewModel implements ViewModelApi {
   private legal(s: StanceId, left: BuiltGun | null): StanceId { return AKIMBO.has(s) && !left ? 'classic' : s; }
   private infos(): [GunInfo | null, GunInfo | null] { return [this.sides.right.info, this.sides.left.info]; }
   private layout() {
+    const main = this.sides.right.gun; this.peek = !!main && !main.optics[0]?.overlay && main.weapons.filter((w) => !w.def.underslung).length > 1;
     this.kx = this.aspect < 1 ? clamp(0.36 + this.aspect * 0.4, 0.42, 0.76) : clamp(this.aspect / 1.6, 0.78, 1.1);
     for (const h of SIDES) {
       const s = this.sides[h], root = this.sides.right.gun; if (!root) continue; s.hold = holdFor(this.stance, (s.gun ?? root).size);
-      if (s.info) { restPose(s.info, s.hold, h === 'left', this.aspect, s.rest); aimPose(s.info, this.stance, s.rest, h === 'left', this.aspect, s.aim); }
+      if (s.info) { restPose(s.info, s.hold, h === 'left', this.aspect, s.rest, !!this.sides.left.gun); aimPose(s.info, this.stance, s.rest, h === 'left', this.aspect, s.aim); if (this.peek) s.aim.copy(s.rest); if (h === 'right') this.size = tuck(s.info, s.hold, s.rest, this.aspect, !!this.sides.left.gun, this.pivot); }
       const own = h === 'right' || !!s.gun, sh = (own ? s.hold.shoulder : s.hold.offShoulder) ?? [0.23, -0.3, 0.1], po = (own ? s.hold.pole : s.hold.offPole) ?? [0.55, -1, 0.15];
       s.arm.shoulder.set(Math.abs(sh[0]) * s.m * lerp(1, this.kx, 0.6), sh[1], sh[2]); s.arm.pole.set(Math.abs(po[0]) * s.m, po[1], po[2]);
     }
   }
-  private resetObject() { this.object.position.set(0, 0, 0); this.object.quaternion.identity(); }
+  private resetObject() { this.object.position.set(0, 0, 0); this.object.quaternion.identity(); this.object.scale.setScalar(1); }
   /** Freeze what is on screen and melt into whatever comes next. */
   private hold(rate = 7) { for (const h of SIDES) { const s = this.sides[h]; s.carry.copy(s.cur); s.carryK = 1; s.carryRate = rate; s.hCarry.copy(s.hCur); s.poseCarry.set(s.arm.pose); s.hCarryK = 1; } }
 
@@ -128,7 +130,7 @@ export class ViewModel implements ViewModelApi {
   private gunHome(s: Side, time: number, E: number, free: number, heavy: number, dt: number) {
     if (!s.gun || !s.info) return; const m = s.m, h = s.home, F = s.hold.f, tl = this.tl; h.mix(s.rest, s.aim, E);
     // Sprint: pistols tip up by the shoulder, long guns swing across the chest.
-    const sp = this.sprint * (this.stance === 'overhead' ? 0.3 : 1); if (sp > 0.001) { const side = !(s.gun.size === 'handgun') && (this.stance === 'gangsta' || this.stance === 'gangsta_x2'), hand = side || s.gun.size === 'handgun' || AKIMBO.has(this.stance); h.p.x += (hand ? 0.02 : -0.03) * m * sp * this.kx; h.p.y += (side ? -0.08 : hand ? -0.03 : -0.055) * sp; h.p.z += (hand ? 0.05 : 0.02) * sp; h.q.multiply(rot((side ? 0.12 : hand ? 0.55 : -0.3) * sp, (side ? -0.24 : hand ? 0.15 : 0.62) * m * sp, (hand ? 0.1 : 0.25) * m * sp, _q)); }
+    const sp = this.sprint * (this.stance === 'overhead' ? 0.3 : 1); if (sp > 0.001) { const pistol = s.gun.size === 'handgun', side = (this.stance === 'gangsta' || this.stance === 'gangsta_x2'), hand = side || pistol || AKIMBO.has(this.stance); h.p.x += (side && pistol ? 0.035 : hand ? 0.02 : -0.03) * m * sp * this.kx; h.p.y += (side ? -0.08 : hand ? -0.03 : -0.055) * sp; h.p.z += (hand ? 0.05 : 0.02) * sp; h.q.multiply(rot((side ? (pistol ? -0.05 : 0.12) : hand ? 0.55 : -0.3) * sp, (side ? (pistol ? -0.4 : -0.24) : hand ? 0.15 : 0.62) * m * sp, (hand ? 0.1 : 0.25) * m * sp, _q)); }
     // Look lag and swagger pivot about the grip.
     _q2.setFromEuler(_e.set(-this.lagY.value * 0.7 * free - this.air * 0.8, this.lagX.value * 0.8 * free, this.lagX.value * 0.5 * free, 'YXZ')); h.q.premultiply(_q2);
     h.p.x -= this.lagX.value * 0.09 * free; h.p.y += (this.lagY.value * 0.06 + this.air * 0.35 + this.drop.value * (0.5 + heavy)) * lerp(1, 0.35, E);
@@ -174,6 +176,8 @@ export class ViewModel implements ViewModelApi {
     const o = this.object, b = this.bob * free, w = this.walk, r = this.rattle * lerp(1, 0.4, 1 - free), t = f.time, br = free;
     o.position.set(Math.sin(w) * 0.011 * b * this.kx + wob(t, 71, 97, 53) * 0.011 * r, -Math.abs(Math.cos(w)) * 0.012 * b + 0.006 * b + Math.sin(t * 1.55) * 0.0022 * br + wob(t, 83, 61, 109) * 0.011 * r, wob(t, 67, 101, 47) * 0.012 * r + this.sprint * Math.sin(w * 2) * 0.006);
     o.rotation.set(Math.sin(t * 1.55 + 0.6) * 0.0028 * br + Math.sin(w * 2) * 0.006 * b + wob(t, 77, 59, 113) * 0.016 * r, Math.sin(w) * 0.008 * b + Math.sin(t * 0.8) * 0.002 * br, Math.sin(w) * 0.016 * b * (1 + this.sprint) + wob(t, 63, 91, 37) * 0.022 * r);
+    // Contraptions live tucked into the corner; aiming one tucks it further, unless its scope takes over the picture.
+    const E = aimEase(this.aimT), k = (this.shrink = this.peek ? this.size * lerp(1, 0.8, E) : lerp(this.size, 1, E)); if (k < 1) { o.scale.setScalar(k); o.position.multiplyScalar(k).addScaledVector(this.pivot, 1 - k); }
   }
 }
 const _e = new THREE.Euler();

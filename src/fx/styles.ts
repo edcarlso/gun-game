@@ -42,9 +42,15 @@ export const ST = {
   gas: style({ n: 3, spr: SPR.puff, s0: 0.4, s1: 1.5, grow: 0.7, c0: [0.85, 0.95, 1.05], heat: -1, a: 0.8, fin: 0.05, fout: 0.1, dis: 0.5, drag: 1.8, spin: 2 }),
   steam: style({ n: 3, spr: SPR.puff, s0: 0.4, s1: 1.7, grow: 0.6, heat: -1, a: 0.6, fin: 0.1, fout: 0.15, dis: 0.5, drag: 1.6, g: 1.6, spin: 1 }),
   toxic: style({ n: 3, spr: SPR.puff, s0: 0.45, s1: 1.4, grow: 0.4, c0: [0.17, 0.72, 0.02], c1: [0.1, 0.48, 0.02], a: 0.82, add: 0.05, fin: 0.03, fout: 0.3, dis: 0.5, drag: 2, g: 0.35, spin: 0.9, turb: 0.6 }),
-  // big slow nuke cloud
-  nukeCap: style({ n: 3, spr: SPR.puff, s0: 0.55, s1: 1.25, grow: 0.5, c0: [0.2, 0.13, 0.1], c1: [0.42, 0.34, 0.3], a: 0.98, add: 0.2, heat: 1.3, cool: 0.7, dis: 0.4, fin: 0.02, fout: 0.72, drag: 0.85, spin: 0.35 }),
-  nukeDust: style({ n: 3, spr: SPR.puff, s0: 0.5, s1: 1.5, grow: 0.5, a: 0.8, fin: 0.03, fout: 0.4, dis: 0.5, drag: 1.1, spin: 0.4 }),
+  // what a mushroom cloud sheds (its body is a mesh: nuke.ts)
+  nukeRing: style({ spr: SPR.ring, s0: 0.06, s1: 1, grow: 0.5, c0: [1.1, 1.1, 1.1], c1: [0.5, 0.5, 0.5], add: 0.6, a: 0.75, fout: 0, flat: true }),
+  nukeWall: style({ n: 3, spr: SPR.puff, s0: 0.45, s1: 1.7, grow: 0.5, heat: -1, a: 0.9, fout: 0.15, dis: 0.5, drag: 1.7, spin: 0.7 }),
+  nukeBase: style({ n: 3, spr: SPR.puff, s0: 0.55, s1: 1.3, grow: 0.6, heat: -1, a: 0.85, fin: 0.18, fout: 0.4, dis: 0.45, drag: 0.35, spin: 0.5 }),
+  nukeWisp: style({ n: 3, spr: SPR.puff, s0: 0.6, s1: 1.4, grow: 0.7, heat: -1, a: 0.5, fin: 0.3, fout: 0.4, dis: 0.5, drag: 0.3, spin: 0.5 }),
+  nukeWispHot: style({ n: 3, spr: SPR.puff, s0: 0.6, s1: 1.3, grow: 0.7, c0: [0.2, 0.15, 0.12], c1: [0.36, 0.3, 0.26], a: 0.7, add: 0.2, heat: 0.85, cool: 0.8, fin: 0.25, fout: 0.4, dis: 0.6, drag: 0.3, spin: 0.6 }),
+  nukeSuck: style({ n: 3, spr: SPR.puff, s0: 0.9, s1: 1, heat: -1, a: 0.6, fin: 0.3, fout: 0.5, dis: 0.4, g: 2.6, drag: 0.4, spin: 1.2 }),
+  nukeEmber: style({ spr: SPR.dot, s0: 1, s1: 0.5, c0: [3.2, 1.7, 0.45], c1: [2.2, 0.4, 0.05], add: 1, g: -1.7, drag: 0.55, turb: 7, twinkle: 0.5, fin: 0.05, fout: 0.7, floor: 1 }),
+  nukeAsh: style({ spr: SPR.chip, a: 0.9, g: -0.5, drag: 0.7, turb: 2.4, floor: 1, spin: 4, fin: 0.12, fout: 0.8 }),
   // liquids and goo
   drop: style({ spr: SPR.drop, s0: 1, s1: 0.75, a: 0.95, g: -12, drag: 0.4, stretch: 0.011, floor: 2, fout: 0.8, die: style({ spr: SPR.ring, s0: 0.5, s1: 2.6, grow: 0.6, a: 0.4, flat: true, fout: 0 }) }),
   splash: style({ spr: SPR.splash, s0: 0.4, s1: 1.15, grow: 0.45, a: 0.8, fout: 0.25, g: -2 }),

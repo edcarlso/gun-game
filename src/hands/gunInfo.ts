@@ -90,6 +90,18 @@ export class GunInfo {
     this.root.traverseVisible((n) => { const me = n as THREE.Mesh; if (!me.isMesh) return; m.multiplyMatrices(inv, me.matrixWorld); const p = me.geometry.attributes.position!; for (; c < p.count; c += step) { _v.fromBufferAttribute(p, c).applyMatrix4(m); pts.push(_v.x, _v.y, _v.z); } c -= p.count; });
     this.samples = new Float32Array(pts);
   }
+  private _skin: { p: Float32Array; area: number } | null = null;
+  /** Points spread evenly over the visible surface, root space, plus the total area. Costs a pass over every triangle, so only contraptions ask for it. */
+  get skin() {
+    if (this._skin) return this._skin; this.root.updateWorldMatrix(true, true); const inv = new THREE.Matrix4().copy(this.root.matrixWorld).invert(), m = new THREE.Matrix4(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), tris: number[] = []; let area = 0;
+    this.root.traverseVisible((n) => {
+      const me = n as THREE.Mesh; if (!me.isMesh || me.name === 'baked') return; m.multiplyMatrices(inv, me.matrixWorld); const p = me.geometry.attributes.position!, ix = me.geometry.index, k = ix ? ix.count : p.count;
+      for (let i = 0; i < k; i += 3) { a.fromBufferAttribute(p, ix ? ix.getX(i) : i).applyMatrix4(m); b.fromBufferAttribute(p, ix ? ix.getX(i + 1) : i + 1).applyMatrix4(m); c.fromBufferAttribute(p, ix ? ix.getX(i + 2) : i + 2).applyMatrix4(m); const s = d.subVectors(b, a).cross(_v.subVectors(c, a)).length() / 2; area += s; tris.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, s); }
+    });
+    const N = 1800, each = area / N, out: number[] = []; let acc = each * 0.5, j = 0;
+    for (let i = 0; i < tris.length; i += 10) for (acc += tris[i + 9]!; acc >= each; acc -= each) { let u = (j * 0.7548777) % 1, w = (j++ * 0.5698403) % 1; if (u + w > 1) { u = 1 - u; w = 1 - w; } for (let k = 0; k < 3; k++) out.push(tris[i + k]! + (tris[i + 3 + k]! - tris[i + k]!) * u + (tris[i + 6 + k]! - tris[i + k]!) * w); }
+    return (this._skin = { p: new Float32Array(out), area });
+  }
   private hit(p: THREE.Vector3, d: THREE.Vector3, far: number) {
     this.root.updateWorldMatrix(true, false); _ray.set(_v.copy(p).applyMatrix4(this.root.matrixWorld), d.clone().transformDirection(this.root.matrixWorld)); _ray.far = far; _ray.near = 0;
     const h = _ray.intersectObject(this.root, true).find((x) => { for (let o: THREE.Object3D | null = x.object; o && o !== this.root; o = o.parent) if (!o.visible) return false; return true; }); return h ? h.distance : far;

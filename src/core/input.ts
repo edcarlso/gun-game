@@ -1,6 +1,6 @@
 import type { InputState } from './types';
 
-export const makeInput = (): InputState => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, fire: false, alt: false, aim: false, jump: false, sprint: false, queue: [], touch: false });
+export const makeInput = (): InputState => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, fire: false, alt: false, aim: false, sprint: false, queue: [], touch: false });
 
 /** Keyboard + mouse. Touch lives in ui/. `active` gates gameplay input so menus stay clickable. */
 export class DesktopInput {
@@ -36,7 +36,7 @@ export class DesktopInput {
     try { const p = this.el.requestPointerLock?.() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* unsupported: drag-look still works */ }
   }
   unlock() { if (this.locked) document.exitPointerLock(); }
-  reset() { this.keys.clear(); const s = this.s; s.moveX = s.moveY = 0; s.fire = s.alt = s.aim = s.jump = s.sprint = false; this.dragging = false; }
+  reset() { this.keys.clear(); const s = this.s; s.moveX = s.moveY = 0; s.fire = s.alt = s.aim = s.sprint = false; this.dragging = false; }
   private key = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null;
     if (t && /INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
@@ -47,13 +47,13 @@ export class DesktopInput {
       const q = this.s.queue;
       if (c === 'KeyR') q.push('reload'); else if (c === 'KeyQ') q.push('prev'); else if (c === 'KeyE') q.push('next');
       else if (c === 'KeyV' || c === 'KeyC') q.push('stance'); else if (c === 'KeyF') q.push('flourish'); else if (c === 'KeyX') q.push('firegroup');
-      else if (c === 'KeyP' || c === 'Escape') q.push('pause'); else if (c === 'KeyG' || c === 'Tab') q.push('gunsmith');
+      else if (c === 'KeyP' || c === 'Escape') q.push('pause'); else if (c === 'KeyG') q.push('gunsmith'); else if (c === 'Tab' || c === 'KeyB') q.push('guns');
       else if (/^Digit[1-9]$/.test(c)) q.push({ slot: +c[5]! - 1 });
     }
     down ? this.keys.add(c) : this.keys.delete(c);
     const k = (...n: string[]) => (n.some((x) => this.keys.has(x)) ? 1 : 0), s = this.s;
     s.moveX = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); s.moveY = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown');
-    s.jump = !!k('Space'); if (c === 'KeyT') s.alt = down; s.sprint = !!k('ShiftLeft', 'ShiftRight');
+    if (c === 'KeyT') s.alt = down; s.sprint = !!k('ShiftLeft', 'ShiftRight');
     if (down) s.touch = false;
   };
 }

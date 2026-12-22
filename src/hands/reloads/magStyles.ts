@@ -85,7 +85,7 @@ export { inGrip };
 /** Bolt guns that feed from a box: open, swap, close. */
 export const BOLT_MAG: Style[] = [
   { name: 'COLD BORE', dur: 1.9, ok: (a) => a.w.has('mag'), run(a) {
-    const g = new Mag(a); a.gun(0.18, work(a, -0.01, 0.01), [0.28, 0.32, -0.4], { ease: 'outCubic' }); workBolt(a, 0.2, 0.42, true, false); const old = g.pull(0.3, 0.42); g.toss(old, 0.5, [-1.5, 1.2, 0.2], [4, 9, 6]); a.below(0.68); g.carry(g.insert(0.68, 0.9, 1.04), 0.68); g.slap(1.12, 1.18); a.gun(1.2, work(a), [0.2, 0.24, -0.1]); workBolt(a, 1.22, 0.42, false, true); a.handHome('o', 1.5); a.handHome('m', 1.62); a.gunHome(1.8);
+    const g = new Mag(a); a.gun(0.18, work(a, a.st.portrait ? -0.1 : -0.01, 0.01, a.st.portrait ? -0.08 : 0), [0.28, a.st.portrait ? 0.2 : 0.32, -0.4], { ease: 'outCubic' }); workBolt(a, 0.2, 0.42, true, false); const old = g.pull(0.3, 0.42); g.toss(old, 0.5, [-1.5, 1.2, 0.2], [4, 9, 6]); a.below(0.68); g.carry(g.insert(0.68, 0.9, 1.04), 0.68); g.slap(1.12, 1.18); a.gun(1.2, work(a), [0.2, 0.24, -0.1]); workBolt(a, 1.22, 0.42, false, true); a.handHome('o', 1.5); a.handHome('m', 1.62); a.gunHome(1.8);
   } },
   { name: 'OVER THE SHOULDER', dur: 1.95, ok: (a) => a.w.has('mag'), run(a) { // old mag flicked out by the bolt hand's momentum; the new one drops in from above and gets palmed
     const g = new Mag(a), m = g.make(); a.gun(0.2, work(a, 0.0, 0.0), [0.3, 0.35, 1.0], { ease: 'outBack' }); g.eject(0.22, [-1.6, 1.9, 1.4], [9, 3, 7]); a.sfx(0.22, 'whoosh'); a.below(0.28); g.carry(m, 0.28); a.hand('o', 0.5, a.cam('o', [-0.14, -0.08, -0.36], [0.4, 0.3, -0.85], [0.7, 0.7, 0.1]), g.pose); const up = a.cam('o', [-0.12, 0.0, -0.36], [0.4, 0.5, -0.75], [0.6, 0.8, 0.0]); a.hand('o', 0.6, up, 'open', { ease: 'outQuad' }); g.carry(m, 0.58);

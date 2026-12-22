@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { BurstKind, HitInfo, MaterialKind, Prop, PropDef, SfxName, WorldApi } from '../../core/types';
 import type { PropId } from '../../core/catalog';
 import { clamp, pick, rand } from '../../core/math';
+import { FUSED, FUSED_DEAD } from './fuse';
 
 const _v = new THREE.Vector3();
 /** Local prop-space point to world. */
@@ -71,7 +72,7 @@ export const chance = (p: number) => Math.random() < p;
 export { pick, rand };
 /** The dead machine falls over: lights out, whole body becomes one tumbling chunk. */
 export function topple(p: Prop, h: HitInfo, w: WorldApi, mass: number, life = 9) {
-  const o = detach(p); if (!o) return; o.traverse((c) => { if (c.name === 'art_glow') c.visible = false; });
+  const o = detach(p); if (!o) return; o.traverse((c) => { const m = c as THREE.Mesh; if (m.material === FUSED) m.material = FUSED_DEAD; });
   const blast = h.source === 'blast' ? 2.2 : 1, a = Math.atan2(h.dir.x, h.dir.z), k = 1.7 * blast;
   w.debris(o, { vel: new THREE.Vector3(h.dir.x * k, 1.6 * blast, h.dir.z * k), spin: new THREE.Vector3(Math.cos(a) * 2.1 * blast, rand(-0.8, 0.8), -Math.sin(a) * 2.1 * blast), mass, life, trail: blast > 1 ? 'smoke' : undefined });
   w.after(0.75, () => w.audio.play('thud', { pos: p.pos, gain: 1, pitch: 0.75 }));

@@ -208,6 +208,7 @@ export class Gun {
   private rig: Partial<Record<RigNode, THREE.Object3D>> = {};
   private anchors: Partial<Record<HandAnchor, THREE.Object3D>> = {};
   private muzzles: THREE.Object3D[] = [];
+  private rear?: Sculpt;
   private ej?: THREE.Object3D;
   private pivots = new Map<THREE.Object3D, THREE.Vector3>();
   constructor(private c: PartBuildCtx, id: string) { this.group.name = id; this.body = c.sculpt('body'); this.pivots.set(this.group, new THREE.Vector3()); }
@@ -223,6 +224,8 @@ export class Gun {
   }
   /** Default stock; hidden when a stock attachment is fitted. */
   stock(make: (s: Sculpt) => void) { const s = this.c.sculpt('stock0'); make(s); this.group.add(s.build()); return this; }
+  /** Rear sight; folds away when an optic takes its rail. */
+  irons(make: (s: Sculpt) => void) { make(this.rear ??= this.c.sculpt('irons0')); return this; }
   /** Numbered rounds r0, r1.. disappear in firing order. */
   rounds(parent: RigNode, at: readonly V3[], make: (s: Sculpt, i: number) => void) {
     const host = this.rig[parent]!, piv = this.pivots.get(host)!;
@@ -240,7 +243,7 @@ export class Gun {
     m.name = 'belt'; m.castShadow = true; host.add(m); return this;
   }
   done(meta: GunMeta): BuiltPart {
-    this.group.add(this.body.build()); this.group.userData.gun = meta;
+    this.group.add(this.body.build()); if (this.rear) this.group.add(this.rear.build()); this.group.userData.gun = meta;
     return { group: this.group, rig: this.rig, anchors: this.anchors, muzzles: this.muzzles, ejector: this.ej };
   }
 }

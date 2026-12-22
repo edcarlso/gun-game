@@ -77,6 +77,8 @@ function pump() {
     cache.set(j.key, c); if (cache.size > 120) cache.delete(cache.keys().next().value!); for (const f of j.cbs) f(c); pump();
   }, 24);
 }
+/** Pictures of everything owned, made while a menu is up so the rack opens complete. */
+export function warmOwned(l: readonly GunBuild[]) { for (const b of l) portrait(b, () => {}); }
 export const stockBuild = (id: WeaponId): GunBuild => ({ id: `stock:${id}`, name: id, tree: { part: id }, finish: 'stock', stance: 'auto' });
 /** An <img> that fills itself in when the portrait is ready. */
 export function gunImg(b: GunBuild, cls = ''): HTMLImageElement {

@@ -1,6 +1,7 @@
 /** Hand-drawn 24x24 icons. Filled with currentColor; class "s" paths are stroked instead. */
 const P = {
   play: '<path d="M6 3l15 9-15 9z"/>',
+  x: '<path d="M5 2l7 7 7-7 3 3-7 7 7 7-3 3-7-7-7 7-3-3 7-7-7-7z"/>',
   back: '<path d="M14 3v6h8v6h-8v6L2 12z"/>',
   gun: '<path d="M2 6h19l1 2v4h-9l-1 3H9l-2 6H2l2-9H2z"/>',
   wrench: '<path d="M21 6.5l-3.7 3.7-3.5-3.5L17.5 3A6 6 0 0 0 10 10.5L2.5 18 6 21.5 13.5 14A6 6 0 0 0 21 6.5z"/>',
@@ -11,7 +12,6 @@ const P = {
   full: '<path d="M3 3h7v3H6v4H3zM14 3h7v7h-3V6h-4zM3 14h3v4h4v3H3zM18 14h3v7h-7v-3h4z"/>',
   pause: '<path d="M5 3h5v18H5zM14 3h5v18h-5z"/>',
   reload: '<path d="M12 3a9 9 0 0 1 7.5 4L22 4.5V12h-7.5l2.7-2.7A6 6 0 1 0 17.7 14l2.9.9A9 9 0 1 1 12 3z"/>',
-  jump: '<path d="M12 2l8 9h-5v6H9v-6H4zM5 19h14v3H5z"/>',
   aim: '<path fill-rule="evenodd" d="M10.7 1h2.6v3.1a8 8 0 0 1 6.6 6.6H23v2.6h-3.1a8 8 0 0 1-6.6 6.6V23h-2.6v-3.1a8 8 0 0 1-6.6-6.6H1v-2.6h3.1a8 8 0 0 1 6.6-6.6zM12 6.6a5.4 5.4 0 1 0 0 10.8 5.4 5.4 0 0 0 0-10.8zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/>',
   swap: '<path d="M15 2l7 5-7 5V9H3V5h12zM9 12v3h12v4H9v3l-7-5z"/>',
   hand: '<path d="M7 11V4.5a1.5 1.5 0 0 1 3 0V10h.7V2.5a1.5 1.5 0 0 1 3 0V10h.7V3.7a1.5 1.5 0 0 1 3 0V11h.6V6.5a1.5 1.5 0 0 1 3 0V15c0 4.5-2.5 7-6.5 7-3.5 0-5-1.5-6.5-4L3.2 13c-.8-1.5 1-2.8 2.2-1.6z"/>',
@@ -27,6 +27,7 @@ const P = {
   share: '<path d="M12 1l5 5-2 2-1.5-1.5V15h-3V6.5L9 8 7 6zM4 10h4v3H7v7h10v-7h-1v-3h4v13H4z"/>',
   restart: '<path d="M4 3h3.5v4A9 9 0 1 1 3 14h3.5A5.5 5.5 0 1 0 10 8.7V13L3.5 8z"/>',
   flag: '<path d="M4 1h3v2h14l-4 5 4 5H7v10H4z"/>',
+  sound: '<path d="M2 8.5h4.5L13 3v18l-6.5-5.5H2z"/><path fill="none" stroke="currentColor" stroke-width="2.4" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9.2 9.2 0 0 1 0 13"/>',
   bin: '<path d="M8 1h8v3h6v3H2V4h6zM4 8.5h16L18.5 23h-13z"/>',
 } as const;
 export type IconName = keyof typeof P;

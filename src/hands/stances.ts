@@ -36,10 +36,10 @@ export function holdFor(st: StanceId, s: S): Hold {
   const hand = s === 'handgun';
   switch (st) {
     case 'gangsta': return { p: hand ? [0.15, -0.075, -0.5] : [0.2, -0.1, -0.46], roll: 1.38, pitch: 0.05, converge: 4, away: [0.55, -1], support: 'none', f: F(0.7, 0.8, 1.6, 0, 1), shoulder: [0.3, -0.12, 0.1], pole: [1, -0.15, 0.2] };
-    case 'car': return { p: [0.045, -0.105, -0.3], roll: 0.62, yaw: 0.05, converge: 3, away: [0.1, -1], support: 'wrap', f: F(0.55, 1.2, 0.4), shoulder: [0.27, -0.16, 0.05], pole: [1, 0.05, 0.3], offShoulder: [-0.25, -0.2, 0.05], offPole: [-1, -0.1, 0.2] };
+    case 'car': return { p: [0.045, -0.105, -0.3], roll: 0.62, yaw: 0.05, converge: 3, away: [0.1, -1], support: 'wrap', f: F(0.55, 1.2, 0.4), shoulder: [0.27, -0.16, 0.05], pole: [1, -0.4, 0.3], offShoulder: [-0.25, -0.2, 0.05], offPole: [-1, -0.1, 0.2] };
     case 'teacup': return { p: [0.06, -0.12, -0.42], roll: 0.03, converge: 6, away: [0.2, -1], support: 'teacup', f: F(1.35, 0.8, 0.3) };
     case 'upside_down': return { p: [0.105, -0.085, -0.43], roll: Math.PI - 0.12, converge: 4, away: [0.3, -1], support: 'none', flip: true, f: F(-1.1, 0.9, 0.8, 0, 0.6), shoulder: [0.27, -0.2, 0.1], pole: [1, -0.4, 0.2] };
-    case 'overhead': return { p: pickS(s, [0.05, 0.12, -0.44], [0.1, 0.13, -0.46], [0.12, 0.2, -0.56], [0.14, 0.17, -0.46]), roll: 0.12, converge: 2.6, away: [0.15, 1], support: hand ? 'wrap' : 'raw', f: F(1.4, 0.9, 0.9, 0.4, 0.7), shoulder: [0.36, 0.02, 0.05], pole: [1, 0.55, 0.1], offShoulder: [-0.34, 0.02, 0.05], offPole: [-1, 0.55, 0.1] };
+    case 'overhead': return { p: pickS(s, [0.05, 0.12, -0.44], [0.1, 0.13, -0.46], [0.12, 0.2, -0.56], [0.14, 0.17, -0.46]), roll: 0.12, converge: 2.6, away: [0.15, 1], support: hand ? 'wrap' : 'raw', f: F(1.4, 0.9, 0.9, 0.4, 0.7), shoulder: [0.36, 0.02, 0.05], pole: [1, 0.55, 0.1], offShoulder: [-0.34, 0.34, 0.05], offPole: [-1, 0.9, 0.1] };
     case 'commando': return { p: pickS(s, [0.19, -0.17, -0.42], [0.2, -0.185, -0.45], [0.23, -0.235, -0.56], [0.24, -0.22, -0.5]), roll: 0.1, converge: 2.2, away: [0.55, -1], support: 'none', f: F(0.5, 1.1, 0.5, 1), shoulder: [0.3, -0.35, 0.16], pole: [0.8, -0.6, 0.5] };
     case 'one_hand_long': return { p: pickS(s, [0.15, -0.14, -0.5], [0.16, -0.165, -0.54], [0.2, -0.24, -0.58], [0.2, -0.2, -0.5]), roll: 0.22, converge: 4, away: [0.35, -1], support: 'none', f: F(1.6, 0.9, 0.9, 0.2, 1), pole: [0.9, -0.7, 0.1] };
     case 'c_clamp': return { p: [0.095, -0.145, -0.33], roll: 0.05, converge: 6, away: [0.3, -1], support: 'c_clamp', f: F(0.45, 0.9, 0.2), offPole: [-1, -0.35, 0.1] };
@@ -59,12 +59,60 @@ function blocks(info: GunInfo, x: X, rx: number, ry: number, up: boolean) {
     if (Math.abs(px) < 1.2 && (up ? py < 0.5 : py > -0.5) && Math.abs(py) < 5) return true;
   } return false;
 }
+/** Several guns in one, or a box the size of a microwave: the plain fitter would park the player's face inside it. */
+const hulking = (info: GunInfo) => info.gun.weapons.filter((w) => !w.def.underslung).length > 1 || info.gun.bounds.max.x > 0.13;
+const GRID = 14, _cells = new Float32Array(GRID * GRID);
+/**
+ * How badly a contraption sits on screen: crosshair covered, view swamped (or empty), or the good parts out of frame.
+ * `half` is the sign of x this gun should keep to when there is another one in the other hand.
+ * Samples are spread evenly over the surface, so area / depth² estimates how much of the picture each one hides.
+ */
+function discomfort(info: GunInfo, x: X, rx: number, ry: number, half: number) {
+  const { p: s, area } = info.skin, n = s.length / 3, cell = (4 * rx * ry) / (GRID * GRID), unit = area / n / 3 / cell; let mid = 0, near = 0, lost = 0, nose = 0, over = 0, ray = 0; const each = (area / n) * 0.8, bubble = Math.max(0.02, each * 2); _cells.fill(0);
+  for (let i = 0; i < s.length; i += 3) {
+    _v.set(s[i]!, s[i + 1]!, s[i + 2]!).applyQuaternion(x.q).add(x.p); const d = -_v.z; if (d > -0.04 && _v.lengthSq() < bubble) nose += 0.4; if (d < 0.03) { lost++; continue; } if (d < 0.7 && _v.x * _v.x + _v.y * _v.y < each) ray = 1; const px = _v.x / d, py = _v.y / d; if (px * half < 0) over++; const hide = unit / Math.max(0.002, d * d);
+    if (d < 0.24 && Math.abs(px) < rx * 1.4 && Math.abs(py) < ry * 1.4) near += hide * (1 - d / 0.24);
+    if (Math.abs(px) >= rx || Math.abs(py) >= ry) { lost++; continue; }
+    const c = Math.floor((px / rx + 1) * GRID / 2) * GRID + Math.floor((py / ry + 1) * GRID / 2); _cells[c]! += hide; const e = (px * px) / 0.019 + (py * py) / 0.009; if (e < 1) mid += hide * (e < 0.35 ? 3 : 1);
+  }
+  let cover = 0; for (let i = 0; i < _cells.length; i++) cover += Math.min(1, _cells[i]!); cover /= _cells.length;
+  return ray * 1.5 + Math.min(4, nose) + Math.min(6, mid * 0.8) + (over / n) * 2.5 + Math.max(0, cover - 0.42) * 4 + Math.max(0, 0.3 - cover) * 4 + Math.min(3, (near / _cells.length) * 5) + (lost / n) * 0.8;
+}
+/** Contraptions get a small search for the arm position that shows them off. */
+function bigPose(info: GunInfo, h: Hold, m: number, port: boolean, aspect: number, kx: number, far: number, pair: boolean, out: X) {
+  const ry = port ? 0.625 : 0.52, rx = ry * aspect, up = h.away[1] > 0 ? 1 : -1, side = Math.sign(h.away[0]) || 1, t = new X(); let best = 1e9;
+  for (let ix = -2; ix < 6; ix++) for (let iy = 0; iy < 7; iy++) for (let iz = 0; iz < 4; iz++) {
+    const dx = ix * (port ? 0.05 : 0.07), dy = iy * 0.065, dz = iz * 0.09; t.p.set((h.p[0] * kx + dx * side) * m, h.p[1] + dy * up, h.p[2] - dz); aimAt(t, h, m, far);
+    const c = discomfort(info, t, rx, ry, pair ? m * side : 0) + Math.abs(dx) * 0.35 + dy * 0.6 + dz * 0.5; if (c < best) { best = c; out.copy(t); }
+  }
+  return out;
+}
+const _P = new THREE.Vector3();
+/**
+ * A contraption is shrunk toward a point just off the bottom edge until it leaves most of the picture free. Everything already below
+ * the edge (sleeves, stocks) stays below it, and the muzzles still point at the crosshair.
+ * Returns the scale; `pivot` gets the point.
+ */
+export function tuck(info: GunInfo, h: Hold, rest: X, aspect: number, pair: boolean, pivot: THREE.Vector3): number {
+  const port = aspect < 1, ry = port ? 0.625 : 0.52, rx = ry * aspect, up = h.away[1] > 0 ? 1 : -1, many = info.gun.weapons.filter((w) => !w.def.underslung).length > 1;
+  pivot.set(pair ? 0 : (Math.sign(rest.p.x) || 1) * rx * 0.5 * (port ? 0.45 : 0.62), up * (ry * 0.5 + 0.02), -0.5); if (!hulking(info)) return 1;
+  const most = (many ? (port ? 0.17 : 0.15) : 0.2) / (pair ? 2 : 1), { p: s, area } = info.skin, n = s.length / 3, unit = area / n / 3 / ((4 * rx * ry) / (GRID * GRID)); let k = 1;
+  for (; k > 0.26; k -= 0.03) {
+    _cells.fill(0); let cover = 0, sight = 0;
+    for (let i = 0; i < s.length; i += 3) { _v.set(s[i]!, s[i + 1]!, s[i + 2]!).applyQuaternion(rest.q).add(rest.p); _v.lerpVectors(pivot, _P.copy(_v), k); const d = -_v.z; if (d < 0.03) continue; const px = _v.x / d, py = _v.y / d; if (Math.abs(px) >= rx || Math.abs(py) >= ry) continue; if (many && (py * up < -0.06 || (Math.abs(px) < 0.2 && py * up < 0.17))) sight++; _cells[Math.floor((px / rx + 1) * GRID / 2) * GRID + Math.floor((py / ry + 1) * GRID / 2)]! += (unit * k * k) / Math.max(0.002, d * d); }
+    for (let i = 0; i < _cells.length; i++) cover += Math.min(1, _cells[i]!); if (cover / _cells.length <= most && sight < n * 0.004) break;
+  }
+  return k;
+}
 /** Resting transform of a gun for a stance: converged on the crosshair, then pushed clear of it. Costs a few thousand multiplies, run once per equip/resize. */
-export function restPose(info: GunInfo, h: Hold, left: boolean, aspect: number, out = new X()): X {
+export function restPose(info: GunInfo, h: Hold, left: boolean, aspect: number, out = new X(), pair = false): X {
   const m = left ? -1 : 1, port = aspect < 1, kx = port ? clamp(0.42 + aspect * 0.25, 0.4, 0.75) : clamp(aspect / 1.6, 0.8, 1.12), base = new X(), push = port ? 0.06 : 0;
   const bulk = Math.max(0, info.gun.bounds.max.x - 0.12) * 0.25; let fit = 0; const far = Math.max(h.converge, -info.gun.bounds.min.z * 2 + 0.6);
+  if (hulking(info)) return bigPose(info, h, m, port, aspect, kx, far, pair, out);
+  // Room for the eyecup of a scope.
+  const o = info.gun.optics[0], relief = o?.overlay ? clamp(0.12 + info.eye.p.z * 0.6 - (h.p[2] + 0.31) * -1, 0, 0.16) : 0;
   for (let k = 0; k <= 36; k++) {
-    fit = k * 0.012; base.p.set((h.p[0] * kx + (h.p[0] < 0 ? -bulk : bulk) + h.away[0] * fit * (port ? 0.35 : 1)) * m, h.p[1] - (port && h.p[1] < 0 ? 0.045 : 0) + (port && h.p[1] > 0 ? 0.05 : 0) + h.away[1] * fit, h.p[2] - push);
+    fit = k * 0.012; base.p.set((h.p[0] * kx + (h.p[0] < 0 ? -bulk : bulk) + h.away[0] * fit * (port ? 0.35 : 1)) * m, h.p[1] - (port && h.p[1] < 0 ? 0.045 : 0) + (port && h.p[1] > 0 ? 0.05 : 0) + h.away[1] * fit, h.p[2] - push - relief);
     aimAt(base, h, m, far); if (!blocks(info, base, 0.075, 0.055, h.away[1] > 0)) break;
   }
   return out.copy(base);

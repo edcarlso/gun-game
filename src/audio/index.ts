@@ -123,31 +123,64 @@ export class Sound {
 export function createAudio(): AudioApi {
   const Ctx: typeof AudioContext | undefined = typeof window === 'undefined' ? undefined : window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   const takes = new Map<BankId, AudioBuffer[]>(), lite = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  let ctx: AudioContext | null = null, snd: Sound | null = null, dead = !Ctx, vol: [number, number] = [0.8, 0.5], space: 'outdoor' | 'indoor' = 'outdoor', song: Song | 'off' = 'off', heat = 0, paused = false, unlockedAt = -1e9;
-  const early: Take[] = [], store = (t: Take) => { const b = ctx!.createBuffer(1, t.data.length, t.rate); b.getChannelData(0).set(t.data); const a = takes.get(t.id); if (a) a.push(b); else takes.set(t.id, [b]); snd?.arrived(t.id); };
+  let ctx: AudioContext | null = null, snd: Sound | null = null, dead = false, vol: [number, number] = [0.8, 0.5], space: 'outdoor' | 'indoor' = 'outdoor', song: Song | 'off' = 'off', heat = 0, paused = false, unlockedAt = -1e9;
+  /** Has this context ever played; when a real gesture first failed to start it; how many contexts in a row came to nothing. */
+  let ran = false, triedAt = 0, builtAt = -1e9, fails = 0, clock = -1, clockAt = 0, frozen = 0;
+  const early: Take[] = [];
+  const store = (t: Take) => {
+    let b: AudioBuffer, d: Float32Array = t.data;
+    // Old iPhones refuse buffers below 44.1 kHz or so: double the rate until one is accepted.
+    for (let rate = t.rate; ; rate *= 2) {
+      try { b = ctx!.createBuffer(1, d.length, rate); break; } catch (e) { if (rate > 48000) { console.warn('audio take', t.id, e); return; } }
+      const up = new Float32Array(d.length * 2); for (let i = 0; i < d.length; i++) { up[i * 2] = d[i]!; up[i * 2 + 1] = (d[i]! + (d[i + 1] ?? d[i]!)) / 2; } d = up;
+    }
+    b.getChannelData(0).set(d); const a = takes.get(t.id); if (a) a.push(b); else takes.set(t.id, [b]); snd?.arrived(t.id);
+  };
   // Rendering starts before the first tap, so the first shot is ready when it comes.
-  const bank = dead ? null : new BankRenderer((t) => { if (ctx) store(t); else early.push(t); }, typeof Worker === 'function' ? () => new Worker(new URL('./render.worker.ts', import.meta.url), { type: 'module' }) : null, lite ? 3 : undefined);
+  const bank = !Ctx ? null : new BankRenderer((t) => { if (ctx) store(t); else early.push(t); }, typeof Worker === 'function' ? () => new Worker(new URL('./render.worker.ts', import.meta.url), { type: 'module' }) : null, lite ? 3 : undefined);
   /** The first gesture both unlocks audio and makes a noise; let that noise through while the context wakes up. */
-  const ok = () => !!snd && (ctx!.state === 'running' || performance.now() - unlockedAt < 300);
+  const ok = () => !!snd && !dead && (ctx!.state === 'running' || performance.now() - unlockedAt < 300);
   const safe = <T,>(f: () => T, fallback: T): T => { try { return f(); } catch (e) { if (!dead) console.warn('audio', e); return fallback; } };
 
-  return {
+  const hidden = () => typeof document !== 'undefined' && document.hidden;
+  const resume = () => { try { void ctx?.resume()?.catch(() => {}); } catch { /* closed or mid-interruption: the next tap deals with it */ } };
+  const alive = () => !!ctx && ctx.state === 'running' && frozen < 2;
+
+  /** A context and everything hanging off it. Called again when iOS hands back one that will not wake up. */
+  function build() {
+    const old = ctx, oldSnd = snd; ctx = null; snd = null; builtAt = performance.now(); ran = false; triedAt = 0; clock = -1; frozen = 0;
+    if (old) { old.onstatechange = null; try { oldSnd?.band.stop(); } catch { /* it is going anyway */ } try { void old.close()?.catch(() => {}); } catch { /* already closed */ } } // iOS allows only a handful at once
+    let c: AudioContext; try { c = new Ctx!({ latencyHint: 'interactive' }); } catch { try { c = new Ctx!(); } catch (e) { console.warn('audio', e); return; } }
+    ctx = c; c.onstatechange = () => { if (c !== ctx) return; if (c.state === 'running') { ran = true; triedAt = 0; } else if (ran && !hidden()) setTimeout(() => { if (c === ctx && c.state !== 'running' && !hidden()) resume(); }, 250); };
+    try { snd = new Sound(c, takes, (id) => bank?.want(id), lite); } catch (e) { console.warn('audio', e); dead = true; bank?.dispose(); return; }
+    const s = snd; for (const t of early.splice(0)) store(t);
+    for (const f of [() => s.mix.setVolume(...vol), () => s.mix.setSpace(space), () => s.band.setHeat(heat), () => { if (paused) s.pause(true); }, () => { if (song !== 'off') s.band.play(song); }]) safe(f, undefined);
+  }
+  // Watches the clock: after a lock screen iOS can report "running" while time stands still. Also retries quietly after a call.
+  if (bank) setInterval(() => {
+    if (!ctx || hidden()) { frozen = 0; clock = -1; return; }
+    if (ctx.state === 'running') { const now = performance.now(), t = ctx.currentTime; if (now - clockAt < 400) return; clockAt = now; ran = true; if (t !== clock) { if (clock >= 0) fails = 0; frozen = 0; clock = t; } else frozen++; } else { frozen = 0; clock = -1; if (ran) resume(); }
+  }, 500);
+  // Coming back from the lock screen, another tab or the app switcher. No gesture needed if iOS is in a good mood; otherwise the next tap does it.
+  const back = () => { if (ctx && ran && !hidden()) { claimMediaChannel(); resume(); } };
+  if (bank && typeof document !== 'undefined') { document.addEventListener('visibilitychange', back); addEventListener('pageshow', back); addEventListener('focus', back); }
+
+  const api: AudioApi & { readonly running: boolean | undefined } = {
+    /** Is sound really coming out? undefined = this browser has no audio at all, so there is nothing to ask the player for. */
+    get running() { return !bank || dead ? undefined : alive(); },
     unlock: () => {
-      if (!dead && !(typeof document !== 'undefined' && document.hidden)) claimMediaChannel();
-      if (dead || (ctx && ctx.state === 'running')) return;
+      if (!bank || dead || hidden()) return; claimMediaChannel(); if (alive()) return;
       safe(() => {
-        if (!ctx) {
-          try { ctx = new Ctx!({ latencyHint: 'interactive' }); } catch { dead = true; bank?.dispose(); return; }
-          snd = new Sound(ctx, takes, (id) => bank?.want(id), lite); for (const t of early.splice(0)) store(t);
-          snd.mix.setVolume(...vol); if (space !== 'outdoor') snd.mix.setSpace(space); snd.band.setHeat(heat); if (paused) snd.pause(true); if (song !== 'off') snd.band.play(song);
-        }
-        if (typeof document !== 'undefined' && document.hidden) return;
-        unlockedAt = performance.now(); void ctx.resume().catch(() => {}); // also covers iOS "interrupted" after a phone call
+        const now = performance.now(), active = window.event?.type !== 'pointerdown' || (navigator as unknown as { userActivation?: { isActive: boolean } }).userActivation?.isActive !== false; // a finger going down does not count, lifting it does
+        const stuck = !!ctx && (ctx.state === 'closed' || frozen >= 2 || (triedAt > 0 && now - triedAt > 1200));
+        if (!ctx || (stuck && active && now - builtAt > Math.min(12000, 1200 * 2 ** fails))) { if (ctx) fails++; build(); }
+        if (!ctx || dead) return; if (active && !triedAt) triedAt = now;
+        unlockedAt = now; resume(); // also covers iOS "interrupted" after a phone call
         const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start();
       }, undefined);
     },
-    setVolume: (m, mu) => { vol = [m, mu]; snd?.mix.setVolume(m, mu); },
-    setListener: (p, f) => snd?.listen(p, f),
+    setVolume: (m, mu) => { vol = [m, mu]; safe(() => snd?.mix.setVolume(m, mu), undefined); },
+    setListener: (p, f) => { if (ok()) safe(() => snd!.listen(p, f), undefined); },
     setSpace: (s) => { if (s === space) return; space = s; safe(() => snd?.mix.setSpace(s), undefined); },
     gun: (s, o) => { if (ok()) safe(() => snd!.gun(s, o), undefined); },
     play: (n, o) => { if (ok()) safe(() => snd!.play(n, o), undefined); },
@@ -155,9 +188,10 @@ export function createAudio(): AudioApi {
     music: (m) => { if (song === m) return; song = m; safe(() => (m === 'off' ? snd?.band.stop() : snd?.band.play(m)), undefined); },
     setIntensity: (v) => { heat = v; snd?.band.setHeat(v); },
     suspend: (b) => {
-      paused = b; snd?.pause(b); if (!ctx) return;
+      paused = b; safe(() => snd?.pause(b), undefined); if (!ctx) return;
       // Pausing silences the world but keeps menus audible; a hidden tab stops the hardware altogether.
-      if (b && document.hidden) { releaseMediaChannel(); void ctx.suspend().catch(() => {}); } else if (!b && !document.hidden) void ctx.resume().catch(() => {});
+      if (b && hidden()) { releaseMediaChannel(); try { void ctx.suspend()?.catch(() => {}); } catch { /* already asleep */ } } else if (!b && !hidden() && ran) resume();
     },
   };
+  return api;
 }

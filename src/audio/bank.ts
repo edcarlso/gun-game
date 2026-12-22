@@ -54,7 +54,8 @@ export function impulse(sr: number, space: 'outdoor' | 'indoor', long: boolean):
  * slices of a few ms on the main thread.
  */
 export class BankRenderer {
-  private order: [BankId, number][]; private worker: Worker | null = null; private job: { id: BankId; v: number; it: Job } | null = null; private dead = false; private alive = false; private got = new Set<string>();
+  private order: [BankId, number][]; private worker: Worker | null = null; private job: { id: BankId; v: number; it: Job } | null = null; private dead = false; private heard = false; private slicing = false; private got = new Set<string>();
+  private watch: ReturnType<typeof setInterval> | null = null;
   done = false;
   private onTake: (t: Take) => void;
   constructor(onTake: (t: Take) => void, makeWorker: (() => Worker) | null, maxTakes?: number) {
@@ -62,26 +63,33 @@ export class BankRenderer {
     try {
       if (!makeWorker) throw 0;
       const w = (this.worker = makeWorker());
-      // Some blocked workers never raise an error. Start helping from here, but leave it running: on a busy machine it may only be late.
-      setTimeout(() => { if (this.worker && !this.alive) this.slice(); }, 6000);
-      w.onmessage = (e: MessageEvent<Take[] | 'done'>) => { if (e.data === 'done') { this.done = true; w.terminate(); this.worker = null; } else { this.alive = true; for (const t of e.data) this.take(t); } };
-      w.onerror = (e) => { e.preventDefault(); w.terminate(); if (this.worker) { this.worker = null; this.slice(); } };
+      // Some blocked workers never raise an error, and phones kill busy ones without a word. If a whole period passes in
+      // silence, help from here, but leave the worker running: it may only be late.
+      this.watch = setInterval(() => { if (!this.heard) this.help(); this.heard = false; }, 1500);
+      w.onmessage = (e: MessageEvent<Take[] | 'done'>) => { this.heard = true; if (e.data === 'done') this.finish(); else for (const t of e.data) this.take(t); };
+      w.onerror = (e) => { e.preventDefault(); this.dropWorker(); }; w.onmessageerror = () => this.dropWorker();
       w.postMessage({ order: this.order });
-    } catch { this.worker = null; setTimeout(this.slice, 60); }
+    } catch { this.dropWorker(); }
   }
-  private take(t: Take) { if (this.got.has(t.id + t.variant)) return; this.got.add(t.id + t.variant); this.onTake(t); }
+  private stopWatch() { if (this.watch) clearInterval(this.watch); this.watch = null; }
+  private finish() { this.done = true; this.stopWatch(); this.worker?.terminate(); this.worker = null; this.job = null; }
+  private dropWorker() { this.stopWatch(); this.worker?.terminate(); this.worker = null; this.help(); }
+  private help() { if (!this.slicing && !this.done && !this.dead) { this.slicing = true; setTimeout(this.slice, 12); } }
+  private take(t: Take) { const k = t.id + t.variant; if (this.got.has(k)) return; this.got.add(k); this.onTake(t); }
   /** Something wants this sound now: jump the queue. */
   want(id: BankId) {
-    if (this.done) return; if (this.worker) { this.worker.postMessage({ want: id }); return; }
+    if (this.done) return; this.worker?.postMessage({ want: id });
     const i = this.order.findIndex(([x]) => x === id); if (i > 0) this.order.unshift(...this.order.splice(i, 1));
   }
   private slice = () => {
-    if (this.dead || this.done || (this.worker && this.alive)) return; const t0 = performance.now();
+    if (this.dead || this.done || (this.worker && this.heard)) { this.slicing = false; return; } const t0 = performance.now();
     while (performance.now() - t0 < 4) {
-      if (!this.job) { const n = this.order.shift(); if (!n) { this.done = true; return; } if (this.got.has(n[0] + n[1])) continue; this.job = { id: n[0], v: n[1], it: startJob(n[0], n[1]) }; }
-      const s = this.job.it.next(); if (s.done) { const { id, v } = this.job; this.job = null; this.take({ id, variant: v, data: s.value, rate: RECIPES[id].rate }); }
+      try {
+        if (!this.job) { const n = this.order.shift(); if (!n) { this.finish(); this.slicing = false; return; } if (this.got.has(n[0] + n[1])) continue; this.job = { id: n[0], v: n[1], it: startJob(n[0], n[1]) }; }
+        const s = this.job.it.next(); if (s.done) { const { id, v } = this.job; this.job = null; this.take({ id, variant: v, data: s.value, rate: RECIPES[id].rate }); }
+      } catch (e) { console.warn('audio take', this.job?.id, e); this.job = null; } // one bad sound must not cost the rest
     }
     setTimeout(this.slice, 12);
   };
-  dispose() { this.dead = true; this.worker?.terminate(); }
+  dispose() { this.dead = true; this.stopWatch(); this.worker?.terminate(); this.worker = null; }
 }

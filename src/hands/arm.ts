@@ -43,8 +43,11 @@ export class Arm {
   /** Palm transform in viewmodel space; solves elbow and shoulder. */
   place(pos: THREE.Vector3, quat: THREE.Quaternion) {
     const s = this.s; this.hand.position.copy(pos); this.hand.quaternion.copy(quat);
-    _w.set(WRIST[0] * s, WRIST[1], WRIST[2]).applyQuaternion(quat).add(pos); _s.copy(this.shoulder); _d.subVectors(_w, _s); let L = _d.length();
-    const max = (FOREARM + UPPERARM) * 0.985; if (L > max) { _s.addScaledVector(_d, (L - max) / L); _d.subVectors(_w, _s); L = max; } // lean the shoulder in rather than stretch
+    _w.set(WRIST[0] * s, WRIST[1], WRIST[2]).applyQuaternion(quat).add(pos); _s.copy(this.shoulder);
+    // Reaching up in front of the face: come from below rather than across the view.
+    if (_s.y < 0 && this.pole.y <= 0.2) { const k = clamp((_w.y + 0.16) / 0.2); _s.y -= 0.42 * k; _s.z -= 0.16 * k + clamp(_w.y - 0.02, 0, 0.3); _s.x += s * clamp(_w.y - 0.02, 0, 0.3) * 0.7; }
+    _d.subVectors(_w, _s); let L = _d.length(), lean = 0;
+    const max = (FOREARM + UPPERARM) * 0.985; if (L > max) { lean = L - max; _s.addScaledVector(_d, (L - max) / L); _d.subVectors(_w, _s); L = max; } // lean the shoulder in rather than stretch
     const min = Math.abs(UPPERARM - FOREARM) + 0.09; if (L < min) { _s.addScaledVector(_d.normalize(), -(min - L)); _d.subVectors(_w, _s); L = min; }
     _d.divideScalar(L); const a = (UPPERARM * UPPERARM - FOREARM * FOREARM + L * L) / (2 * L), h = Math.sqrt(Math.max(0, UPPERARM * UPPERARM - a * a));
     // Bias the elbow away from where the hand points so the wrist stays relaxed.
@@ -52,7 +55,7 @@ export class Arm {
     _e.copy(_s).addScaledVector(_d, a).addScaledVector(_pole, h);
     const fore = this.bones[B.fore]!, up = this.bones[B.upper]!;
     fore.position.copy(_w); _z.subVectors(_e, _w).normalize(); _y.set(0, 1, 0).applyQuaternion(quat); this.basis(fore, _z, _y);
-    up.position.copy(_e); _z.subVectors(_s, _e).normalize(); _y.set(0, 1, 0).applyQuaternion(fore.quaternion); this.basis(up, _z, _y); up.scale.z = 1.5; // sleeve runs on past the shoulder so its open end never shows
+    up.position.copy(_e); _z.subVectors(_s, _e).normalize(); _y.set(0, 1, 0).applyQuaternion(fore.quaternion); this.basis(up, _z, _y); up.scale.z = 1.5 + lean / UPPERARM; // sleeve runs on past the shoulder so its open end never shows
   }
   private basis(b: THREE.Object3D, z: THREE.Vector3, y: THREE.Vector3) {
     y.addScaledVector(z, -y.dot(z)); if (y.lengthSq() < 1e-5) y.set(1, 0, 0).addScaledVector(z, -z.x); y.normalize(); _x.crossVectors(y, z); b.quaternion.setFromRotationMatrix(_m.makeBasis(_x, y, z));

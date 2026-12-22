@@ -7,6 +7,7 @@ import { mats, type MatId, type SignStyle } from '../core/mats';
 import { lerp, makeRng, type Rng } from '../core/math';
 import type { World } from '../game/world';
 import { getProp } from '../props';
+import { FUSED, fuse, fusible } from '../props/smash/fuse';
 
 interface Bounds { min: THREE.Vector3; max: THREE.Vector3; size: THREE.Vector3 }
 const boundsCache = new Map<string, Bounds>();
@@ -90,6 +91,11 @@ export class Stage {
   }
   finish() {
     const vis = new THREE.Group(); vis.name = 'scenery';
+    // Every opaque surface class shares one material, so plain scenery is two draws: with and without shadows.
+    for (const shadow of [true, false]) {
+      const l = [...this.geos].filter(([, e]) => e.shadow === shadow && fusible(e.mat)); if (!l.length) continue; for (const [k] of l) this.geos.delete(k);
+      const m = new THREE.Mesh(fuse(l.flatMap(([, e]) => e.list.map((geo) => ({ mat: e.mat, geo })))), FUSED); m.castShadow = shadow; m.receiveShadow = true; vis.add(m);
+    }
     for (const { mat, shadow, list } of this.geos.values()) {
       const m = new THREE.Mesh(list.length > 1 ? mergeGeometries(list)! : list[0]!, mat);
       m.castShadow = shadow; m.receiveShadow = !(mat instanceof THREE.MeshBasicMaterial); if (mat.transparent) m.renderOrder = 2;

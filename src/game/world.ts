@@ -13,12 +13,20 @@ type Body = RAPIER.RigidBody;
 export type Surface = { kind: 'prop'; prop: PropImpl } | { kind: 'debris'; d: Debris } | { kind: 'static'; material: MaterialKind };
 export interface RayHit { point: THREE.Vector3; normal: THREE.Vector3; dist: number; surf: Surface; body: Body | null }
 interface Model { proto: THREE.Object3D; size: THREE.Vector3; center: THREE.Vector3; colliders: ColliderSpec[] }
-interface Debris { o: THREE.Object3D; body: Body; life: number; max: number; opts: DebrisOpts; fire: FxHandle | null; trailT: number; base: THREE.Vector3; offset: THREE.Vector3 }
+export interface Debris { o: THREE.Object3D; body: Body; life: number; max: number; opts: DebrisOpts; fire: FxHandle | null; trailT: number; base: THREE.Vector3; offset: THREE.Vector3; gone?: boolean }
 interface Pool { meshes: THREE.InstancedMesh[]; locals: THREE.Matrix4[]; cap: number; used: number; free: number[]; mats: THREE.Matrix4[]; dirty: boolean }
 
 const models = new Map<string, Model>();
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const volume = (c: ColliderSpec) => (c.k === 'box' ? 8 * c.half[0] * c.half[1] * c.half[2] : c.k === 'cyl' ? Math.PI * c.r * c.r * c.h : (4 / 3) * Math.PI * c.r ** 3);
+/** World-owned geometry and one-off materials. Anything flagged shared outlives the level. */
+function freeTree(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.geometry) return; if (!m.geometry.userData.shared) m.geometry.dispose();
+    for (const x of Array.isArray(m.material) ? m.material : [m.material]) if (x && !x.userData.shared) x.dispose();
+  });
+}
 
 function model(def: PropDef, variant: number): Model {
   const key = `${def.id}:${variant}`;
@@ -36,8 +44,9 @@ function model(def: PropDef, variant: number): Model {
 export class PropImpl implements Prop {
   alive = true; burning = false; state: Record<string, any> = {}; object: THREE.Object3D | null = null;
   pos = new THREE.Vector3(); quat = new THREE.Quaternion(); center = new THREE.Vector3(); size = new THREE.Vector3();
-  body!: Body; scale = 1; slot = -1; pool: Pool | null = null; fire: FxHandle | null = null; counted = false; localCenter = new THREE.Vector3(); spreadT = 0; pv = new THREE.Vector3();
+  body!: Body; scale = 1; lively = false; slot = -1; pool: Pool | null = null; fire: FxHandle | null = null; counted = false; localCenter = new THREE.Vector3(); spreadT = 0; pv = new THREE.Vector3();
   constructor(readonly uid: number, readonly def: PropDef, readonly variant: number, public hp: number) {}
+  get mass() { return this.def.mass * this.scale ** 3; }
   sync() {
     this.center.copy(this.localCenter).applyQuaternion(this.quat).add(this.pos);
     if (this.object) { this.object.position.copy(this.pos); this.object.quaternion.copy(this.quat); }
@@ -65,7 +74,7 @@ export class World implements LevelBuilder {
   private anchor = this.phys.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   private ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
   maxDebris = 40;
-  private owned: { dispose(): void }[] = [];
+  private owned: ({ dispose(): void } | { stop(): void })[] = []; private roots: THREE.Object3D[] = [];
 
   constructor(readonly fx: FxApi, readonly audio: AudioApi, private hooks: WorldHooks) {}
 
@@ -83,7 +92,7 @@ export class World implements LevelBuilder {
     return d;
   }
   statics(o: THREE.Object3D, colliders: ColliderSpec[], material: MaterialKind = 'concrete') {
-    this.scene.add(o);
+    this.scene.add(o); this.roots.push(o);
     for (const c of colliders) { const col = this.phys.createCollider(this.colliderDesc(c).setFriction(0.8), this.anchor); this.surf.set(col.handle, { kind: 'static', material }); }
   }
   block(surf: Surf, w: number, h: number, d: number, p: V3, ry = 0, material: MaterialKind = 'concrete') {
@@ -104,6 +113,16 @@ export class World implements LevelBuilder {
   }
   lamp(p: V3, color: number, intensity: number, distance: number) { const l = new THREE.PointLight(color, intensity, distance, 1.6); l.position.set(...(p as [number, number, number])); this.scene.add(l); }
   tick(fn: (dt: number, time: number) => void) { this.ticks.push(fn); }
+  own<T extends { dispose(): void } | { stop(): void }>(h: T): T { this.owned.push(h); return h; }
+  /**
+   * Call once the level is built. Rapier only finds contacts during a step, so on a normal first one every stack free-falls a hair and
+   * then pops apart. One weightless step registers the contacts; after that everything sleeps until something hits it.
+   */
+  settle() {
+    const g = this.phys.gravity; this.phys.gravity = { x: 0, y: 0, z: 0 }; this.phys.step(); this.phys.gravity = g;
+    for (const p of this.props.values()) if (!p.def.fixed && !p.lively) { p.body.setLinvel({ x: 0, y: 0, z: 0 }, false); p.body.setAngvel({ x: 0, y: 0, z: 0 }, false); if (p.def.hang === undefined) p.body.sleep(); }
+    this.ready = true;
+  }
 
   private pool(key: string, m: Model): Pool {
     let p = this.pools.get(key);
@@ -132,8 +151,9 @@ export class World implements LevelBuilder {
     const bd = def.fixed ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic().setLinearDamping(0.05).setAngularDamping(def.hang !== undefined ? 0.6 : 0.4);
     bd.setTranslation(p.pos.x, p.pos.y, p.pos.z).setRotation(p.quat); if (def.mass < 3 && !def.fixed) bd.setCcdEnabled(false);
     p.body = this.phys.createRigidBody(bd);
+    p.lively = o.asleep === false; const vol = m.colliders.reduce((a, c) => a + volume(c), 0) || 1;
     for (const c of m.colliders) {
-      const col = this.phys.createCollider(this.colliderDesc(c, s).setMass((def.mass * s ** 3) / m.colliders.length).setFriction(0.7).setRestitution(def.material === 'rubber' ? 0.6 : 0.12), p.body);
+      const col = this.phys.createCollider(this.colliderDesc(c, s).setMass(Math.max(1e-4, (p.mass * volume(c)) / vol)).setFriction(0.7).setRestitution(def.material === 'rubber' ? 0.6 : 0.12), p.body);
       this.surf.set(col.handle, { kind: 'prop', prop: p });
     }
     if (def.instanced && def.hang === undefined) {
@@ -141,7 +161,7 @@ export class World implements LevelBuilder {
     } else { p.object = m.proto.clone(true); p.object.scale.setScalar(s); this.scene.add(p.object); }
     if (def.hang !== undefined) {
       this.phys.createImpulseJoint(RAPIER.JointData.spherical({ x: anchor.x, y: anchor.y, z: anchor.z }, { x: 0, y: top + def.hang, z: 0 }), this.anchor, p.body, true);
-      if (def.hang > 0.02) { const rope = new Sculpt().cyl(['matte', '#b9a27a'], 0.012, 0.012, def.hang / s, { p: [0, (top + def.hang / 2) / s, 0] }, 'y', 5).build(); rope.name = 'rope'; p.object!.add(rope); }
+      if (def.hang > 0.02) { const rope = new Sculpt().cyl(['matte', '#b9a27a'], 0.012, 0.012, def.hang / s, { p: [0, (top + def.hang / 2) / s, 0] }, 'y', 5).build(); rope.name = 'rope'; rope.traverse((c) => { const g = (c as THREE.Mesh).geometry; if (g) this.owned.push(g); }); p.object!.add(rope); }
     } else if (!def.fixed && o.asleep !== false) p.body.sleep();
     p.sync(); this.props.set(p.uid, p);
     if (def.onUpdate) this.updaters.add(p);
@@ -157,10 +177,10 @@ export class World implements LevelBuilder {
     return out;
   }
   private distTo(p: PropImpl, c: THREE.Vector3) { return Math.max(0, p.center.distanceTo(c) - Math.min(p.size.length() * 0.5, Math.max(p.size.x, p.size.y, p.size.z) * 0.5)); }
-  raycast(o: THREE.Vector3, d: THREE.Vector3, max: number, skip?: Set<PropImpl>): RayHit | null {
+  raycast(o: THREE.Vector3, d: THREE.Vector3, max: number, skip?: Set<PropImpl | Debris>): RayHit | null {
     Object.assign(this.ray.origin, { x: o.x, y: o.y, z: o.z }); Object.assign(this.ray.dir, { x: d.x, y: d.y, z: d.z });
     const h = this.phys.castRayAndGetNormal(this.ray, max, true, undefined, undefined, undefined, undefined, (c) => {
-      const s = this.surf.get(c.handle); return !!s && !(s.kind === 'prop' && (!s.prop.alive || skip?.has(s.prop)));
+      const s = this.surf.get(c.handle); return !!s && !(s.kind === 'prop' ? !s.prop.alive || skip?.has(s.prop) : s.kind === 'debris' && skip?.has(s.d));
     });
     if (!h) return null;
     const surf = this.surf.get(h.collider.handle)!;
@@ -171,14 +191,16 @@ export class World implements LevelBuilder {
   private fill(p: PropImpl, h: Partial<HitInfo>): HitInfo {
     return { point: h.point ?? p.center.clone(), normal: h.normal ?? new THREE.Vector3(0, 1, 0), dir: h.dir ?? new THREE.Vector3(0, 1, 0), damage: h.damage ?? 1e9, impulse: h.impulse ?? 0, source: h.source ?? 'script', incendiary: h.incendiary };
   }
-  damage(prop: Prop, hit: Partial<HitInfo> & { damage: number }) {
-    const p = prop as PropImpl; if (!p.alive) return;
+  /** Returns false when armour shrugged the hit off. */
+  damage(prop: Prop, hit: Partial<HitInfo> & { damage: number }): boolean {
+    const p = prop as PropImpl; if (!p.alive || !(hit.damage >= 0)) return true;
     const h = this.fill(p, hit), d = p.def;
-    if (d.onHit?.(p, h, this) || !p.alive) return;
-    if (d.armor && h.damage < d.armor && h.source !== 'script') { if (h.source === 'bullet') this.hooks.armor(p); return; }
+    if (d.onHit?.(p, h, this) || !p.alive) return true;
+    if (d.armor && h.damage < d.armor && h.source !== 'script') { if (h.source === 'bullet') this.hooks.armor(p); return false; }
     p.hp -= h.damage;
-    if (p.hp <= 0) return this.destroy(p, h);
+    if (p.hp <= 0) { this.destroy(p, h); return true; }
     if (d.burns && (h.incendiary || h.source === 'fire' || p.hp < d.hp * 0.45)) this.ignite(p);
+    return true;
   }
   ignite(prop: Prop) {
     const p = prop as PropImpl; if (!p.alive || p.burning) return;
@@ -224,7 +246,7 @@ export class World implements LevelBuilder {
       this.after(0.015 + d / 55 + rand(0.03), () => {
         if (!q.alive) return;
         const dir = q.center.clone().sub(p); dir.y += 0.35 * o.radius * 0.3; dir.normalize();
-        if (!q.def.fixed) this.push(q, dir.clone().multiplyScalar(o.force * f * clamp(Math.sqrt(10 / Math.max(0.1, q.def.mass)), 0.06, 1.5) * q.def.mass));
+        if (!q.def.fixed) this.push(q, dir.clone().multiplyScalar(o.force * f * clamp(Math.sqrt(10 / Math.max(0.1, q.mass)), 0.06, 1.5) * q.mass));
         this.damage(q, { damage: o.damage * f, source: 'blast', point: p, dir, impulse: 0, incendiary: o.style === 'fuel' || o.style === 'nuke' });
       });
     }
@@ -255,7 +277,7 @@ export class World implements LevelBuilder {
     this.surf.set(col.handle, { kind: 'debris', d }); this.debrisList.push(d);
   }
   private dropDebris(d: Debris) {
-    const i = this.debrisList.indexOf(d); if (i < 0) return; this.debrisList.splice(i, 1);
+    const i = this.debrisList.indexOf(d); if (i < 0) return; this.debrisList.splice(i, 1); d.gone = true;
     d.fire?.stop(); d.o.removeFromParent(); for (let k = 0; k < d.body.numColliders(); k++) this.surf.delete(d.body.collider(k).handle); this.phys.removeRigidBody(d.body);
   }
   launch(k: ProjectileKind, p: THREE.Vector3, v: THREE.Vector3, s?: WeaponStats['splash']) { this.hooks.launch(k, p, v, s); }
@@ -273,15 +295,16 @@ export class World implements LevelBuilder {
 
     const awake: PropImpl[] = [];
     for (const p of this.props.values()) if (!p.def.fixed && !p.body.isSleeping()) { const v = p.body.linvel(); p.pv.set(v.x, v.y, v.z); awake.push(p); }
-    this.phys.timestep = clamp(dt, 1 / 240, 1 / 30); this.phys.step();
+    this.phys.timestep = clamp(dt, 1 / 1000, 1 / 30); this.phys.step();
     const broken: [PropImpl, number][] = [];
     for (const p of awake) {
-      const t = p.body.translation(), r = p.body.rotation(), v = p.body.linvel(); p.pos.set(t.x, t.y, t.z); p.quat.set(r.x, r.y, r.z, r.w); p.sync();
+      const t = p.body.translation(), r = p.body.rotation(), v = p.body.linvel();
+      if (!Number.isFinite(t.x + t.y + t.z + r.w) || t.y < -15) { broken.push([p, 1e9]); continue; } // solver blew up, or it left the world
+      p.pos.set(t.x, t.y, t.z); p.quat.set(r.x, r.y, r.z, r.w); p.sync();
       const dv = _v.set(v.x, v.y, v.z).sub(p.pv).length();
       if (p.def.hang === undefined && dv > 2.6) broken.push([p, p.def.hp <= 5 ? 6 : Math.max(0, dv - 4) * 6]);
-      if (t.y < -15) broken.push([p, 1e9]);
     }
-    for (const [p, dmg] of broken) if (p.alive && dmg > 0) this.damage(p, { damage: dmg, source: 'impact' });
+    for (const [p, dmg] of broken) if (p.alive && dmg > 0) dmg >= 1e9 ? this.destroy(p, { damage: 1e9, source: 'impact' }) : this.damage(p, { damage: dmg, source: 'impact' });
 
     for (const p of [...this.burningSet]) {
       p.fire?.move?.(p.center); p.spreadT -= dt;
@@ -292,7 +315,9 @@ export class World implements LevelBuilder {
     if (!this.burningSet.size && this.fireLoop) { this.fireLoop.stop(); this.fireLoop = null; }
 
     for (const d of [...this.debrisList]) {
-      const t = d.body.translation(), r = d.body.rotation(); d.o.position.set(t.x, t.y, t.z); d.o.quaternion.set(r.x, r.y, r.z, r.w);
+      if (d.gone) continue; // evicted by something an earlier piece landed on; its body no longer exists
+      const t = d.body.translation(), r = d.body.rotation(); if (!Number.isFinite(t.x + t.y + t.z + r.w)) { this.dropDebris(d); continue; }
+      d.o.position.set(t.x, t.y, t.z); d.o.quaternion.set(r.x, r.y, r.z, r.w);
       d.life -= dt; if (d.life < 0.5) d.o.scale.copy(d.base).multiplyScalar(Math.max(0.001, d.life * 2));
       const mid = _v.copy(d.offset).applyQuaternion(d.o.quaternion).add(d.o.position);
       d.fire?.move?.(mid); if (d.fire && d.life < d.max * 0.4) { d.fire.stop(); d.fire = null; }
@@ -300,13 +325,14 @@ export class World implements LevelBuilder {
         const v = d.body.linvel(); d.trailT = 0.04;
         if (v.x * v.x + v.y * v.y + v.z * v.z > 6) d.opts.trail === 'fire' ? this.fx.flame(mid, _v2.set(0, 0.5, 0), 0.3) : this.fx.smoke(mid, _v2.set(0, 0.6, 0), 0.4, 0x444444, 1);
       }
-      d.opts.onUpdate?.(d.o, dt); if (d.life <= 0 || t.y < -15) this.dropDebris(d);
+      d.opts.onUpdate?.(d.o, dt); if (d.gone) continue; if (d.life <= 0 || t.y < -15) this.dropDebris(d);
     }
     for (const p of this.pools.values()) if (p.dirty) { p.dirty = false; for (const m of p.meshes) m.instanceMatrix.needsUpdate = true; }
   }
   dispose() {
     this.fireLoop?.stop(); for (const p of this.props.values()) p.fire?.stop(); for (const d of this.debrisList) d.fire?.stop();
     this.timers = []; this.props.clear(); this.debrisList = []; for (const p of this.pools.values()) p.meshes.forEach((m) => m.dispose());
-    this.owned.forEach((o) => o.dispose()); this.scene.clear(); this.phys.free();
+    for (const o of this.owned) 'stop' in o ? o.stop() : o.dispose(); for (const o of this.roots) freeTree(o);
+    this.owned = []; this.roots = []; this.pools.clear(); this.ticks = []; this.updaters.clear(); this.burningSet.clear(); this.surf.clear(); this.scene.clear(); this.phys.free();
   }
 }

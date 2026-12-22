@@ -20,9 +20,9 @@ export const OPTICS: PartDef[] = [
       s.cyl(c.dark, 0.009, 0.009, 0.01, { p: [0.0245, y, 0.004] }, 'x', 14); knurl(s, c.accent, 0.009, 0.007, [0.026, y, 0.004], 10, 'x');
       s.cyl(c.dark, 0.0065, 0.0065, 0.006, { p: [0, y + 0.0225, 0.014] }, 'y', 12);
       s.box(c.dark, 0.014, 0.006, 0.036, { p: [0, 0.0655, -0.004] }); rail(s, c, 0.073, -0.004, 0.036);
-      lens(s, ['glass', '#9a4630'], 0.0175, -0.018, y);
-      s.sphere(RED, 0.0011, { p: [0, y, -0.0165] }, 8);
-      return { group: s.build(), optic: { eye: frame([0, y, 0.08]), zoom: 1.4 } };
+      lens(s, ['glass', '#7d6a72'], 0.0175, -0.018, y);
+      s.sphere(RED, 0.0013, { p: [0, y, -0.0165] }, 8);
+      return { group: s.build(), optic: { eye: frame([0, y, 0.145]), zoom: 1.4 } };
     },
   },
   {
@@ -38,10 +38,10 @@ export const OPTICS: PartDef[] = [
       for (const z of [-0.018, -0.004, 0.01]) for (const x of [-1, 1]) s.box(c.dark, 0.002, 0.018, 0.006, { p: [x * 0.0242, 0.043, z], r: [0.22, 0, 0] });
       rail(s, c, 0.074, 0.008, 0.04); s.box(c.dark, 0.012, 0.004, 0.04, { p: [0, 0.0695, 0.008] });
       s.box(['paint', '#ff5a1f'], 0.012, 0.004, 0.002, { p: [-0.009, 0.0205, 0.0505] }); s.box(['glow', '#58ff7a'], 0.004, 0.003, 0.002, { p: [0.01, 0.0205, 0.0505] });
-      s.box(['glass', '#8f6238'], 0.039, 0.039, 0.0012, { p: [0, 0.0445, -0.028], r: [0.2, 0, 0] });
+      s.box(['glass', '#8a8068'], 0.039, 0.039, 0.0012, { p: [0, 0.0445, -0.028], r: [0.2, 0, 0] });
       const z = -0.022; s.torus(RED, 0.0066, 0.00042, { p: [0, y, z] }, TAU, 32); s.sphere(RED, 0.0008, { p: [0, y, z] }, 6);
       for (let i = 0; i < 4; i++) { const a = (i * TAU) / 4; s.box(RED, 0.0024, 0.0008, 0.0006, { p: [Math.cos(a) * 0.0082, y + Math.sin(a) * 0.0082, z], r: [0, 0, a] }); }
-      return { group: s.build(), optic: { eye: frame([0, y, 0.09]), zoom: 1.5 } };
+      return { group: s.build(), optic: { eye: frame([0, y, 0.15]), zoom: 1.5 } };
     },
   },
   {
@@ -59,10 +59,10 @@ export const OPTICS: PartDef[] = [
       // signature fibre-optic light pipe
       s.box(['glow', '#ff2a3c'], 0.0052, 0.004, 0.044, { p: [0, y + 0.0275, -0.05] }); s.box(c.dark, 0.011, 0.0055, 0.05, { p: [0, y + 0.0255, -0.05] });
       s.box(c.dark, 0.014, 0.008, 0.05, { p: [0, 0.0755, 0.012] }); rail(s, c, 0.083, 0.012, 0.05);
-      lens(s, ['glass', '#8f6238'], 0.0225, -0.068, y);
+      lens(s, ['glass', '#8a8068'], 0.0225, -0.068, y);
       const z = -0.03; for (const k of [-1, 1]) s.box(RED, 0.0052, 0.0011, 0.0006, { p: [k * 0.0016, y - 0.0012, z], r: [0, 0, -k * 0.9] });
       s.box(['glow', '#ff3018'], 0.0005, 0.008, 0.0005, { p: [0, y - 0.0085, z] });
-      return { group: s.build(), optic: { eye: frame([0, y, 0.125]), zoom: 3 } };
+      return { group: s.build(), optic: { eye: frame([0, y, 0.155]), zoom: 3 } };
     },
   },
   {

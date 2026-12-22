@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { Engine } from '../core/engine';
 import { DesktopInput, makeInput } from '../core/input';
 import { freshSave, isUnlocked, loadSave, writeSave } from '../core/save';
-import { ATTACHMENT_IDS, LEVEL_IDS, RANKS, UNLOCKS, WEAPON_IDS, type LevelId, type Unlock } from '../core/catalog';
-import type { AudioApi, BuiltGun, FxApi, GameApi, GameMode, GameState, GunBuild, GunNode, GunsmithApi, HitInfo, HudState, InputAction, LevelDef, Results, SaveData, StanceId, UiApi, ViewModelApi } from '../core/types';
+import { ATTACHMENT_IDS, LEVEL_IDS, LEVEL_PAY, RANKS, UNLOCKS, WEAPON_IDS, type LevelId, type Unlock } from '../core/catalog';
+import type { AudioApi, BuiltGun, FxApi, GameApi, GameMode, GameState, GunBuild, GunNode, GunsmithApi, HitInfo, HudState, InputAction, LevelDef, Quality, Results, SaveData, StanceId, UiApi, ViewModelApi } from '../core/types';
 import { clamp, damp } from '../core/math';
+import { mats } from '../core/mats';
 import { World, type PropImpl } from './world';
 import { Player } from './player';
 import { Projectiles } from './projectiles';
@@ -17,11 +18,24 @@ import { LEVELS } from '../levels';
 import { createUi } from '../ui';
 import { createGunsmith } from '../gunsmith';
 
-const RUN_SECONDS = 90, COMBO_SECONDS = 3, STARS = [0.35, 0.65, 0.9];
+const RUN_SECONDS = 90, COMBO_SECONDS = 3, STARS = [0.35, 0.65, 0.9], MAX_DEBRIS: Record<Quality, number> = { high: 60, medium: 36, low: 20 };
+/** The combo counts how long you keep it up, not how many plates were on the shelf: a burst of kills adds at most this many, refilled per second. */
+const COMBO_BURST = 3, COMBO_RATE = 3.5;
+/** Each multiplier step is worth the item's price up to this much: ten times a teacup is a streak, ten times a tank is the whole career ladder. */
+const COMBO_CAP = 120;
+/** Guns kept built after being put away, so swapping back is instant. */
+const GUN_CACHE = 8;
 const AKIMBO = new Set<StanceId>(['akimbo', 'akimbo_x', 'gangsta_x2']);
 /** Guns that make no sense alone ship bolted to a host. */
 const STOCK_TREES: Partial<Record<string, GunNode>> = { launcher_underbarrel: { part: 'rifle_ar', kids: { under: { part: 'launcher_underbarrel' } } },
   sniper_bolt: { part: 'sniper_bolt', kids: { top: { part: 'scope_sniper' } } }, sniper_50: { part: 'sniper_50', kids: { top: { part: 'scope_huge' } } } };
+const _f = new THREE.Vector3(), _t = new THREE.Vector3(), _w = new THREE.Vector3();
+/** One speck of every shared surface, loose and instanced. Compiled with each scene so nothing that appears later (wreckage, casings, the next gun) stalls a frame. */
+function probes() {
+  const g = new THREE.Group(), geo = new THREE.BufferGeometry(); for (const [n, k] of [['position', 3], ['normal', 3], ['color', 3], ['uv', 2]] as const) geo.setAttribute(n, new THREE.BufferAttribute(new Float32Array(3 * k), k));
+  for (const m of Object.values(mats)) for (const shade of [true, false]) { const a = new THREE.Mesh(geo, m); a.receiveShadow = shade; const b = new THREE.InstancedMesh(geo, m, 1); b.receiveShadow = shade; g.add(a, b); }
+  return g;
+}
 const PERKS: Record<string, string> = { perk_akimbo: 'Dual Wield Licence', perk_mount: 'Guns-On-Guns Permit' };
 
 export class Game implements GameApi {
@@ -30,8 +44,9 @@ export class Game implements GameApi {
   world: World | null = null; player: Player | null = null; proj: Projectiles | null = null; level: LevelDef | null = null; mode: GameMode = 'rampage';
   right: BuiltGun | null = null; left: BuiltGun | null = null; build: GunBuild;
   score = 0; combo = 0; comboT = 0; timeLeft: number | null = null; topCombo = 0; shots = 0; kills = 0; biggest: Results['biggest'] = null;
-  private runUnlocks: Unlock[] = []; private slow = { t: 0, k: 1 }; private last = 0; private time = 0; private endT = -1; private smithFrom: GameState = 'menu'; private zoom = 1; private idle = new THREE.Scene(); private menuT = 0; private hitStop = 0; private lastTick = 0;
-  private fxHost: THREE.Scene; private bonusAt = new Map<string, number>(); private bonusAny = -9;
+  private runUnlocks: Unlock[] = []; private slow = { t: 0, k: 1 }; private last = 0; private time = 0; private endT = -1; private smithFrom: GameState = 'menu'; private zoom = 1; private menuT = 0; private lastTick = 0; private comboRoom = 0;
+  private guns = new Map<string, BuiltGun>(); private fresh = false; /** Shaders still compiling: hold the clock and the picture. */ private warming = 0; private tierCap: Quality | null = null; private onTarget = false; private lostT = 0;
+  private fxHost: THREE.Scene; private bonusAt = new Map<string, { paid: number; shown: number }>(); private bonusAny = -9;
   private hudState: HudState = { gunName: '', stanceName: '', mode: 'free', levelName: '', ammo: [], reloading: false, fireGroup: 'all', score: 0, combo: 0, comboT: 0, timeLeft: null, destruction: 0, career: 0, aim01: 0, overlay: 'none', spread: 0, onTarget: false, fps: 60 };
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
@@ -45,16 +60,25 @@ export class Game implements GameApi {
     this.syncBuilds(); this.build = this.save.builds.find((b) => b.id === this.save.equipped) ?? this.save.builds[0]!;
     this.ui = createUi(uiRoot, this); this.smith = createGunsmith(uiRoot, this); this.smith.scene.environment ??= this.engine.roomEnv;
     this.engine.onResize = (w, h) => this.smith.resize(w, h); this.smith.resize(this.engine.w, this.engine.h);
-    this.desktop = new DesktopInput(canvas, this.input, () => this.state === 'playing', () => { if (!this.input.touch) this.pause(); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'playing') this.pause(); this.audio.suspend(true); } else if (this.state !== 'paused') this.audio.suspend(false); });
+    this.desktop = new DesktopInput(canvas, this.input, () => this.state === 'playing' && !this.choosing, () => { if (!this.input.touch) this.pause(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'playing') this.pause(); this.commit(); this.audio.suspend(true); } else if (this.state !== 'paused') this.audio.suspend(false); });
     const unlock = () => this.audio.unlock(); for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, unlock, { passive: true, capture: true });
+    addEventListener('pagehide', () => this.commit());
+    this.engine.onLost = () => { this.pause(); this.commit(); this.lostT = performance.now(); setTimeout(() => this.stillLost(), 4000); };
+    this.engine.onRestored = () => { this.lostT = 0; this.smith.scene.environment = this.engine.roomEnv; document.getElementById('lost')?.remove(); if (this.world) this.warm(); };
+    this.engine.onStruggle = () => { const q = this.engine.quality; if (this.save.settings.quality !== 'auto' || q === 'low') return; this.tierCap = q === 'high' ? 'medium' : 'low'; if (this.state !== 'playing' || (this.engine.fps < 18 && !this.choosing)) this.applyQuality(); };
     this.applySettings(); this.equipBuild(this.build);
+  }
+  /** Some phones never hand the GPU back. Progress is saved, so offer the one thing that works. */
+  private stillLost() {
+    if (!this.lostT || document.getElementById('lost')) return; const b = document.createElement('div'); b.id = 'lost'; b.innerHTML = '<b>GRAPHICS FELL OVER</b><p>Your progress is saved. Tap to reload.</p>'; b.onclick = () => location.reload(); document.body.append(b);
   }
   start() { this.setState('menu'); this.showcase(); this.last = performance.now(); this.engine.renderer.setAnimationLoop((t) => this.frame(t)); }
 
   // ── GameApi ──
   private setState(s: GameState, d?: Results) {
-    this.state = s; if (s !== 'playing') { this.desktop.unlock(); this.desktop.reset(); this.input.queue.length = 0; this.input.lookX = this.input.lookY = 0; this.gunner.stopLoops(); }
+    this.state = s; this.choosing = false; if (s !== 'playing') { this.desktop.unlock(); this.desktop.reset(); this.input.queue.length = 0; this.input.lookX = this.input.lookY = 0; this.gunner.stopLoops(); }
+    if (s !== 'playing' && s !== 'paused') { for (let k = 0; k < this.laserMax; k++) this.fx.laser(k, _w, _w, 0, false); this.laserMax = 0; if (this.tierCap && this.tierCap !== this.engine.quality) this.applyQuality(); }
     this.audio.music(s === 'playing' ? (this.mode === 'rampage' ? 'rampage' : 'play') : s === 'paused' ? 'off' : 'menu'); this.audio.suspend(s === 'paused'); this.ui.setState(s, d);
   }
   unlocked(id: string) { return isUnlocked(this.save, id); }
@@ -67,48 +91,73 @@ export class Game implements GameApi {
   commit() { writeSave(this.save); }
   resetSave() { const s = freshSave(); s.settings = { ...this.save.settings, unlockAll: false }; Object.assign(this.save, s); delete this.save.lastLevel; this.syncBuilds(); this.equip(this.save.builds[0]!.id); this.commit(); }
   applySettings() {
-    const s = this.save.settings; this.audio.setVolume(s.master, s.music); const q = s.quality === 'auto' ? Engine.detect() : s.quality;
-    if (q !== this.engine.quality || !this.started) { this.engine.setQuality(q); this.fx.setQuality(q); this.started = true; } if (this.world) this.world.maxDebris = q === 'high' ? 60 : q === 'medium' ? 36 : 20;
-    this.syncBuilds(); this.commit();
+    const s = this.save.settings; this.audio.setVolume(s.master, s.music); if (s.quality !== 'auto') this.tierCap = null; this.applyQuality(); this.syncBuilds();
+    if (this.right && !this.save.builds.includes(this.build)) this.equipBuild(this.save.builds.find((b) => b.id === this.save.equipped)!); // "unlock everything" was switched off
+    this.commit();
+  }
+  private applyQuality() {
+    const s = this.save.settings, q = s.quality === 'auto' ? this.tierCap ?? Engine.detect() : s.quality; if (q === this.engine.quality && this.started) return;
+    this.started = true; this.engine.setQuality(q); this.fx.setQuality(q); if (this.world) { this.world.maxDebris = MAX_DEBRIS[q]; this.warm(); if (this.warming && this.state === 'playing') { this.ui.setState('loading'); this.ui.setLoading(0.8, 'TURNING DOWN THE FANCY BITS'); this.onWarm = () => { if (this.state === 'playing') this.ui.setState('playing'); }; } }
   }
   private started = false;
   /** Every unlocked gun gets a factory-stock entry in the armoury. */
   private syncBuilds() {
     const stock = (id: string) => `stock:${id}`;
+    // Broken entries go first, so a damaged save still gets its factory guns back below.
+    const ok = (n?: GunNode): boolean => { if (!n) return false; try { getPart(n.part); } catch { return false; } return Object.values(n.kids ?? {}).every(ok); };
+    this.save.builds = this.save.builds.filter((b) => b && typeof b.id === 'string' && ok(b.tree) && !!getPart(b.tree.part).weapon && (b.custom || this.unlocked(b.id.slice(6))));
     for (const id of WEAPON_IDS) if (this.unlocked(id) && !this.save.builds.some((b) => b.id === stock(id))) this.save.builds.push({ id: stock(id), name: getPart(id).name, tree: STOCK_TREES[id] ?? { part: id }, finish: 'stock', stance: 'auto' });
-    const ok = (n: GunNode): boolean => { try { getPart(n.part); } catch { return false; } return Object.values(n.kids ?? {}).every(ok); };
-    this.save.builds = this.save.builds.filter((b) => ok(b.tree) && (b.custom || this.unlocked(b.id.slice(6))));
     const order = (b: GunBuild) => (b.custom ? 1000 : WEAPON_IDS.indexOf(b.id.slice(6) as never)); this.save.builds.sort((a, b) => order(a) - order(b));
     if (!this.save.builds.some((b) => b.id === this.save.equipped)) this.save.equipped = this.save.builds[0]!.id;
   }
   private autoStance(g: BuiltGun): StanceId { return g.size === 'heavy' ? 'commando' : g.size === 'shoulder' ? 'shoulder' : 'classic'; }
-  equip(id: string) { const b = this.save.builds.find((x) => x.id === id); if (b) { this.save.equipped = id; this.equipBuild(b); this.commit(); } }
+  /** Freeze the run while the rack is open: picking a gun should not cost seconds. */
+  chooseGun(open: boolean) {
+    if (this.state !== 'playing' || open === this.choosing) return; this.choosing = open; this.input.queue.length = 0; this.desktop.reset(); this.input.lookX = this.input.lookY = 0;
+    if (open) { this.gunner.stopLoops(); this.desktop.unlock(); } else this.desktop.lock();
+  }
+  private choosing = false;
+  equip(id: string) { const b = this.save.builds.find((x) => x.id === id); if (b) { const r = this.save.recent ?? this.save.builds.map((x) => x.id); this.save.recent = [id, ...(id === this.save.equipped ? [] : [this.save.equipped]), ...r.filter((x) => x !== id && x !== this.save.equipped)]; this.save.equipped = id; this.equipBuild(b); this.commit(); } }
+  /** Built guns are kept for a while, newest last. */
+  private gun(b: GunBuild, hand: 'R' | 'L'): BuiltGun {
+    const key = `${hand}|${b.id}|${b.finish}|${JSON.stringify(b.tree)}`; let g = this.guns.get(key); if (g) this.guns.delete(key); else g = buildGun(b); this.guns.set(key, g); g.build = b; return g;
+  }
+  private trimGuns() { for (const [k, g] of this.guns) { if (this.guns.size <= GUN_CACHE) return; if (g !== this.right && g !== this.left) { this.guns.delete(k); g.dispose(); } } }
   private equipBuild(b: GunBuild) {
-    this.build = b; const old = [this.right, this.left]; this.right = buildGun(b); const ok = this.vm.stancesFor(this.right, this.unlocked('perk_akimbo'));
+    this.build = b; this.right = this.gun(b, 'R'); const ok = this.vm.stancesFor(this.right, this.unlocked('perk_akimbo'));
     const st = b.stance !== 'auto' && ok.includes(b.stance) ? b.stance : ok.includes(this.autoStance(this.right)) ? this.autoStance(this.right) : ok[0]!;
-    this.left = AKIMBO.has(st) ? buildGun(b) : null; this.vm.equip(this.right, this.left, st); this.gunner.setGuns(this.right, this.left); for (const g of old) g?.dispose();
+    this.left = AKIMBO.has(st) ? this.gun(b, 'L') : null; this.vm.equip(this.right, this.left, st); this.gunner.setGuns(this.right, this.left); this.trimGuns();
   }
   stancesForEquipped() { return this.vm.stancesFor(this.right!, this.unlocked('perk_akimbo')).map((id) => ({ id, name: this.vm.stanceName(id) })); }
   setStance(s: StanceId) {
-    if (!this.right || !this.vm.stancesFor(this.right, this.unlocked('perk_akimbo')).includes(s)) return; const need = AKIMBO.has(s), had = !!this.left; this.build.stance = s; this.vm.cancel();
-    if (need && !had) this.left = buildGun(this.build); else if (!need && had) { const l = this.left; this.left = null; this.vm.setStance(s, null); l?.dispose(); }
-    this.vm.setStance(s, this.left); this.gunner.setGuns(this.right, this.left, true); this.commit();
+    if (!this.right || !this.vm.stancesFor(this.right, this.unlocked('perk_akimbo')).includes(s)) return; this.build.stance = s; this.vm.cancel();
+    this.left = AKIMBO.has(s) ? this.left ?? this.gun(this.build, 'L') : null; this.vm.setStance(s, this.left); this.gunner.setGuns(this.right, this.left); this.trimGuns(); this.commit();
   }
   play(id: LevelId, mode: GameMode) {
-    this.mode = mode; this.loadLevel(id); this.save.lastLevel = id; this.score = this.combo = this.comboT = this.topCombo = this.shots = this.kills = 0; this.biggest = null; this.runUnlocks = []; this.endT = -1; this.timeLeft = mode === 'rampage' ? RUN_SECONDS : null; this.slow.t = 0; this.lastTick = 0;
-    this.equipBuild(this.build); this.setState('playing'); this.desktop.lock(); this.ui.announce(this.level!.name, mode === 'rampage' ? 'Wreck everything. 90 seconds.' : 'No clock. No rules.', 'star');
+    this.mode = mode; if (!this.world || !this.fresh || this.level?.id !== id) this.loadLevel(id); this.fresh = false; this.save.lastLevel = id; this.comboRoom = COMBO_BURST; this.bonusAt.clear(); this.score = this.combo = this.comboT = this.topCombo = this.shots = this.kills = 0; this.biggest = null; this.runUnlocks = []; this.endT = -1; this.timeLeft = mode === 'rampage' ? RUN_SECONDS : null; this.slow.t = 0; this.lastTick = 0;
+    this.gunner.refill(); this.equipBuild(this.build); this.setState('playing'); this.desktop.lock(); this.prebuild();
+    const hello = () => this.ui.announce(this.level!.name, mode === 'rampage' ? 'Wreck everything. 90 seconds.' : 'No clock. No rules.', 'star');
+    if (this.warming) { this.ui.setState('loading'); this.ui.setLoading(0.8, 'LOADING AMMO'); this.onWarm = () => { if (this.state === 'playing') { this.ui.setState('playing'); hello(); } }; } else hello();
+  }
+  /** The next gun either way in the rack is the likeliest first swap; build it while the shaders compile anyway. */
+  private prebuild() { const l = this.save.builds, i = l.indexOf(this.build), n = l.length; if (n > 1) for (const k of new Set([(i + 1) % n, (i + n - 1) % n])) this.gun(l[k]!, 'R'); this.trimGuns(); }
+  private onWarm: (() => void) | null = null;
+  private warm() {
+    const n = ++this.warming, w = this.world!, kit = probes(); w.scene.add(kit); const vm = probes(); this.engine.vmScene.add(vm);
+    const job = this.engine.warm(w.scene); kit.removeFromParent(); vm.removeFromParent();
+    void job.catch((e) => console.warn('warm-up', e)).then(() => { if (n !== this.warming) return; this.warming = 0; const f = this.onWarm; this.onWarm = null; f?.(); });
   }
   private loadLevel(id: LevelId) {
     this.unload(); const l = (this.level = LEVELS.find((x) => x.id === id) ?? LEVELS[0]!);
     const w = (this.world = new World(this.fx, this.audio, {
-      kill: (p, h) => this.onKill(p, h), armor: () => this.ui.hit('armor'), shake: (a) => { if (this.player) this.player.trauma = Math.min(1.6, this.player.trauma + a * 0.75); },
-      slowmo: (t, k) => { if (this.slow.t <= 0) this.slow = { t, k }; }, bonus: (p, label, v) => { this.award(v); const s = this.screen(p), last = this.bonusAt.get(label) ?? -9; if (this.time - this.bonusAny < 0.12 || this.time - last < 0.7) return; this.bonusAny = this.time; this.bonusAt.set(label, this.time); if (s) this.ui.pop(s.x, s.y, `${label} +$${v}`, 2); },
+      kill: (p, h) => this.onKill(p, h), armor: () => this.ui.hit('armor'), shake: (a) => { if (this.player && this.state === 'playing') this.player.trauma = Math.min(1.6, this.player.trauma + a * 0.75); },
+      slowmo: (t, k) => { if (this.slow.t <= 0) this.slow = { t, k }; }, bonus: (p, label, v) => this.onBonus(p, label, v),
       launch: (k, p, v, s) => this.proj?.add(k, p, v, s),
     }));
-    w.scene.add(this.fxHost); this.engine.applySky(w.scene, l.sky, l.space === 'indoor'); this.audio.setSpace(l.space); l.build(w); w.phys.step(); w.ready = true;
+    w.scene.add(this.fxHost); this.engine.applySky(w.scene, l.sky, l.space === 'indoor'); this.audio.setSpace(l.space); l.build(w); w.settle();
     this.player = new Player(w, l); w.playerPos.copy(this.player.pos); this.proj = new Projectiles(w, (k) => { this.ui.hit(k ? 'kill' : 'hit'); });
     this.player.onStep = () => this.audio.play('footstep', { gain: 0.25 }); this.player.onLand = () => this.audio.play('land', { gain: 0.4 });
-    w.maxDebris = this.engine.quality === 'high' ? 60 : this.engine.quality === 'medium' ? 36 : 20;
+    w.maxDebris = MAX_DEBRIS[this.engine.quality]; this.fresh = true; this.warm();
   }
   private unload() { this.proj?.clear(); this.fx.clear(); this.fxHost.removeFromParent(); this.world?.dispose(); this.world = null; this.player = null; this.proj = null; }
   /** Menu background: slow orbit around a level. */
@@ -136,55 +185,74 @@ export class Game implements GameApi {
     for (const u of got) this.ui.unlock(u); this.audio.play('ui_unlock', { gain: 0.8 });
   }
   private onKill(p: PropImpl, h: HitInfo) {
-    if (this.state !== 'playing' || h.damage >= 1e9 && h.source === 'impact') return; this.combo++; this.comboT = 1; this.topCombo = Math.max(this.topCombo, this.combo); this.kills++; this.save.destroyed++;
-    const mult = Math.min(10, 1 + Math.floor(this.combo / 5)), v = Math.round(p.def.value * mult); this.award(v); if (!this.biggest || p.def.value > this.biggest.value) this.biggest = { name: p.def.name, value: p.def.value };
-    if (this.combo % 5 === 0) this.audio.play('combo_up', { gain: 0.6, pitch: 0.8 + Math.min(1, this.combo / 60) }); const s = this.screen(p.center); if (s) this.ui.pop(s.x, s.y, `$${v.toLocaleString('en-US')}`, p.def.value >= 1000 ? 3 : p.def.value >= 200 ? 2 : p.def.value >= 40 ? 1 : 0);
+    if (this.state !== 'playing' || h.damage >= 1e9 && h.source === 'impact') return; if (this.comboRoom >= 1 || !this.combo) { this.combo++; this.comboRoom = Math.max(0, this.comboRoom - 1); } this.comboT = 1; this.topCombo = Math.max(this.topCombo, this.combo); this.kills++; this.save.destroyed++;
+    const mult = Math.min(5, 1 + Math.floor(this.combo / 5)), v = this.pay(p.def.value + (mult - 1) * Math.min(p.def.value, COMBO_CAP)); this.award(v); if (!this.biggest || p.def.value > this.biggest.value) this.biggest = { name: p.def.name, value: p.def.value };
+    if (this.combo % 5 === 0 && this.combo !== this.lastChime) { this.lastChime = this.combo; this.audio.play('combo_up', { gain: 0.6, pitch: 0.8 + Math.min(1, this.combo / 60) }); } const s = this.screen(p.center); if (s) this.ui.pop(s.x, s.y, `$${v.toLocaleString('en-US')}`, p.def.value >= 1000 ? 3 : p.def.value >= 200 ? 2 : p.def.value >= 40 ? 1 : 0);
+  }
+  private pay(v: number) { return Math.max(1, Math.round(v * LEVEL_PAY[this.level!.id])); }
+  private lastChime = 0;
+  /** Trick bonus. Nine pellets in one bullseye are one bullseye. */
+  private onBonus(p: THREE.Vector3, label: string, v: number) {
+    if (this.state !== 'playing' || !(v > 0)) return; let b = this.bonusAt.get(label); if (!b) this.bonusAt.set(label, (b = { paid: -9, shown: -9 })); if (this.time - b.paid < 0.35) return; b.paid = this.time; v = this.pay(v); this.award(v);
+    if (this.time - this.bonusAny < 0.12 || this.time - b.shown < 0.7) return; this.bonusAny = b.shown = this.time; const s = this.screen(p); if (s) this.ui.pop(s.x, s.y, `${label} +$${v}`, 2);
   }
   private screen(p: THREE.Vector3) { const v = p.clone().project(this.engine.camera); return v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1 ? null : { x: ((v.x + 1) / 2) * this.engine.w, y: ((1 - v.y) / 2) * this.engine.h }; }
   private act(a: InputAction) {
     if (typeof a === 'object') { const b = this.save.builds[a.slot]; if (b && b !== this.build) this.equip(b.id); return; }
     const n = this.save.builds.length, i = this.save.builds.indexOf(this.build);
-    if (a === 'reload') this.gunner.reload(); else if (a === 'next' || a === 'prev') { if (n > 1) this.equip(this.save.builds[(i + (a === 'next' ? 1 : n - 1)) % n]!.id); } else if (a === 'pause') this.pause(); else if (a === 'gunsmith') this.openGunsmith();
+    if (a === 'reload') this.gunner.reload(); else if (a === 'next' || a === 'prev') { if (n > 1) this.equip(this.save.builds[(i + (a === 'next' ? 1 : n - 1)) % n]!.id); } else if (a === 'guns') { if (n > 1) this.ui.rack(); } else if (a === 'last') { const id = this.save.recent?.find((x) => x !== this.save.equipped && this.save.builds.some((b) => b.id === x)); if (id) this.equip(id); } else if (a === 'pause') this.pause(); else if (a === 'gunsmith') this.openGunsmith();
     else if (a === 'stance') { const l = this.stancesForEquipped(), k = l.findIndex((x) => x.id === this.vm.stance), s = l[(k + 1) % l.length]!; if (l.length > 1) { this.setStance(s.id); this.ui.announce(s.name, undefined, 'style'); } }
     else if (a === 'flourish') { if (!this.vm.busy && !this.gunner.reloading) this.ui.announce(this.vm.flourish(), undefined, 'style'); } else if (a === 'firegroup') this.ui.announce({ all: 'ALL GUNS', main: 'MAIN GUN ONLY', mounted: 'MOUNTED GUNS ONLY' }[this.gunner.cycleGroup()], undefined, 'style');
   }
-  /** Best target near the crosshair for touch aim-assist. */
-  private assist(maxDeg: number) {
-    const w = this.world!, cam = this.engine.camera, f = cam.getWorldDirection(new THREE.Vector3()), t = new THREE.Vector3(); let best: { d: THREE.Vector3; a: number; p: PropImpl } | null = null;
-    for (const p of w.props.values()) { if (!p.alive || p.def.counts === false) continue; t.copy(p.center).sub(cam.position); const dist = t.length(); if (dist > 60) continue; t.divideScalar(dist); const a = Math.acos(clamp(f.dot(t), -1, 1)) * 57.3 - Math.min(3, (p.size.length() * 14) / dist); if (a < maxDeg && (!best || a < best.a)) best = { d: t.clone(), a, p }; }
-    if (!best) return null; const h = w.raycast(cam.position, best.d, 60); return h?.surf.kind === 'prop' && h.surf.prop === best.p ? best.d : null;
+  /** Nearest visible target to the crosshair within a cone. `a` is degrees off, less the target's own apparent size. */
+  private assist(maxDeg: number): { d: THREE.Vector3; a: number } | null {
+    const w = this.world!, cam = this.engine.camera, f = cam.getWorldDirection(_f), top: { p: PropImpl; a: number }[] = [];
+    for (const p of w.props.values()) {
+      if (!p.alive || p.def.counts === false) continue; _t.copy(p.center).sub(cam.position); const dist = _t.length(); if (dist > 60 || dist < 0.05) continue;
+      const a = Math.acos(clamp(f.dot(_t) / dist, -1, 1)) * 57.3 - Math.min(3, (p.size.length() * 14) / dist); if (a >= maxDeg) continue;
+      let k = top.length; while (k > 0 && top[k - 1]!.a > a) k--; if (k < 3) { top.splice(k, 0, { p, a }); top.length = Math.min(3, top.length); }
+    }
+    for (const c of top) { const d = c.p.center.clone().sub(cam.position).normalize(), h = w.raycast(cam.position, d, 60); if (h?.surf.kind === 'prop' && h.surf.prop === c.p) return { d, a: c.a }; }
+    return null;
   }
 
   // ── loop ──
-  private frame(now: number) { const dt = Math.min(0.05, Math.max(0.0001, (now - this.last) / 1000)); this.engine.adapt((now - this.last) / 1000); this.last = now; this.step(dt, true); }
+  private frame(now: number) { if (this.warming || this.lostT) { this.last = now; this.input.lookX = this.input.lookY = 0; return; } const dt = Math.min(0.05, Math.max(0.0001, (now - this.last) / 1000)); this.engine.adapt((now - this.last) / 1000); this.last = now; this.step(dt, true); }
   /** Advance the whole game. Exposed for tests. */
   step(real: number, draw = true) {
     this.time += real; const e = this.engine;
     if (this.state === 'gunsmith') { this.smith.update(real, this.time); if (draw) e.render(this.smith.scene, this.smith.camera, false, real); return; }
     const w = this.world, p = this.player; if (!w || !p) return;
-    if (this.state === 'playing') this.playStep(real, w, p);
+    if (this.state === 'playing') { if (!this.choosing) this.playStep(real, w, p); }
     else if (this.state === 'menu') { this.menuT += real; const b = this.level!.bounds, c = this.level!.spawn, a = c.yaw + Math.sin(this.menuT * 0.12) * 0.5; e.zoom = 1; e.applyFov(); e.camera.position.set(clamp(c.p[0] + Math.sin(this.menuT * 0.09) * 1.5, b.min[0] + 0.5, b.max[0] - 0.5), c.p[1] + 1.7 + Math.sin(this.menuT * 0.2) * 0.15, c.p[2]); e.camera.rotation.set(-0.04, a, 0, 'YXZ'); e.camera.updateMatrixWorld(); e.follow(e.camera.position, a); w.update(real); this.fx.update(real, e.camera); }
     else if (this.state === 'results') { w.update(real * 0.6); this.proj?.update(real * 0.6); this.fx.update(real * 0.6, e.camera); }
     e.hideVm = this.vm.aim01 > 0.85 && this.hudState.overlay !== 'none'; if (draw) e.render(w.scene, e.camera, this.state === 'playing' || this.state === 'paused', real);
   }
   private playStep(real: number, w: World, p: Player) {
     const e = this.engine, i = this.input, s = this.save.settings; if (this.slow.t > 0) this.slow.t -= real; const dt = real * (this.slow.t > 0 ? this.slow.k : 1);
-    const lx = i.lookX, ly = i.lookY; i.lookX = i.lookY = 0; const k = s.sens / (1 + (this.zoom - 1) * 0.7); p.look(lx * k, ly * k * (s.invertY ? -1 : 1));
-    let target: THREE.Vector3 | null = null; if (i.touch && s.aimAssist) { target = this.assist(6); if (target && (Math.abs(lx) + Math.abs(ly) > 0.0005 || i.fire)) { const ty = Math.atan2(-target.x, -target.z), tp = Math.asin(clamp(target.y, -1, 1)); let dy = ty - p.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const a = 1 - Math.exp(-3.2 * dt); p.yaw += dy * a; p.pitch += (tp - p.pitch) * a; } }
-    const g = this.right!, opt = g.optics[0]; const aiming = i.aim && !this.gunner.reloading, want = aiming && opt ? opt.zoom : 1; this.zoom = damp(this.zoom, want, 16, real); e.zoom = this.zoom; e.applyFov();
-    p.update(dt, i, this.vm.aim01, e.camera, s.shake); w.playerPos.copy(p.pos); e.follow(p.pos, p.yaw); this.audio.setListener(p.eye, e.camera.getWorldDirection(new THREE.Vector3()));
-    const cd = e.camera.getWorldDirection(new THREE.Vector3()), cr = w.raycast(p.eye, cd, 80), onT = cr?.surf.kind === 'prop' && cr.surf.prop.def.counts !== false; this.gunner.magnet = !onT && i.touch && s.aimAssist ? this.assist(2.2) : null;
+    for (const a of i.queue.splice(0)) { this.act(a); if (this.state !== 'playing' || this.choosing) return; }
+    // Touch aim: the view drags a little on a target, leans gently toward one nearby, and never fights a thumb that is leaving.
+    const help = i.touch && s.aimAssist, near = help ? this.assist(6 / this.zoom) : null, k = (s.sens / (1 + (this.zoom - 1) * 0.7)) * (help && this.onTarget ? 0.7 : 1), lx = i.lookX * k, ly = i.lookY * k * (s.invertY ? -1 : 1); i.lookX = i.lookY = 0; p.look(lx, ly);
+    if (near) {
+      const turning = Math.abs(lx) + Math.abs(ly) > 0.0005; if (turning || i.fire || Math.abs(i.moveX) + Math.abs(i.moveY) > 0.2) {
+        const y = Math.atan2(-near.d.x, -near.d.z) - p.yaw, dy = Math.atan2(Math.sin(y), Math.cos(y)), dp = Math.asin(clamp(near.d.y, -1, 1)) - p.pitch, leaving = turning && -lx * dy - ly * dp < 0;
+        const a = 1 - Math.exp(-(leaving ? 0.4 : i.fire || turning ? 3.2 : 1.2) * (this.onTarget ? 0.5 : 1) * dt); p.yaw += dy * a; p.pitch += dp * a;
+      }
+    }
+    const g = this.right!, opt = g.optics[0]; const aiming = i.aim && !this.gunner.reloading, want = aiming ? (this.vm.peek ? Math.max(1.6, opt?.zoom ?? 1) : opt?.zoom ?? 1) : 1; this.zoom = damp(this.zoom, want, 16, real); e.zoom = this.zoom; e.applyFov();
+    p.update(dt, i, this.vm.aim01, e.camera, s.shake); w.playerPos.copy(p.pos); e.follow(p.pos, p.yaw); const cd = e.camera.getWorldDirection(_w); this.audio.setListener(p.eye, cd);
+    const cr = w.raycast(p.eye, cd, 80), onT = cr?.surf.kind === 'prop' && cr.surf.prop.def.counts !== false; this.onTarget = onT; this.gunner.magnet = !onT && near && near.a < 2.2 ? near.d : null;
     const auto = i.touch && s.autoFire && (onT || !!this.gunner.magnet), fire = i.fire || auto;
     this.vm.update({ dt, time: this.time, aim: aiming, sprint: i.sprint && i.moveY > 0.3 && !fire, grounded: p.grounded, firing: fire, speed01: p.speed01, lookDX: lx, lookDY: ly, velY: p.vel.y, aspect: e.w / e.h }); e.vmScene.updateMatrixWorld();
     this.gunner.update(dt, fire, i.alt, auto || (i.touch && i.fire), w, p, this.proj!, this.vm.aim01); g.update(dt, this.time); this.left?.update(dt, this.time); this.lasers(w, p); this.proj!.update(dt); w.update(dt); this.fx.update(dt, e.camera);
-    for (const a of i.queue.splice(0)) { this.act(a); if (this.state !== 'playing') return; }
 
-    if (this.combo) { this.comboT -= dt / COMBO_SECONDS; if (this.comboT <= 0) { this.combo = 0; this.comboT = 0; } } this.audio.setIntensity(clamp(this.combo / 25 + this.gunner.heat * 0.3));
+    this.comboRoom = Math.min(COMBO_BURST, this.comboRoom + dt * COMBO_RATE);
+    if (this.combo) { this.comboT -= dt / COMBO_SECONDS; if (this.comboT <= 0) { this.combo = this.comboT = this.lastChime = 0; } } this.audio.setIntensity(clamp(this.combo / 25 + this.gunner.heat * 0.3));
     if (this.timeLeft !== null && this.endT < 0) { this.timeLeft -= real; const sec = Math.ceil(this.timeLeft); if (sec <= 10 && sec !== this.lastTick && sec > 0) { this.lastTick = sec; this.audio.play('tick', { gain: 0.6, pitch: sec <= 3 ? 1.4 : 1 }); } if (this.timeLeft <= 0) { this.timeLeft = 0; this.endT = 1.6; this.slow = { t: 1.6, k: 0.25 }; this.ui.announce("TIME'S UP", undefined, 'warn'); this.audio.play('airhorn', { gain: 0.6 }); } }
     if (this.endT < 0 && w.total > 0 && w.destroyed >= w.total) { this.endT = 3; this.ui.announce('TOTAL DESTRUCTION', 'Nothing left. Beautiful.', 'star'); this.audio.play('ui_fanfare'); if (this.timeLeft) this.award(Math.round(this.timeLeft) * 25); }
     if (this.endT > 0) { this.endT -= real; if (this.endT <= 0) { this.finish(); return; } }
-    const h = this.hudState, merged = g.weapons.map((mw, k2) => { const sl = this.gunner.slots.filter((x) => x.i === k2); return { name: mw.def.name, cur: sl.reduce((a, x) => a + x.ammo, 0), max: sl.length * mw.stats.magSize, alt: !!mw.def.underslung }; });
-    Object.assign(h, { gunName: this.build.name, stanceName: this.vm.stanceName(this.vm.stance), mode: this.mode, levelName: this.level!.name, ammo: merged, reloading: this.gunner.reloading, fireGroup: this.gunner.group, score: this.score, combo: this.combo, comboT: Math.max(0, this.comboT), timeLeft: this.timeLeft, destruction: this.pct(), career: this.save.career, aim01: this.vm.aim01, overlay: opt?.overlay && this.vm.aim01 > 0.85 ? opt.overlay : 'none', spread: (g.weapons[0]!.stats.spread * 5 + this.gunner.heat * 18 + p.speed01 * 8) * (1 - this.vm.aim01 * 0.6), onTarget: onT || !!this.gunner.magnet, fps: e.fps } satisfies HudState);
+    const h = this.hudState, merged = g.weapons.map((mw, k2) => { const sl = this.gunner.slots.filter((x) => x.i === k2); return { name: mw.def.name, cur: sl.reduce((a, x) => a + x.ammo, 0), max: sl.length * mw.stats.magSize, alt: k2 > 0 && !!mw.def.underslung }; });
+    Object.assign(h, { gunName: this.build.name, stanceName: this.vm.stanceName(this.vm.stance), mode: this.mode, levelName: this.level!.name, ammo: merged, reloading: this.gunner.reloading, fireGroup: this.gunner.group, score: this.score, combo: this.combo, comboT: Math.max(0, this.comboT), timeLeft: this.timeLeft, destruction: this.pct(), career: this.save.career, aim01: this.vm.peek ? 0 : this.vm.aim01, overlay: opt?.overlay && this.vm.aim01 > 0.85 ? opt.overlay : 'none', spread: (g.weapons[0]!.stats.spread * 5 + this.gunner.heat * 18 + p.speed01 * 8) * (1 - this.vm.aim01 * 0.6), onTarget: onT || !!this.gunner.magnet, fps: e.fps } satisfies HudState);
     this.ui.hud(h);
   }
   private laserMax = 0;

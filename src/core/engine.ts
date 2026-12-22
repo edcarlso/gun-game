@@ -30,14 +30,20 @@ export class Engine {
   vmScene = new THREE.Scene();
   vmCamera = new THREE.PerspectiveCamera(55, 1, 0.01, 20);
   quality: Quality = 'medium';
-  roomEnv: THREE.Texture;
-  private pmrem: THREE.PMREMGenerator;
+  roomEnv!: THREE.Texture;
+  private pmrem!: THREE.PMREMGenerator;
   private composer: EffectComposer | null = null;
   private worldPass!: RenderPass; private vmPass!: RenderPass; private bloom!: UnrealBloomPass;
   private vmSun: THREE.DirectionalLight; private vmHemi: THREE.HemisphereLight;
   private sky: THREE.Mesh | null = null; private sun: THREE.DirectionalLight | null = null; private sunDir = new THREE.Vector3(0.4, 1, 0.3);
-  private envRT: THREE.WebGLRenderTarget | null = null;
-  private dpr = 1; private maxDpr = 1; private slow = 0; private fast = 0;
+  private envRT: THREE.WebGLRenderTarget | null = null; private room: THREE.WebGLRenderTarget | null = null; private skyFor: [THREE.Scene, SkyDef, boolean] | null = null;
+  /** Adaptive resolution: `scale` of the tier's own pixel ratio. A trial cut that does not help is undone, because then pixels are not the problem. */
+  private dpr = 1; private scale = 1; private slow = 0; private fast = 0; private struggle = 0; private trial: { fps: number; scale: number; t: number } | null = null; private calm = 0;
+  private frameNo = 0; private lastScene: THREE.Scene | null = null; private readonly coarse = matchMedia('(pointer: coarse)').matches;
+  /** Frame rate stays bad at the lowest resolution: the game may drop a quality tier. */
+  onStruggle: (() => void) | null = null;
+  /** GPU context went away (phones do this to background tabs) / came back with everything re-uploaded. */
+  onLost: (() => void) | null = null; onRestored: (() => void) | null = null;
   fps = 60; w = 1; h = 1; zoom = 1; onResize: ((w: number, h: number) => void) | null = null;
   /** Skip the viewmodel pass (menus, scope overlay). */
   hideVm = false;
@@ -47,33 +53,45 @@ export class Engine {
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     r.autoClear = false; r.info.autoReset = false;
-    this.pmrem = new THREE.PMREMGenerator(r);
-    const room = new RoomEnvironment();
-    this.roomEnv = this.pmrem.fromScene(room, 0.03).texture;
-    this.vmScene.environment = this.roomEnv; this.vmScene.environmentIntensity = 0.75;
+    this.bakeRoom(); this.vmScene.environmentIntensity = 0.75;
     this.vmSun = new THREE.DirectionalLight(0xffffff, 2.2); this.vmSun.position.set(-1, 2, 1.2);
     this.vmHemi = new THREE.HemisphereLight(0xcfe4ff, 0x5a4a3a, 0.9);
     this.vmScene.add(this.vmSun, this.vmSun.target, this.vmHemi);
-    addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
+    // iOS reports the new window size late after a rotation; the canvas box itself is always right.
+    addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe(canvas);
+    // After three's own handlers, which rebuild its state. Rendered textures are gone for good and have to be drawn again.
+    canvas.addEventListener('webglcontextlost', () => this.onLost?.());
+    canvas.addEventListener('webglcontextrestored', () => { this.composer?.dispose(); this.composer = null; this.bakeRoom(); if (this.skyFor) this.bakeSky(...this.skyFor); this.lastScene = null; this.onRestored?.(); });
     this.resize();
   }
+  /**
+   * Starting guess only; `onStruggle` steps down if it was too brave. Core counts say little on phones: every iPhone that can run
+   * this (Safari 16.4+) reports 4-6 and has a fast GPU, while an 8-core Android can be a budget one, so ask for memory there.
+   */
   static detect(): Quality {
-    const coarse = matchMedia('(pointer: coarse)').matches, cores = navigator.hardwareConcurrency || 4;
-    if (coarse) return cores >= 6 ? 'medium' : 'low';
+    const n = navigator as Navigator & { deviceMemory?: number }, coarse = matchMedia('(pointer: coarse)').matches, cores = n.hardwareConcurrency || 4;
+    if (/iP(hone|ad|od)/.test(n.userAgent) || (/Mac/.test(n.userAgent) && n.maxTouchPoints > 1)) return 'medium';
+    if (coarse) return cores >= 8 && (n.deviceMemory ?? 8) >= 6 ? 'medium' : 'low';
     return cores >= 6 ? 'high' : 'medium';
   }
+  private bakeRoom() {
+    this.room?.dispose(); this.pmrem?.dispose(); this.pmrem = new THREE.PMREMGenerator(this.renderer);
+    const scene = new RoomEnvironment(); this.room = this.pmrem.fromScene(scene, 0.03); scene.dispose(); this.roomEnv = this.vmScene.environment = this.room.texture;
+  }
   setQuality(q: Quality) {
-    this.quality = q;
-    this.maxDpr = Math.min(devicePixelRatio || 1, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1);
-    this.dpr = this.maxDpr;
+    this.quality = q; this.scale = 1; this.trial = null; this.slow = this.fast = this.struggle = this.calm = 0; this.fps = 60;
     this.composer?.dispose(); this.composer = null;
     if (this.sun) this.setupShadow(this.sun);
     this.resize();
   }
+  private sized = '';
   resize() {
-    const w = (this.w = Math.max(1, innerWidth)), h = (this.h = Math.max(1, innerHeight));
-    this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false);
-    this.composer?.setPixelRatio(this.dpr); this.composer?.setSize(w, h);
+    const w = (this.w = Math.max(1, this.canvas.clientWidth || innerWidth)), h = (this.h = Math.max(1, this.canvas.clientHeight || innerHeight)), q = this.quality, phone = this.coarse;
+    // A phone at 1x is mush, at 3x a furnace: allow 2x but budget the pixels.
+    const cap = q === 'high' ? 2 : q === 'medium' ? (phone ? 2 : 1.5) : phone ? 1.4 : 1, budget = q === 'high' ? 8e6 : q === 'medium' ? (phone ? 1.4e6 : 3.5e6) : phone ? 0.65e6 : 1.5e6;
+    const dpr = Math.max(0.6, Math.min(devicePixelRatio || 1, cap, Math.sqrt(budget / (w * h))) * this.scale), key = `${w},${h},${dpr.toFixed(3)}`;
+    this.dpr = dpr; if (key !== this.sized) { this.sized = key; this.renderer.setDrawingBufferSize(w, h, dpr); }
+    if (this.composer) { this.composer.setPixelRatio(this.dpr); this.composer.setSize(w, h); }
     this.vmCamera.aspect = w / h; this.vmCamera.fov = w < h ? 64 : 55; this.vmCamera.updateProjectionMatrix();
     this.applyFov(); this.onResize?.(w, h);
   }
@@ -96,14 +114,31 @@ export class Engine {
     u.top!.value.set(d.top); u.hor!.value.set(d.horizon); u.gnd!.value.set(d.ground); u.sun!.value.set(...d.sun).normalize(); u.sunC!.value.set(d.sunColor);
     this.sky?.geometry.dispose(); (this.sky?.material as THREE.Material | undefined)?.dispose();
     const sky = (this.sky = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 20), mat)); sky.frustumCulled = false; sky.renderOrder = -10;
-    const envScene = new THREE.Scene(); u.disc!.value = 0.4; envScene.add(sky);
-    this.envRT?.dispose(); this.envRT = this.pmrem.fromScene(envScene, 0.02); u.disc!.value = 1;
-    scene.add(sky);
-    scene.environment = indoor ? this.roomEnv : this.envRT.texture; scene.environmentIntensity = indoor ? 0.45 : 0.6;
+    this.bakeSky(scene, d, indoor); this.sun?.dispose(); // frees the last level's shadow map
     const sun = (this.sun = new THREE.DirectionalLight(d.sunColor, d.sunIntensity)); this.sunDir.set(...d.sun).normalize(); this.setupShadow(sun);
     scene.add(sun, sun.target, new THREE.HemisphereLight(d.ambient, d.ground, d.ambientIntensity));
     if (d.fog) scene.fog = new THREE.Fog(d.fog.color, d.fog.near, d.fog.far);
     this.vmSun.color.set(d.sunColor); this.vmSun.intensity = clamp(d.sunIntensity, 1.2, 3); this.vmHemi.color.set(d.ambient);
+  }
+  /** (Re)draw the reflection map from the sky dome and point the scene at it. */
+  private bakeSky(scene: THREE.Scene, d: SkyDef, indoor: boolean) {
+    this.skyFor = [scene, d, indoor]; this.envRT?.dispose(); this.envRT = null;
+    if (!indoor) { const disc = (this.sky!.material as THREE.ShaderMaterial).uniforms.disc!, env = new THREE.Scene(); disc.value = 0.4; env.add(this.sky!); this.envRT = this.pmrem.fromScene(env, 0.02); disc.value = 1; }
+    scene.add(this.sky!); scene.environment = this.envRT?.texture ?? this.roomEnv; scene.environmentIntensity = indoor ? 0.45 : 0.6;
+  }
+  /** Compile every shader both scenes need without drawing. Resolves when the first frame can be drawn without a stall. */
+  async warm(scene: THREE.Scene) {
+    const r = this.renderer; if (this.quality === 'high') this.compose(scene, this.camera);
+    r.setRenderTarget(this.composer?.renderTarget1 ?? null); // tone mapping is baked into the programs, and differs per target
+    const jobs = [r.compileAsync(scene, this.camera), r.compileAsync(this.vmScene, this.vmCamera)]; r.setRenderTarget(null);
+    await Promise.race([Promise.all(jobs), new Promise((ok) => setTimeout(ok, 6000))]);
+  }
+  private compose(scene: THREE.Scene, camera: THREE.Camera) {
+    if (this.composer) return; const rt = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, samples: 4 });
+    this.composer = new EffectComposer(this.renderer, rt); this.composer.setPixelRatio(this.dpr); this.composer.setSize(this.w, this.h);
+    this.worldPass = new RenderPass(scene, camera); this.vmPass = new RenderPass(this.vmScene, this.vmCamera); this.vmPass.clear = false; this.vmPass.clearDepth = true;
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(this.w / 2, this.h / 2), 0.42, 0.5, 1.0);
+    for (const p of [this.worldPass, this.vmPass, this.bloom, new OutputPass()]) this.composer.addPass(p);
   }
   /** Keep shadows centred on the player; swing viewmodel light as they turn. */
   follow(p: THREE.Vector3, yaw: number) {
@@ -122,17 +157,13 @@ export class Engine {
 
   render(scene: THREE.Scene, camera: THREE.Camera, withVm: boolean, dt: number) {
     const r = this.renderer; r.info.reset();
+    // Phones redraw the shadow map every other frame; the map keeps its own matrix, so shadows trail by 16 ms instead of tearing.
+    r.shadowMap.autoUpdate = this.quality === 'high' || !this.coarse; if (scene !== this.lastScene || ++this.frameNo % 2 === 0) r.shadowMap.needsUpdate = true; this.lastScene = scene;
     const vm = withVm && !this.hideVm;
     if (this.quality === 'high') {
-      if (!this.composer) {
-        const rt = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, samples: 4 });
-        this.composer = new EffectComposer(r, rt); this.composer.setPixelRatio(this.dpr); this.composer.setSize(this.w, this.h);
-        this.worldPass = new RenderPass(scene, camera); this.vmPass = new RenderPass(this.vmScene, this.vmCamera); this.vmPass.clear = false; this.vmPass.clearDepth = true;
-        this.bloom = new UnrealBloomPass(new THREE.Vector2(this.w / 2, this.h / 2), 0.42, 0.5, 1.0);
-        for (const p of [this.worldPass, this.vmPass, this.bloom, new OutputPass()]) this.composer.addPass(p);
-      }
+      this.compose(scene, camera);
       this.worldPass.scene = scene; this.worldPass.camera = camera as THREE.PerspectiveCamera; this.vmPass.enabled = vm;
-      this.composer.render(dt);
+      this.composer!.render(dt);
     } else {
       r.setRenderTarget(null); r.clear(); r.render(scene, camera);
       if (vm) { r.clearDepth(); r.render(this.vmScene, this.vmCamera); }
@@ -141,12 +172,16 @@ export class Engine {
   /** Drop resolution when the frame rate suffers; recover slowly. */
   adapt(dt: number) {
     if (dt <= 0 || dt > 0.5) return;
-    this.fps += (1 / dt - this.fps) * 0.05;
-    if (this.fps < 40) { this.slow += dt; this.fast = 0; } else if (this.fps > 56) { this.fast += dt; this.slow = 0; } else this.slow = this.fast = 0;
-    let n = this.dpr;
-    if (this.slow > 1.5) { n = Math.max(0.6, this.dpr * 0.85); this.slow = 0; }
-    if (this.fast > 8) { n = Math.min(this.maxDpr, this.dpr * 1.1); this.fast = 0; }
-    if (Math.abs(n - this.dpr) > 0.01) { this.dpr = n; this.resize(); }
+    this.fps += (1 / dt - this.fps) * 0.05; this.calm = Math.max(0, this.calm - dt);
+    if (this.trial && (this.trial.t -= dt) <= 0) {
+      const t = this.trial; this.trial = null;
+      // No faster with fewer pixels: a 30 Hz low-power mode or a busy CPU. Give the sharpness back and stop fiddling for a while.
+      if (this.fps < t.fps * 1.07) { this.scale = t.scale; this.calm = 30; this.resize(); }
+    }
+    this.struggle = this.fps < 26 ? this.struggle + dt : 0; if (this.struggle > 5) { this.struggle = 0; this.onStruggle?.(); }
+    if (this.fps < 45) { this.slow += dt; this.fast = 0; } else if (this.fps > 56) { this.fast += dt; this.slow = 0; } else this.slow = this.fast = 0;
+    if (this.slow > 1.5 && !this.trial && !this.calm && this.scale > 0.5) { this.trial = { fps: this.fps, scale: this.scale, t: 1.6 }; this.scale = Math.max(0.5, this.scale * 0.84); this.slow = 0; this.resize(); }
+    if (this.fast > 8 && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.1); this.fast = 0; this.resize(); }
   }
 }
 const _up = new THREE.Vector3(0, 1, 0);

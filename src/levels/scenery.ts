@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Surf } from '../core/sculpt';
 import type { PropId } from '../core/catalog';
-import { blob, type Frame, type PutOpts, type Stage } from './kit';
+import { blob, propBounds, type Frame, type PutOpts, type Stage } from './kit';
 import { lerp } from '../core/math';
 import { SURFACES } from '../props/smash/surfaces';
 
@@ -118,6 +118,30 @@ export function plankRail(f: Frame, w: number, h = 1.04) {
   });
   f.solid(w, 0.055, 0.2, 0, h - 0.055, 0, 'wood'); f.solid(w, 0.12, 0.05, 0, h - 0.48, 0.02, 'wood');
   return h;
+}
+/** Bar on two sawhorse legs with steel plates hanging from it. `plates` are target_steel variants 1-4, spread evenly. */
+export function gongFrame(f: Frame, w: number, bar: number, plates: readonly number[], name?: string) {
+  const Y: Surf = ['paint', '#ffc21f'], D: Surf = ['gunmetal', '#3a3f48'];
+  f.art((s) => {
+    for (const x of [-w / 2, w / 2]) { for (const q of [-1, 1]) s.cyl(Y, 0.032, 0.038, bar * 1.035, { p: [x, bar / 2, q * bar * 0.13], r: [-q * 0.26, 0, 0] }, 'y', 8); s.box(D, 0.05, 0.05, bar * 0.32, { p: [x, bar * 0.36, 0] }); s.sphere(D, 0.06, { p: [x, bar, 0] }, 8); }
+    s.cyl(D, 0.03, 0.03, w + 0.24, { p: [0, bar, 0] }, 'x', 8);
+    if (name) { for (const x of [-w * 0.3, w * 0.3]) s.box(D, 0.03, 0.3, 0.03, { p: [x, bar + 0.15, -0.045] }); s.box(Y, w * 0.86, 0.36, 0.04, { p: [0, bar + 0.32, -0.01] }).sign(name, w * 0.83, 0.32, { bg: '#1d1f24', fg: '#ffc21f' }, { p: [0, bar + 0.32, 0.014] }); }
+  });
+  for (const x of [-w / 2, w / 2]) f.solid(0.08, bar, bar * 0.28, x, 0, 0, 'metal'); f.solid(w, 0.06, 0.06, 0, bar - 0.03, 0, 'metal');
+  plates.forEach((v, i) => f.put('target_steel', (i - (plates.length - 1) / 2) * (w / plates.length), bar - propBounds('target_steel', v).size.y, 0, { v }));
+}
+/** Six small plates on a rail. Each drops to one good hit; all six quickly pays extra. */
+export function plateRack(f: Frame, y = 1.34) {
+  const w = 2, D: Surf = ['gunmetal', '#3a3f48'], Y: Surf = ['paint', '#ffc21f'];
+  f.art((s) => { s.box(Y, w + 0.1, 0.09, 0.09, { p: [0, y - 0.045, 0] }); for (const x of [-w * 0.42, w * 0.42]) { s.box(D, 0.07, y - 0.09, 0.07, { p: [x, (y - 0.09) / 2, 0] }); s.box(D, 0.08, 0.05, 0.7, { p: [x, 0.025, 0] }); } });
+  f.solid(w + 0.1, 0.09, 0.09, 0, y - 0.09, 0, 'metal'); for (const x of [-w * 0.42, w * 0.42]) f.solid(0.07, y - 0.09, 0.07, x, 0, 0, 'metal');
+  for (let i = 0; i < 6; i++) f.put('target_steel', (i - 2.5) * 0.34, y, 0, { v: 5 });
+}
+/** Dueling tree: paddles alternate sides of a post and whip across when hit. */
+export function duelingTree(f: Frame, n = 5, y0 = 1.18, gap = 0.27) {
+  const h = y0 + n * gap + 0.05, D: Surf = ['gunmetal', '#3a3f48'];
+  f.art((s) => { s.cyl(D, 0.032, 0.036, h, { p: [0, h / 2, 0] }, 'y', 10); s.sphere(['paint', '#ffc21f'], 0.06, { p: [0, h, 0] }, 10); for (const r of [0, Math.PI / 2]) s.box(D, 0.95, 0.05, 0.07, { p: [0, 0.025, 0], r: [0, r, 0] }); });
+  f.solid(0.07, h, 0.07, 0, 0, 0, 'metal'); for (let i = 0; i < n; i++) f.put('target_steel', 0, y0 + i * gap, 0, { v: 6, ry: i % 2 ? Math.PI : 0 });
 }
 export function stump(f: Frame, r = 0.32, h = 0.5) {
   f.art((s) => { s.cyl(['wood', '#6d4b33'], r, r * 1.15, h, { p: [0, h / 2, 0] }, 'y', 11); s.cyl(['wood', '#d9b07a'], r * 0.93, r * 0.93, 0.012, { p: [0, h, 0] }, 'y', 11); for (const k of [0.65, 0.35]) s.torus(['wood', '#b98a55'], r * k, 0.006, { p: [0, h + 0.004, 0], r: [Math.PI / 2, 0, 0] }, TAU, 12); for (let i = 0; i < 4; i++) { const a = i * 1.7; s.box(['wood', '#6d4b33'], r * 0.9, 0.14, 0.14, { p: [Math.cos(a) * r, 0.05, Math.sin(a) * r], r: [0, -a, -0.35] }); } });
