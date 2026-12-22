@@ -1,11 +1,13 @@
 /** Contact sheets: ?ids=a,b,c  [&yaw=0.5] [&pitch=0.25] [&zoom=1] [&one=1 (first variant only)] ; ?atlas=1 ; ?world=1 exposes window.lab() for destruction tests. */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { SMASH } from '../src/props/smash';
+import { SMASH as SMALL } from '../src/props/smash';
+import { VENUES } from '../src/props/venues';
 import { atlasCanvas } from '../src/props/smash/atlas';
 import { World } from '../src/game/world';
 import type { AudioApi, FxApi, HitInfo } from '../src/core/types';
 
+const SMASH = [...SMALL, ...VENUES];
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => +(q.get(k) ?? d);
 const canvas = document.getElementById('c') as HTMLCanvasElement, labels = document.getElementById('l')!;
 const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.autoClear = false; r.info.autoReset = false;

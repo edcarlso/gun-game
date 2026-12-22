@@ -28,7 +28,7 @@ export const ATTACHMENT_IDS = [
 export type AttachmentId = (typeof ATTACHMENT_IDS)[number];
 export type PartId = WeaponId | AttachmentId;
 
-export const LEVEL_IDS = ['backyard', 'china_shop', 'gas_station', 'pinata_shop', 'army_depot', 'fireworks_factory', 'everything_store'] as const;
+export const LEVEL_IDS = ['backyard', 'china_shop', 'gas_station', 'pinata_shop', 'museum', 'army_depot', 'aquarium', 'fireworks_factory', 'balloon_factory', 'everything_store', 'oil_refinery'] as const;
 export type LevelId = (typeof LEVEL_IDS)[number];
 
 /** props/boom owns these */
@@ -55,23 +55,50 @@ export const SMASH_PROP_IDS = [
   // structure
   'crate_wood', 'cardboard_box', 'pallet', 'fence_section', 'shelf', 'table', 'drywall', 'street_lamp',
 ] as const;
-export type PropId = (typeof BOOM_PROP_IDS)[number] | (typeof SMASH_PROP_IDS)[number];
+/** props/venues owns these, one line per level and file */
+export const VENUE_PROP_IDS = [
+  // museum
+  'dino_skeleton', 'triceratops_skull', 'painting', 'marble_statue', 'amphora', 'knight_armor', 'sarcophagus', 'stone_head', 'display_case', 'crown_jewel', 'meteorite', 'space_capsule', 'velvet_rope', 'modern_art', 'biplane', 'globe',
+  // aquarium
+  'fish_tank', 'tank_giant', 'robot_fish', 'robo_shark', 'whale_model', 'jelly_lamp', 'mini_sub', 'treasure_chest', 'diving_suit', 'giant_clam', 'plush_bin', 'touch_pool', 'water_pump', 'fish_food_drum', 'ticket_kiosk', 'coral_display',
+  // balloon
+  'balloon_bunch', 'balloon_dog', 'balloon_giant', 'balloon_letter', 'balloon_arch', 'helium_tank', 'inflator', 'latex_vat', 'bouncy_castle', 'hot_air_balloon', 'blimp', 'water_balloon_crate', 'party_popper_box', 'static_ball', 'balloon_press',
+  // refinery
+  'storage_tank', 'sphere_tank', 'distill_tower', 'flare_stack', 'pumpjack', 'rail_tanker', 'pipe_rack', 'heat_exchanger', 'control_desk', 'chem_tote', 'forklift', 'gas_rack', 'boiler', 'crude_puddle_drum', 'valve_station',
+] as const;
+/** props/landmarks.ts owns these: stands, signs and tyres that used to be scenery */
+export const LANDMARK_PROP_IDS = ['boot_sign', 'tyre_stack', 'tyre', 'stall_awning', 'stall_counter', 'plank_rail', 'pinata_frame', 'pinata_post', 'fireworks_sign'] as const;
+export type PropId = (typeof LANDMARK_PROP_IDS)[number] | (typeof BOOM_PROP_IDS)[number] | (typeof VENUE_PROP_IDS)[number] | (typeof SMASH_PROP_IDS)[number];
 
 /**
  * What each level pays per dollar of damage. Evens out how much there is to break, so a round pays about $3k in the backyard, then
  * 12k, 20k, 22k, 31k, 40k and up to 100k. Without this the china shop pays nine backyards and the early ladder falls over at once.
  */
-export const LEVEL_PAY: Record<LevelId, number> = { backyard: 1, china_shop: 0.45, gas_station: 0.75, pinata_shop: 1.3, army_depot: 0.75, fireworks_factory: 0.85, everything_store: 1 };
+export const LEVEL_PAY: Record<LevelId, number> = { backyard: 1, china_shop: 0.45, gas_station: 0.75, pinata_shop: 1.3, army_depot: 0.75, fireworks_factory: 0.85, everything_store: 1, museum: 0.65, aquarium: 0.55, balloon_factory: 0.6, oil_refinery: 0.55 };
 
 /**
- * Career ladder. `at` is lifetime destruction value ($). One thing per step, never a bundle, priced so a normal round is worth about one
- * new toy and a great one two or three.
- * Each row is [price of every step in it, ...ids].
- * Start: plain 9mm in the backyard. Then a .22. Then it gets out of hand.
- * 'perk_mount' is the licence that lets whole weapons be bolted onto other weapons.
+ * What one copy costs. You start with a 9mm and every other gun is bought, one copy at a time: two Uzis on one gun means paying for two Uzis.
+ * Priced against LEVEL_PAY so an ordinary round buys about one thing worth having.
  */
-export interface Unlock { id: PartId | LevelId | 'perk_akimbo' | 'perk_mount'; type: 'weapon' | 'attachment' | 'level' | 'perk'; at: number }
-const LADDER: [number, ...Unlock['id'][]][] = [
+export const PRICES: Record<PartId, number> = {
+  pistol_9mm: 400, rifle_22: 600, revolver_357: 1800, shotgun_pump: 3200, uzi: 5000, shotgun_db: 5500, lever_action: 6500, smg_mp5: 9000, rifle_ar: 12000,
+  hand_cannon: 14000, launcher_underbarrel: 16000, rifle_ak: 17000, sniper_bolt: 18000, tommy_gun: 20000, shotgun_auto: 26000, elephant_gun: 30000, lmg_belt: 34000, launcher_grenade: 38000,
+  bazooka: 45000, sniper_50: 50000, flamethrower: 55000, hmg_50: 70000, minigun: 90000, mk19: 100000, recoilless: 110000, quad_rocket: 140000, gau8: 200000, davy_crockett: 300000,
+  red_dot: 500, holo: 1500, scope_sniper: 2000, acog: 2500, scope_huge: 8000, scope_thermal: 12000, laser_red: 400, flashlight: 800, laser_green: 3000,
+  suppressor: 2000, brake: 2000, bayonet: 1500, duckbill: 4000, dragon_breath: 8000, grip_vertical: 1000, grip_angled: 1500, bipod: 2500,
+  mag_extended: 1500, mag_drum: 5000, mag_double_drum: 12000, mag_belt_box: 15000, stock_wood: 800, stock_folding: 2000, stock_tactical: 3000,
+  mount_riser: 1000, mount_y: 4000, mount_t: 8000, mount_hydra: 25000, fuzzy_dice: 300, rubber_duck: 500, cup_holder: 700, flag: 1000,
+};
+/** Places are never bought. The next one opens the moment you three-star the one before it, or once you have earned this much in all, spent or not. */
+export const LEVEL_GOAL: Record<LevelId, number> = {
+  backyard: 0, china_shop: 6000, gas_station: 28000, pinata_shop: 65000, museum: 110000, army_depot: 160000, aquarium: 220000, fireworks_factory: 290000, balloon_factory: 380000, everything_store: 490000, oil_refinery: 680000,
+};
+/** Something to tell the player: a gun they can now afford, or a place that opened. */
+export interface News { id: WeaponId | LevelId; type: 'weapon' | 'level' }
+
+// ── Old saves only ──
+// Up to v1.4 everything unlocked by itself at a career total. These lists say what a save had earned, so nobody loses a toy.
+const STEPS: [number, ...string[]][] = [
   [800, 'rifle_22'],
   [2200, 'red_dot', 'revolver_357', 'laser_red', 'shotgun_pump', 'china_shop'],
   [8500, 'stock_wood', 'perk_akimbo', 'mag_extended', 'uzi', 'suppressor', 'shotgun_db'],
@@ -84,16 +111,10 @@ const LADDER: [number, ...Unlock['id'][]][] = [
   [90000, 'gau8'],
   [180000, 'davy_crockett'],
 ];
-const has = (l: readonly string[], id: string) => l.includes(id);
-const kind = (id: string): Unlock['type'] => (has(WEAPON_IDS, id) ? 'weapon' : has(ATTACHMENT_IDS, id) ? 'attachment' : has(LEVEL_IDS, id) ? 'level' : 'perk');
 let total = 0;
-export const UNLOCKS: Unlock[] = [
-  { id: 'pistol_9mm', type: 'weapon', at: 0 }, { id: 'backyard', type: 'level', at: 0 },
-  ...LADDER.flatMap(([price, ...ids]) => ids.map((id): Unlock => ({ id, type: kind(id), at: (total += price) }))),
-];
-
-/** What the first public build charged. Only used to carry old saves over without taking anybody's toys away. */
-export const LADDER_V1: readonly (readonly [Unlock['id'], number])[] = [
+export const LADDER_V2: readonly (readonly [string, number])[] = STEPS.flatMap(([price, ...ids]) => ids.map((id) => [id, (total += price)] as const));
+/** The first public build. */
+export const LADDER_V1: readonly (readonly [string, number])[] = [
   ['rifle_22', 150], ['red_dot', 300], ['revolver_357', 450], ['laser_red', 650], ['stock_wood', 650], ['shotgun_pump', 900], ['china_shop', 1200], ['perk_akimbo', 1600], ['uzi', 2000], ['suppressor', 2500], ['mag_extended', 2500], ['flashlight', 2500], ['shotgun_db', 3200], ['fuzzy_dice', 3600], ['grip_vertical', 3600], ['scope_sniper', 3600], ['gas_station', 4200], ['lever_action', 5200], ['smg_mp5', 6500], ['holo', 7200], ['brake', 7200], ['bayonet', 7200], ['rubber_duck', 7200], ['perk_mount', 8500], ['mount_riser', 8500], ['rifle_ar', 10000], ['launcher_underbarrel', 11000], ['pinata_shop', 12000], ['acog', 12500], ['mag_drum', 12500], ['grip_angled', 12500], ['stock_tactical', 12500], ['hand_cannon', 15000], ['mount_y', 17000], ['laser_green', 17000], ['cup_holder', 17000], ['sniper_bolt', 20000], ['rifle_ak', 25000], ['bipod', 28000], ['duckbill', 28000], ['flag', 28000], ['army_depot', 32000], ['tommy_gun', 36000], ['shotgun_auto', 42000], ['mount_t', 46000], ['scope_huge', 46000], ['elephant_gun', 50000], ['lmg_belt', 57000], ['launcher_grenade', 68000], ['dragon_breath', 75000], ['stock_folding', 75000], ['fireworks_factory', 85000], ['bazooka', 100000], ['mag_double_drum', 115000], ['mag_belt_box', 115000], ['sniper_50', 130000], ['flamethrower', 155000], ['scope_thermal', 170000], ['everything_store', 190000], ['hmg_50', 220000], ['minigun', 260000], ['mount_hydra', 290000], ['mk19', 330000], ['recoilless', 400000], ['quad_rocket', 500000], ['gau8', 666000], ['davy_crockett', 1000000],
 ];
 

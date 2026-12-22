@@ -1,3 +1,5 @@
+import { PRICES } from '../core/catalog';
+import { forSale } from '../core/shop';
 import type { GameApi, HudState } from '../core/types';
 import { getPart } from '../guns';
 import { iconSvg } from './icons';
@@ -35,8 +37,8 @@ export function createHud(game: GameApi) {
   const hmHit = pop(hm, [{ opacity: 1, transform: 'scale(1.25)' }, { opacity: 1, transform: 'scale(.95)', offset: 0.4 }, { opacity: 0, transform: 'scale(.9)' }], 190), hmKill = pop(hm, [{ opacity: 1, transform: 'scale(2.1) rotate(12deg)' }, { opacity: 1, transform: 'scale(1.35)', offset: 0.35 }, { opacity: 0, transform: 'scale(1.7)' }], 340);
   const clankA = pop(clank, [{ opacity: 1, transform: 'translate(26px,-16px) scale(1.5) rotate(-8deg)' }, { opacity: 1, transform: 'translate(30px,-24px) rotate(-8deg)', offset: 0.7 }, { opacity: 0, transform: 'translate(32px,-34px) rotate(-8deg)' }], 420), cbBump = pop(cbX, [{ transform: 'scale(1.5) rotate(-5deg)' }, { transform: 'none' }], 200), cbSlam = pop(cbT, [{ transform: 'scale(2.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 220), starA = marks.map((m) => pop(m, [{ transform: 'scale(3.4) rotate(-40deg)' }, { transform: 'none' }], 420));
 
-  let L = blank(), sig = '', rows: { el: HTMLElement; f: HTMLElement; n: HTMLElement; i: number; v: number }[] = [], ret: Reticle = 'ticks', nextAt = -1, nextFrom = 0, hitKind = '';
-  function blank() { return { score: -1, len: 1, career: -1, sec: '', low: false, pct: -1, stars: 0, combo: -1, comboT: -1, mult: 0, tier: 0, gun: '', stance: '', cur: -1, max: -1, gap: -1, on: false, vis: true, rel: false, over: '', grp: '', rlow: false }; }
+  let L = blank(), sig = '', rows: { el: HTMLElement; f: HTMLElement; n: HTMLElement; i: number; v: number }[] = [], ret: Reticle = 'ticks', nextAt = -1, hitKind = '';
+  function blank() { return { score: -1, len: 1, cash: -1, sec: '', low: false, pct: -1, stars: 0, combo: -1, comboT: -1, mult: 0, tier: 0, gun: '', stance: '', cur: -1, max: -1, gap: -1, on: false, vis: true, rel: false, over: '', grp: '', rlow: false }; }
   const reset = () => { L = blank(); L.len = -1; setScore(0); sig = ''; nextAt = -1; combo.classList.add('off'); cbT.textContent = ''; marks.forEach((m) => m.classList.remove('on')); clearHint(); click.hidden = scope.hidden = tele.hidden = true; t0 = 0; time.classList.remove('low'); arc.classList.remove('on'); ammo.classList.remove('low', 'rel'); xh.classList.remove('on'); xh.style.opacity = '1'; el.classList.remove('scoped'); };
 
   function buildAmmo(a: HudState['ammo']) {
@@ -54,9 +56,10 @@ export function createHud(game: GameApi) {
   }
   function update(s: HudState) {
     if (s.score !== L.score) { L.score = s.score; setScore(s.score); }
-    if (s.career !== L.career) {
-      L.career = s.career; if (nextAt < 0 || s.career >= nextAt) { const n = game.nextUnlock(); next.hidden = !n; if (n) { nextAt = n.unlock.at; nextFrom = n.from; nextTxt.textContent = `${game.displayName(n.unlock.id)} at ${money(nextAt)}`; } else nextAt = Infinity; }
-      if (nextAt < Infinity) nextFill.style.transform = `scaleX(${Math.max(0.01, (s.career - nextFrom) / (nextAt - nextFrom)).toFixed(3)})`;
+    if (s.cash !== L.cash) {
+      // Money counts towards the cheapest gun it does not cover yet.
+      L.cash = s.cash; if (nextAt < 0 || s.cash >= nextAt) { const id = game.save.settings.unlockAll ? undefined : forSale(game.save).find((x) => PRICES[x] > s.cash); next.hidden = !id; nextAt = id ? PRICES[id] : Infinity; if (id) nextTxt.textContent = `${game.displayName(id)}, ${money(nextAt)}`; }
+      if (nextAt < Infinity) nextFill.style.transform = `scaleX(${Math.max(0.01, s.cash / nextAt).toFixed(3)})`;
     }
     // Clock
     if (s.timeLeft === null) { if (L.sec !== 'free') { L.sec = 'free'; time.hidden = true; } }
@@ -110,8 +113,8 @@ export function createHud(game: GameApi) {
     if (s.ammo.some((x) => x.alt) && !seen('alt')) { tell('alt', 7000, [['T'], 'or'], [['MMB'], 'fire the grenade launcher']); return; }
     if (age > 20000 && !seen('stance')) { tell('stance', 6000, [['V'], 'hold it differently']); return; }
     if (age > 38000 && !seen('flourish')) { tell('flourish', 5000, [['F'], 'show off']); return; }
-    if (age > 55000 && s.career >= 300 && !seen('smith')) tell('smith', 6000, [['G'], 'gunsmith: attach things to things']);
+    if (age > 55000 && s.cash >= 300 && !seen('smith')) tell('smith', 6000, [['G'], 'gunsmith: attach things to things']);
   }
   const needClick = (v: boolean) => { if (click.hidden === v) click.hidden = !v; };
-  return { el, update, hit, reset, needClick, start() { nextAt = -1; L.career = -1; } };
+  return { el, update, hit, reset, needClick, start() { nextAt = -1; L.cash = -1; } };
 }

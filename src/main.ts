@@ -1,7 +1,10 @@
+declare const __VERSION__: string;
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Game } from './game/game';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement, ui = document.getElementById('ui')!;
+// Before anything can fail, so a screenshot of a broken start says which build it was too.
+const ver = document.createElement('div'); ver.id = 'ver'; ver.textContent = `v${__VERSION__}`; document.body.append(ver);
 const KEY = 'gun-game-save-v1', BAD = 'gun-game-bad-save';
 const box = (f: () => void) => { try { f(); } catch { /* storage blocked */ } };
 let step = ''; box(() => { step = sessionStorage.getItem(BAD) ?? ''; });

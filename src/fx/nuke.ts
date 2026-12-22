@@ -62,7 +62,7 @@ void main(){
   // Two copies of the relief drift with the flow and cross-fade, so it rolls for ever without stretching.
   vQa=q-F*flow*uPh.x+uPh.z; vQb=q-F*flow*uPh.y+uPh.w;
   float w=1.-abs(2.*fract(uPh.x/3.)-1.);
-  float h=mix(textureLod(uRel,vQb,0.).a,textureLod(uRel,vQa,0.).a,w)*.72+mix(textureLod(uRel,vQb*2.3,0.).a,textureLod(uRel,vQa*2.3,0.).a,w)*.28;
+  float h=mix(textureLod(uRel,vQb,0.).a,textureLod(uRel,vQa,0.).a,w)*.84+mix(textureLod(uRel,vQb*2.3,0.).a,textureLod(uRel,vQa*2.3,0.).a,w)*.16;
   float big=textureLod(uRel,q*.31+uSeed*3.,0.).a-.6;
   P+=N*size*(amp*(h-.55)+amp*.55*big);
   if(position.z<.5) P.xz+=vec2(sin(v*4.+uSeed*9.),cos(v*3.1+uSeed*7.))*uStem.x*.22*v*(1.-v)*4.;
@@ -77,16 +77,16 @@ vec3 fire(float h){
   c=mix(c,vec3(2.7,1.05,.13),smoothstep(.7,1.08,h)); c=mix(c,vec3(3.4,2.5,1.2),smoothstep(1.1,1.7,h)); return mix(c,vec3(5.,4.8,4.4),smoothstep(1.8,2.6,h)); }
 vec4 rel(float k){ return mix(texture(uRel,vQb*k),texture(uRel,vQa*k),vI.w); }
 void main(){
-  vec4 a=rel(1.), b=rel(2.3), c=rel(5.3), d=uFine>.5?rel(11.7):vec4(.5,.5,.5,.6);
-  vec3 N=normalize(vN), g=(a.rgb-.5)*3.1+(b.rgb-.5)*2.4+(c.rgb-.5)*1.7+(d.rgb-.5)*1.; N=normalize(N-g+N*dot(N,g));
-  float h=a.a*.42+b.a*.27+c.a*.2+d.a*.11, cap=step(.5,vI.x);
+  vec4 a=rel(1.), b=rel(2.3), c=uFine>.5?rel(5.3):vec4(.5,.5,.5,.6);
+  vec3 N=normalize(vN), g=(a.rgb-.5)*2.9+(b.rgb-.5)*1.6+(c.rgb-.5)*.45; N=normalize(N-g+N*dot(N,g));
+  float h=a.a*.6+b.a*.3+c.a*.1, cap=step(.5,vI.x);
   float under=cap*smoothstep(.52,.72,vI.z), up=N.y*.5+.5, hy=clamp((vW.y-uPos.y)/uCap.x,0.,1.);
   // Fire lives inside: it shows through the creases, in the throat under the cap and low in the stem, and dies on the crests first.
   float H=mix(uHeat.y*(.72+.75*hy*hy*hy),uHeat.x*(1.+.35*under),cap);
-  float crease=1.-smoothstep(.42,.72+.16*clamp(H-.85,0.,1.),h), fine=.5*b.a+.3*c.a+.2*d.a;
-  float heat=H*(.03+.1*H*H*(1.5-fine)+1.15*crease*(1.15-.4*a.a)+max(under,(1.-cap)*2.1*smoothstep(.3,.7,hy))*(.16+.45*(1.-b.a)+.3*(1.-c.a)));
+  float crease=1.-smoothstep(.42,.72+.16*clamp(H-.85,0.,1.),h), fine=.35*a.a+.5*b.a+.15*c.a;
+  float heat=H*(.03+.1*H*H*(1.5-fine)+1.15*crease*(1.15-.4*a.a)+max(under,(1.-cap)*2.1*smoothstep(.3,.7,hy))*(.2+.5*(1.-a.a)+.2*(1.-b.a)));
   vec3 smoke=mix(uSmokeA,uSmokeB,smoothstep(.45,.85,h)*(.5+.5*up)); if(vI.x<.5) smoke=mix(vec3(.3,.22,.16)*(.4+.6*smoothstep(.45,.75,h)),smoke,smoothstep(0.,.55,hy));
-  float ao=mix(.22,1.,smoothstep(.42,.74,h))*(1.-.45*under), sun=clamp(dot(N,uSun)*.72+.28,0.,1.);
+  float ao=mix(.42,1.,smoothstep(.3,.8,h))*(1.-.45*under), sun=clamp(dot(N,uSun)*.72+.28,0.,1.);
   vec3 col=smoke*(uAmb*ao*mix(.42,.95,up)+uSunC*sun*sun*mix(.45,1.,ao)*(1.-.75*under));
   col+=smoke*vec3(1.,.36,.09)*uGlow*(.04+.96*smoothstep(.6,.05,up))*mix(1.,.4,hy*(1.-cap))*ao; // lit from below by its own fire
   col=mix(col,vec3(0.),smoothstep(.04,.36,heat)*.95)+fire(heat)*(.72+.5*crease)*(.8+.35*dot(N,normalize(cameraPosition-vW)));

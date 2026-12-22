@@ -56,7 +56,8 @@ function* landscape(k: Kit, a: Buf, [level, tau, cut]: [number, number, number],
   return a;
 }
 
-const PLINK: Shot = { len: 0.34, peak: 0.42, T: 0.00018, blast: 0.9, crack: [1.1, 2600, 0.006], body: [0.7, 2100, 1100, 1.1, 0.011], gas: [0.35, 8000, 1500, 0.014], sub: [0.35, 300, 170, 0.012, 0.016], drive: 1.6, tail: [0.05, 0.07, 2600], slaps: [[0.085, 0.025]] };
+// Small, dry and sharp, but still plainly a rifle: it has to outrank its own bolt.
+const PLINK: Shot = { len: 0.46, peak: 0.66, T: 0.0003, blast: 1.2, crack: [1.5, 2500, 0.011], body: [0.95, 1550, 640, 1, 0.026], gas: [0.7, 10500, 1300, 0.03], sub: [0.75, 230, 88, 0.018, 0.042], drive: 2.8, tail: [0.09, 0.1, 2300], slaps: [[0.1, 0.05], [0.21, 0.025]] };
 const PISTOL: Shot = { len: 0.55, peak: 0.7, T: 0.0004, crack: [1.1, 2200, 0.012], body: [1, 1150, 480, 0.9, 0.03], gas: [0.9, 9500, 950, 0.04], sub: [1, 190, 62, 0.022, 0.06], drive: 3.4, tail: [0.1, 0.11, 1900], slaps: [[0.11, 0.045]], mech: [[0.052, 1900, 0.16], [0.088, 1500, 0.2]] };
 const MAGNUM: Shot = { len: 1.15, peak: 0.86, T: 0.0009, blast: 1.7, crack: [1.5, 1900, 0.02], body: [1.1, 900, 300, 0.9, 0.06], gas: [1.2, 13000, 700, 0.08], sub: [1.25, 165, 44, 0.03, 0.13], drive: 6, tail: [0.15, 0.22, 1700], slaps: [[0.13, 0.08], [0.27, 0.045]] };
 const SHOTGUN: Shot = { len: 1.2, peak: 0.92, T: 0.0017, blast: 1.5, crack: [0.7, 1500, 0.022], body: [1.4, 520, 170, 0.8, 0.1], gas: [1.4, 6500, 380, 0.13], sub: [1.7, 135, 38, 0.04, 0.2], drive: 6.5, tail: [0.17, 0.26, 1100], slaps: [[0.12, 0.09], [0.26, 0.055]] };

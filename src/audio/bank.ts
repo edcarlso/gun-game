@@ -19,7 +19,7 @@ for (const [p, set] of [['gun', GUNS], ['sfx', SFX], ['loop', LOOPS], ['mus', IN
 
 /** Heard in the first minute of a new career; rendered before anything else. */
 const FIRST: BankId[] = [
-  'sfx:ui_click', 'gun:pistol', 'sfx:hitmarker', 'sfx:break_glass', 'sfx:hit_dirt', 'sfx:hit_metal', 'sfx:casing', 'sfx:slide_back', 'sfx:slide_release', 'sfx:mag_out', 'sfx:mag_in', 'sfx:footstep', 'gun:plink22', 'sfx:hit_wood', 'sfx:hit_glass',
+  'sfx:ui_click', 'gun:pistol', 'sfx:hitmarker', 'sfx:break_glass', 'sfx:hit_dirt', 'sfx:hit_metal', 'sfx:casing', 'sfx:slide_back', 'sfx:slide_release', 'sfx:mag_out', 'sfx:mag_in', 'sfx:footstep', 'gun:plink22', 'sfx:bolt22_open', 'sfx:bolt22_close', 'sfx:hit_wood', 'sfx:hit_glass',
   'sfx:break_wood', 'sfx:break_metal', 'sfx:break_fruit', 'sfx:break_ceramic', 'sfx:boom_small', 'sfx:boom_big', 'sfx:ui_back', 'sfx:ricochet', 'loop:fire', 'sfx:dry_fire', 'sfx:whoosh', 'sfx:ding', 'sfx:pop', 'sfx:land',
   'mus:twang_e', 'mus:twang_b', 'mus:twang_a', 'mus:stomp', 'mus:tamb', 'mus:kick', 'mus:snare', 'mus:bass_e', 'mus:bass_a', 'mus:organ', 'mus:hat', 'mus:g_mute_e', 'mus:g_open_e', 'mus:g_mute_a', 'mus:g_open_a', 'mus:crash',
 ];

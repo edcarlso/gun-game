@@ -2,7 +2,7 @@ import { ATTACHMENT_IDS, WEAPON_IDS, type PartId } from '../core/catalog';
 import type { FinishId, GunNode, PartDef, SocketDef } from '../core/types';
 import { pick } from '../core/math';
 import { getPart } from '../guns';
-import { MAX_DEPTH, needsPermit } from './tree';
+import { MAX_DEPTH } from './tree';
 
 type Kids = Record<string, GunNode>;
 const n = (part: PartId, kids?: Kids): GunNode => (kids ? { part, kids } : { part });
@@ -38,32 +38,32 @@ export function funnyName(taken: readonly string[]): string {
   return `Contraption ${taken.length + 1}`;
 }
 
-/** How silly a weapon is as a passenger or host. Bigger comes up more often once it is unlocked. */
+/** How silly a weapon is as a passenger or host. Bigger comes up more often once you own it. */
 const heft = (d: PartDef) => 1 + d.weight * 0.5 + (d.weapon?.splash ? 1.5 : 0);
 function weighted<T>(l: readonly T[], w: (t: T) => number): T { let r = Math.random() * l.reduce((a, x) => a + w(x), 0); for (const x of l) if ((r -= w(x)) <= 0) return x; return l[l.length - 1]!; }
 
-/** Random contraption. `level` escalates: more guns, more mounts, less judgement. */
-export function stupid(level: number, unlocked: (id: string) => boolean): GunNode {
-  const permit = unlocked('perk_mount'), guns = WEAPON_IDS.filter(unlocked).map(getPart), atts = ATTACHMENT_IDS.filter(unlocked).map(getPart);
-  const riders = guns.filter((g) => permit || !needsPermit(g)), mounts = atts.filter((a) => a.kind === 'mount'), hosts = guns.filter((g) => !g.underslung);
-  let budget = permit ? Math.min(14, 1 + level * 2) : riders.length ? 1 : 0;
+/** Random contraption out of the parts you own. `level` escalates: more guns, more mounts, less judgement. */
+export function stupid(level: number, owned: (id: PartId) => number): GunNode {
+  const used = new Map<PartId, number>(), has = (id: PartId, n = 1) => owned(id) - (used.get(id) ?? 0) >= n, take = (id: PartId) => { used.set(id, (used.get(id) ?? 0) + 1); return id; };
+  const guns = WEAPON_IDS.filter((id) => has(id)).map(getPart), atts = ATTACHMENT_IDS.filter((id) => has(id)).map(getPart), mounts = () => atts.filter((a) => a.kind === 'mount' && has(a.id)), hosts = guns.filter((g) => !g.underslung);
+  let budget = Math.min(14, 1 + level * 2);
   const rails = (d: PartDef) => d.sockets.filter((s) => s.type === 'rail').length;
-  const root = weighted(hosts, (g) => heft(g) * (0.5 + rails(g))), tree = n(root.id), open: { node: GunNode; s: SocketDef; depth: number }[] = [];
+  const root = weighted(hosts, (g) => heft(g) * (0.5 + rails(g))), tree = n(take(root.id as PartId)), open: { node: GunNode; s: SocketDef; depth: number }[] = [];
   const push = (node: GunNode, depth: number) => { for (const s of getPart(node.part).sockets) if (depth < MAX_DEPTH) open.push({ node, s, depth: depth + 1 }); };
-  const put = (o: (typeof open)[number], id: PartId) => { const k = n(id); (o.node.kids ??= {})[o.s.id] = k; push(k, o.depth); return k; };
+  const put = (o: (typeof open)[number], id: PartId) => { const k = n(take(id)); (o.node.kids ??= {})[o.s.id] = k; push(k, o.depth); return k; };
   push(tree, 0);
   // Guns first, biased toward pairs: a matching set looks deliberate.
   for (let guard = 0; budget > 0 && guard < 200; guard++) {
     const free = open.filter((o) => o.s.type === 'rail' && !o.node.kids?.[o.s.id]); if (!free.length) break;
-    const o = weighted(free, (x) => (x.s.face === 'down' ? 0.5 : 2) / x.depth), hub = mounts.length && o.depth < 4 && budget > 2 && !getPart(o.node.part).id.startsWith('mount') && Math.random() < 0.22 + level * 0.04;
-    if (hub) { put(o, weighted(mounts, (m) => (m.sockets.length > 1 ? m.sockets.length : 0.3)).id); continue; }
-    const pool = riders.filter((r) => (o.s.face === 'down' ? r.underslung || r.weight < 4 : !r.underslung)); if (!pool.length) { open.splice(open.indexOf(o), 1); continue; }
+    const o = weighted(free, (x) => (x.s.face === 'down' ? 0.5 : 2) / x.depth), hub = mounts().length > 0 && o.depth < 4 && budget > 2 && !getPart(o.node.part).id.startsWith('mount') && Math.random() < 0.22 + level * 0.04;
+    if (hub) { put(o, weighted(mounts(), (m) => (m.sockets.length > 1 ? m.sockets.length : 0.3)).id); continue; }
+    const pool = guns.filter((r) => has(r.id) && (o.s.face === 'down' ? r.underslung || r.weight < 4 : !r.underslung)); if (!pool.length) { open.splice(open.indexOf(o), 1); continue; }
     const g = weighted(pool, (d) => (d.weight > 6 && o.depth > 2 ? 0.3 : heft(d))); put(o, g.id); budget--;
     const twinId = o.s.id.includes('left') ? o.s.id.replace('left', 'right') : o.s.id.replace('right', 'left'), twin = free.find((x) => x !== o && x.node === o.node && x.s.id === twinId);
-    if (twin && budget > 0 && Math.random() < 0.85) { put(twin, g.id); budget--; }
+    if (twin && budget > 0 && has(g.id) && Math.random() < 0.85) { put(twin, g.id); budget--; }
   }
   for (const o of [...open]) {
-    if (o.node.kids?.[o.s.id]) continue; const fit = atts.filter((a) => a.kind !== 'mount' && a.fits.includes(o.s.type) && !(o.s.face !== 'down' && a.kind === 'grip') && !(o.s.face === 'down' && a.kind === 'optic') && !(a.id === 'cup_holder' && o.s.face !== 'up')); if (!fit.length) continue;
+    if (o.node.kids?.[o.s.id]) continue; const fit = atts.filter((a) => a.kind !== 'mount' && has(a.id) && a.fits.includes(o.s.type) && !(o.s.face !== 'down' && a.kind === 'grip') && !(o.s.face === 'down' && a.kind === 'optic') && !(a.id === 'cup_holder' && o.s.face !== 'up')); if (!fit.length) continue;
     if (Math.random() < (o.s.type === 'rail' ? 0.28 / o.depth : 0.55)) put(o, pick(fit).id);
   }
   return tree;

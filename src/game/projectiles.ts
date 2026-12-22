@@ -5,8 +5,8 @@ import { rand } from '../core/math';
 import type { World } from './world';
 
 interface P { k: ProjectileKind; o: THREE.Object3D | null; p: THREE.Vector3; v: THREE.Vector3; life: number; s: WeaponStats['splash']; dmg: number; mine: boolean; loop: LoopHandle | null; trail: number; spin: number }
-const G: Partial<Record<ProjectileKind, number>> = { grenade: 9, firework: 1.5, nuke: 7 };
-const LIFE: Partial<Record<ProjectileKind, number>> = { flame: 0.62, grenade: 2.2, firework: 1.6, rocket: 6, nuke: 12 };
+const G: Partial<Record<ProjectileKind, number>> = { grenade: 9, firework: 1.5, nuke: 0.7 };
+const LIFE: Partial<Record<ProjectileKind, number>> = { flame: 0.62, grenade: 2.2, firework: 1.6, rocket: 6, nuke: 7 };
 const DEFAULTS: Partial<Record<ProjectileKind, WeaponStats['splash']>> = {
   rocket: { radius: 6, damage: 700, force: 14, style: 'he' }, grenade: { radius: 5, damage: 380, force: 12, style: 'he' }, firework: { radius: 5, damage: 160, force: 9, style: 'firework' },
   nuke: { radius: 32, damage: 9000, force: 34, style: 'nuke' },
@@ -44,7 +44,7 @@ export class Projectiles {
     const fx = this.w.fx;
     for (const x of [...this.list]) {
       if (!Number.isFinite(x.p.x + x.p.y + x.p.z + x.v.x + x.v.y + x.v.z)) { this.kill(x); continue; }
-      x.life -= dt; x.v.y -= (G[x.k] ?? 0) * dt; if (x.k === 'flame') x.v.multiplyScalar(1 - 1.6 * dt); if (x.k === 'rocket') x.v.multiplyScalar(1 + 0.9 * dt);
+      x.life -= dt; x.v.y -= (G[x.k] ?? 0) * dt; if (x.k === 'flame') x.v.multiplyScalar(1 - 1.6 * dt); if (x.k === 'rocket' || (x.k === 'nuke' && x.v.lengthSq() < 95 * 95)) x.v.multiplyScalar(1 + 0.9 * dt);
       if (x.k === 'firework') { x.v.x += rand(-14, 14) * dt; x.v.y += rand(-12, 14) * dt; x.v.z += rand(-14, 14) * dt; }
       const dist = x.v.length() * dt; _d.copy(x.v).normalize();
       const h = dist > 1e-5 ? this.w.raycast(x.p, _d, dist + 0.03) : null;
@@ -59,6 +59,7 @@ export class Projectiles {
       } else x.p.addScaledVector(x.v, dt);
       // Over the fence is not out of the game: anything explosive that leaves the map goes off at ground level, close enough to enjoy.
       if (!h && x.p.y < 0 && x.v.y < 0 && x.k !== 'flame') { const c = this.w.playerPos, far = x.k === 'nuke' ? 55 : 90; x.p.y = 0.1; _t.set(x.p.x - c.x, 0, x.p.z - c.z); if (_t.length() > far) { _t.setLength(far); x.p.x = c.x + _t.x; x.p.z = c.z + _t.z; } this.boom(x); continue; }
+      if (!h && x.k === 'nuke' && x.p.distanceToSquared(this.w.playerPos) > 100 * 100) { this.boom(x); continue; } // missed everything: still a show
       if (x.life <= 0) { if (x.k === 'grenade' || x.k === 'firework' || x.k === 'rocket' || x.k === 'nuke') this.boom(x); else this.kill(x); continue; }
       if (x.o) { x.o.position.copy(x.p); if (x.k === 'grenade') { x.o.rotation.x -= x.spin * dt; x.o.rotation.y += x.spin * 0.3 * dt; } else x.o.quaternion.setFromUnitVectors(Z, _d); }
       x.loop?.set({ pos: x.p });

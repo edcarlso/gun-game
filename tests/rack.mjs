@@ -3,7 +3,7 @@ import { browser, finish, ok, serve } from './lib.mjs';
 const srv = await serve(), b = await browser(), errors = [], dir = process.env.SHOTS;
 const watchdog = setTimeout(() => { console.log('FAIL took longer than 110 s'); process.exit(1); }, 110000);
 const open = async (width, height, touch = true) => { const c = await b.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(e.stack || e.message)); await p.goto(srv.url); await p.waitForFunction('window.__gg', null, { timeout: 30000 }); return p; };
-const own = (p, n) => p.evaluate((n) => { const g = __gg; g.save.settings.quality = 'low'; g.save.settings.unlockAll = n > 5; g.save.seen = ['hint:basics', 'hint:swap']; g.save.career = n > 5 ? 0 : 60000; g.applySettings(); g.syncBuilds(); g.save.recent = g.save.builds.map((x) => x.id).filter((x) => x !== 'stock:gau8'); }, n);
+const own = (p, n) => p.evaluate((n) => { const g = __gg; g.save.settings.quality = 'low'; g.save.settings.unlockAll = n > 5; g.save.seen = ['hint:basics', 'hint:swap']; g.save.owned = { pistol_9mm: 1, rifle_22: 1, uzi: 1, shotgun_pump: 1, revolver_357: 1 }; g.applySettings(); g.syncBuilds(); g.save.recent = g.save.builds.map((x) => x.id).filter((x) => x !== 'stock:gau8'); }, n);
 try {
   const p = await open(844, 390); await own(p, 28);
   await p.evaluate(() => { __gg.toMenu(); }); await p.waitForTimeout(6500); await p.evaluate(() => __gg.play('backyard', 'rampage')); await p.waitForFunction(() => !__gg.warming && __gg.timeLeft < 89, null, { timeout: 20000 });

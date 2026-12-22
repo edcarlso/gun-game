@@ -17,6 +17,11 @@ export function clack(k: Kit, f = 1300, weight = 0.6, tau = 0.018): Buf {
   if (weight) { k.mix(b, k.exp(k.tone(0.1, k.v(290), 130, 0.01), 0.009), 0, weight * 0.8); k.mix(b, k.exp(k.bp(k.noise(0.09), f * 0.3, 0.9), 0.014, 0.0003), 0, weight * 1.5); }
   return b;
 }
+/** Small oiled parts meeting in a wooden stock: all contact and body, nothing left ringing. */
+export function knock(k: Kit, f = 900, body = 0.8): Buf {
+  const b = k.buf(0.1); k.mix(b, k.exp(k.bp(k.noise(0.03), f * 2.6, 0.6), 0.006, 0.0002), 0, 2.4);
+  k.mix(b, k.exp(k.bp(k.noise(0.06), f * 1.1, 0.8), 0.011, 0.0004), 0, 1.7); return k.mix(b, k.exp(k.tone(0.09, k.v(250), 160, 0.01), 0.009, 0.0008), 0, body * 0.4);
+}
 /** Metal sliding on metal. */
 export function scrape(k: Kit, sec: number, f0: number, f1: number, rate = 420): Buf {
   const b = k.grit(k.noise(sec), rate, 0.85, 1.6); k.sweep(b, 'bp', (t) => f0 + (f1 - f0) * (t / sec), 1.6);

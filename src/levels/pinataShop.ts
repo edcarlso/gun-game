@@ -2,7 +2,7 @@ import type { LevelDef } from '../core/types';
 import type { PropId } from '../core/catalog';
 import { getProp } from '../props';
 import { deg, speckle, Stage, type Frame } from './kit';
-import { papel, plankRail, ridge, stall, stringLights } from './scenery';
+import { papel, ridge, stringLights } from './scenery';
 
 const FIESTA = ['#ff3d7f', '#ffb52e', '#2fd0b0', '#8a5bff', '#ff6a3a', '#4aa8ff', '#b8e04a'];
 const BULBS = ['#ffd27a', '#ff6a8a', '#7affd0', '#ffd27a', '#8ab4ff'];
@@ -64,20 +64,20 @@ export const pinataShop: LevelDef = {
     const m = st.at(0, 0, -4.6), giantHangs = getProp('pinata_giant').hang !== undefined;
     m.art((s) => { for (const [r, h, c] of [[2.5, 0.18, '#d9683f'], [2.1, 0.36, '#2fb8a4'], [1.7, 0.54, '#ffc24a']] as const) { s.cyl(['ceramic', c], r, r, 0.18, { p: [0, h - 0.09, 0] }, 'y', 8); } for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * 6.283; s.cone(['matte', FIESTA[i % 7]!], 0.13, 0.34, { p: [Math.cos(a) * 1.95, 0.53, Math.sin(a) * 1.95] }, 'y', 8); } });
     m.solidCyl(2.4, 0.18, 0, 0, 0, 'ceramic').solidCyl(2, 0.18, 0, 0.18, 0, 'ceramic').solidCyl(1.6, 0.18, 0, 0.36, 0, 'ceramic');
-    if (giantHangs) { m.art((s) => { for (const x of [-2.9, 2.9]) s.cyl(['wood', '#8c5a36'], 0.12, 0.16, 6.4, { p: [x, 3.2, 0] }, 'y', 8); s.cyl(['wood', '#8c5a36'], 0.12, 0.12, 6.4, { p: [0, 6.3, 0] }, 'x', 8); }); m.put('pinata_giant', 0, 6.2, 0, { ry: 0.5 }); for (const x of [-2.9, 2.9]) m.solidCyl(0.15, 6.4, x, 0, 0, 'wood'); } else m.put('pinata_giant', 0, 0.54, 0, { ry: deg(38) });
+    if (giantHangs) { m.put('pinata_frame', 0, 0, 0); m.put('pinata_giant', 0, 6.2, 0, { ry: 0.5 }); } else m.put('pinata_giant', 0, 0.54, 0, { ry: deg(38) });
 
     // ── stalls ──
-    const stalls: [number, number, number, string, string, string, number][] = [[-9.6, 4.4, 74, '#ff3d7f', '#fff3e0', 'DULCES', 0], [-9.9, -2.4, 86, '#2fb8a4', '#fff3e0', 'FRUTA', 1], [-9.6, -9.4, 98, '#ffb52e', '#d8342b', 'CERÁMICA', 2], [9.6, 4.4, -74, '#8a5bff', '#ffe08a', 'JUEGOS', 3], [9.9, -2.4, -86, '#ff6a3a', '#fff3e0', 'BEBIDAS', 4], [9.6, -9.4, -98, '#4aa8ff', '#fff3e0', 'RECUERDOS', 5]];
+    const stalls = [[-9.6, 4.4, 74], [-9.9, -2.4, 86], [-9.6, -9.4, 98], [9.6, 4.4, -74], [9.9, -2.4, -86], [9.6, -9.4, -98]] as const; // colours and names: STALLS in props/landmarks.ts, same order as the goods
     const goods: (readonly (readonly [PropId, number?])[])[] = [[['candy_jar', 0], ['candy_jar', 1], ['jar', 0], ['candy_jar', 0]], [['watermelon'], ['jug_glass'], ['pumpkin'], ['jar', 1]], [['vase_small', 0], ['teapot', 0], ['vase_small', 1], ['plate', 1], ['lucky_cat'], ['vase_small', 2]], [['bottle_beer', 0], ['can', 0], ['can', 1], ['bottle_beer', 1], ['can', 2]], [['bottle_wine', 0], ['jug_glass'], ['bottle_beer', 0], ['bottle_wine', 1], ['bottle_beer', 1]], [['lava_lamp', 0], ['vase_small', 1], ['lucky_cat', 0], ['garden_gnome', 0]]];
-    for (const [x, z, r, c1, c2, name, i] of stalls) {
-      const s = st.at(x, 0, z, deg(r)); stall(s, 3.8, c1, c2, '#b5793f', name); s.fill(goods[i]!, 3.5, 0.9, 0.12, { max: 11, clear: 0.6, depth: 0.7, pad: 0.1 });
+    for (const [i, [x, z, r]] of stalls.entries()) {
+      const s = st.at(x, 0, z, deg(r)); s.put('stall_counter', 0, 0, 0); s.put('stall_awning', 0, 0, 0, { v: i }); s.fill(goods[i]!, 3.5, 0.9, 0.12, { max: 11, clear: 0.6, depth: 0.7, pad: 0.1 });
       if (i === 1) { s.put('fruit_crate', -1.2, 0, 1.15); s.put('fruit_crate', -0.4, 0, 1.2, { v: 1 }); s.put('fruit_crate', 0.5, 0, 1.15); s.put('watermelon', 1.4, 0, 1.2); }
       if (i === 0) { s.put('gumball_machine', -1.55, 0, 1.15); s.put('gumball_machine', 1.55, 0, 1.15, { v: 1 }); } if (i === 3) { s.put('popcorn_machine', -1.3, 0, 1.3); s.put('gumball_machine', 1.5, 0, 1.15); } if (i === 5) s.put('cardboard_box', 1.2, 0, 1.2); if (i === 4) { s.put('crate_wood', -1.4, 0, 1.25); s.put('crate_wood', 1.3, 0, 1.25); s.put('jug_glass', 1.3, 0.606, 1.25); }
     }
     // ── tables near the front: easy sweets for small guns ──
     for (const sd of [-1, 1]) { const t = st.at(sd * 4, 0, 6.2, sd * -0.3); t.put('table', 0, 0, 0, { v: sd > 0 ? 1 : 0 }); t.put('candy_jar', -0.45, 0.753, 0.05, { v: 0 }); t.put('candy_jar', 0.45, 0.753, 0.05, { v: 1 }); t.put('bottle_beer', -0.15, 0.753, 0.2); t.put('bottle_beer', 0.12, 0.753, 0.2, { v: 1 }); t.put('plate', 0, 0.753, -0.1); }
 
-    const jars = plankRail(st.at(0, 0, 3.6), 5.2, 0.95);
+    const jars = 0.95; f.put('plank_rail', 0, 0, 3.6);
     f.row([['vase_small', 0], ['candy_jar', 0], ['bottle_beer', 2], ['vase_small', 1], ['jar', 1], ['candy_jar', 0], ['can', 3], ['vase_small', 2], ['bottle_beer', 1], ['candy_jar', 0], ['vase_small', 4]], 11, -2.35, 2.35, jars, 3.6, { jit: 0.03, spin: 0.6 });
 
     // ── bandstand ──
@@ -91,8 +91,8 @@ export const pinataShop: LevelDef = {
     g.put('jukebox', -2.7, 0.51, -0.5, { ry: 0.25 }); g.put('piano', 2.5, 0.51, -0.5, { ry: -0.25 }); g.put('table', 0, 0.51, 0.3, { v: 0 }); g.put('wedding_cake', 0, 1.263, 0.3); g.put('disco_ball', 0, 3.95, 0.4);
     for (const x of [-3.7, -1.5, 1.2, 3.8]) g.put('balloon', x, 0.51, 1.7, { v: Math.round(Math.abs(x)) }); for (const sd of [-1, 1]) { f.put('tube_guy', sd * 6.6, 0, -14, { v: sd > 0 ? 1 : 0, ry: sd * -0.3 }); f.put('tube_guy', sd * 7.4, 0, 7.4, { v: sd > 0 ? 0 : 1, ry: sd * -0.4 }); }
     // ── the corner nobody is worried about ──
-    const w = st.at(10.6, 0, -18.4, deg(-34)); w.row([['firework_crate']], 2, -0.62, 0.62, 0, 0); w.grid('firework_box', 3, 1, 0.8, 0.6, 0.1, 0, 1.4, { vs: [0, 1], spin: 0.5 }); w.put('firework_box', 0.1, 0, 2.3, { ry: 0.4 }); w.sign('FUEGOS ARTIFICIALES\n(NO FUMAR)', 2.4, 0.8, -2.2, 1.9, 0, { bg: '#d8342b', fg: '#fff3e0', border: '#ffd23f' }); w.art((s) => s.box(['wood', '#8c5a36'], 0.1, 2.2, 0.1, { p: [-2.2, 1.1, -0.06] })); w.put('firework_rocket', -1.6, 0, 0.7); w.put('firework_rocket', -1.2, 0, 1);
-    const w2 = st.at(-10.8, 0, -18.4, deg(34)); for (const [x, y, v] of [[-0.53, 0, 0], [0, 0, 1], [0.53, 0, 2], [-0.27, 0.284, 1], [0.27, 0.284, 0]] as const) w2.put('fruit_crate', x, y, 0, { v }); w2.put('watermelon', -1.6, 0, 0.8); w2.put('pumpkin', -1, 0, 1.2); w2.put('pinata_burro', 1.8, 3.2, 0.2); w2.art((s) => { s.cyl(['wood', '#8c5a36'], 0.06, 0.08, 3.4, { p: [2.6, 1.7, 0.2] }, 'y', 7); s.box(['wood', '#8c5a36'], 1.2, 0.09, 0.09, { p: [2.1, 3.3, 0.2] }); });
+    const w = st.at(10.6, 0, -18.4, deg(-34)); w.row([['firework_crate']], 2, -0.62, 0.62, 0, 0); w.grid('firework_box', 3, 1, 0.8, 0.6, 0.1, 0, 1.4, { vs: [0, 1], spin: 0.5 }); w.put('firework_box', 0.1, 0, 2.3, { ry: 0.4 }); w.put('fireworks_sign', -2.2, 0, 0); w.put('firework_rocket', -1.6, 0, 0.7); w.put('firework_rocket', -1.2, 0, 1);
+    const w2 = st.at(-10.8, 0, -18.4, deg(34)); for (const [x, y, v] of [[-0.53, 0, 0], [0, 0, 1], [0.53, 0, 2], [-0.27, 0.284, 1], [0.27, 0.284, 0]] as const) w2.put('fruit_crate', x, y, 0, { v }); w2.put('watermelon', -1.6, 0, 0.8); w2.put('pumpkin', -1, 0, 1.2); w2.put('pinata_burro', 1.8, 3.2, 0.2); w2.put('pinata_post', 2.6, 0, 0.2);
     for (const [x, z, v] of [[-7.8, 1, 0], [-7.6, 1.5, 1], [7.8, 1, 2], [7.7, 1.6, 0], [-3, -10.8, 1], [3, -10.8, 2]] as const) f.put('balloon', x, 0, z, { v });
 
     b.lamp([0, 4.4, 5.5], 0xffb45c, 26, 16); b.lamp([-8, 3.2, -4], 0xff9a5c, 18, 13); b.lamp([8, 3.2, -4], 0xffa86c, 18, 13); b.lamp([0, 2.7, -14.2], 0xff8ac8, 16, 13);
