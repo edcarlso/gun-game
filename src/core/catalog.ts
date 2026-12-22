@@ -2,28 +2,28 @@
 
 export const WEAPON_IDS = [
   'pistol_9mm', 'rifle_22', 'revolver_357', 'shotgun_pump', 'uzi', 'shotgun_db', 'lever_action', 'smg_mp5',
-  'rifle_ar', 'launcher_underbarrel', 'hand_cannon', 'sniper_bolt', 'rifle_ak', 'toaster', 'shotgun_auto', 'elephant_gun', 'lmg_belt', 'launcher_grenade',
-  'bazooka', 'sniper_50', 'flamethrower', 'firework_launcher', 'minigun', 'bowling_mortar', 'quad_rocket', 'railgun', 'doomsday',
+  'rifle_ar', 'launcher_underbarrel', 'hand_cannon', 'sniper_bolt', 'rifle_ak', 'tommy_gun', 'shotgun_auto', 'elephant_gun', 'lmg_belt', 'launcher_grenade',
+  'bazooka', 'sniper_50', 'flamethrower', 'hmg_50', 'minigun', 'mk19', 'recoilless', 'quad_rocket', 'gau8', 'davy_crockett' /* real 1960s M29 nuclear recoilless launcher; the finale */,
 ] as const;
 export type WeaponId = (typeof WEAPON_IDS)[number];
 
 export const ATTACHMENT_IDS = [
   // optics
-  'red_dot', 'holo', 'acog', 'scope_sniper', 'scope_huge', 'telescope',
+  'red_dot', 'holo', 'acog', 'scope_sniper', 'scope_huge', 'scope_thermal',
   // lasers & lights
-  'laser_red', 'laser_green', 'laser_disco', 'flashlight',
+  'laser_red', 'laser_green', 'flashlight',
   // muzzle
-  'suppressor', 'suppressor_giant', 'brake', 'megaphone', 'dragon_breath', 'bayonet', 'chainsaw_bayonet',
+  'suppressor', 'brake', 'duckbill', 'dragon_breath', 'bayonet',
   // grips
   'grip_vertical', 'grip_angled', 'bipod',
   // mags
-  'mag_extended', 'mag_drum', 'mag_double_drum',
+  'mag_extended', 'mag_drum', 'mag_double_drum', 'mag_belt_box',
   // stocks
-  'stock_tactical', 'stock_wood', 'stock_spring',
+  'stock_tactical', 'stock_wood', 'stock_folding',
   // mounts (these add more sockets)
-  'mount_riser', 'mount_y', 'mount_t', 'mount_hydra', 'mount_lazy_susan',
-  // bling
-  'fuzzy_dice', 'boombox', 'disco_ball_mini', 'cup_holder', 'flag', 'rubber_duck', 'neon_kit', 'exhaust', 'nitro_bottle', 'spoiler',
+  'mount_riser', 'mount_y', 'mount_t', 'mount_hydra',
+  // trinkets (cosmetic only)
+  'fuzzy_dice', 'cup_holder', 'flag', 'rubber_duck',
 ] as const;
 export type AttachmentId = (typeof ATTACHMENT_IDS)[number];
 export type PartId = WeaponId | AttachmentId;
@@ -81,16 +81,16 @@ export const UNLOCKS: Unlock[] = [
   { id: 'perk_mount', type: 'perk', at: 8500 }, ...A(8500, 'mount_riser'),
   W('rifle_ar', 10000), W('launcher_underbarrel', 11000), L('pinata_shop', 12000), ...A(12500, 'acog', 'mag_drum', 'grip_angled', 'stock_tactical'),
   W('hand_cannon', 15000), ...A(17000, 'mount_y', 'laser_green', 'cup_holder'),
-  W('sniper_bolt', 20000), W('rifle_ak', 25000), ...A(28000, 'bipod', 'megaphone', 'flag'),
-  L('army_depot', 32000), W('toaster', 36000), W('shotgun_auto', 42000), ...A(46000, 'mount_t', 'scope_huge', 'boombox'),
-  W('elephant_gun', 50000), W('lmg_belt', 57000), W('launcher_grenade', 68000), ...A(75000, 'dragon_breath', 'laser_disco', 'neon_kit', 'stock_spring'),
-  L('fireworks_factory', 85000), W('bazooka', 100000), ...A(115000, 'mag_double_drum', 'disco_ball_mini', 'suppressor_giant'),
-  W('sniper_50', 130000), W('flamethrower', 155000), ...A(170000, 'chainsaw_bayonet', 'exhaust', 'mount_lazy_susan'),
-  L('everything_store', 190000), W('firework_launcher', 220000), W('minigun', 260000), ...A(290000, 'mount_hydra', 'telescope', 'nitro_bottle', 'spoiler'),
-  W('bowling_mortar', 330000), W('quad_rocket', 400000), W('railgun', 500000), W('doomsday', 666000),
+  W('sniper_bolt', 20000), W('rifle_ak', 25000), ...A(28000, 'bipod', 'duckbill', 'flag'),
+  L('army_depot', 32000), W('tommy_gun', 36000), W('shotgun_auto', 42000), ...A(46000, 'mount_t', 'scope_huge'),
+  W('elephant_gun', 50000), W('lmg_belt', 57000), W('launcher_grenade', 68000), ...A(75000, 'dragon_breath', 'stock_folding'),
+  L('fireworks_factory', 85000), W('bazooka', 100000), ...A(115000, 'mag_double_drum', 'mag_belt_box'),
+  W('sniper_50', 130000), W('flamethrower', 155000), ...A(170000, 'scope_thermal'),
+  L('everything_store', 190000), W('hmg_50', 220000), W('minigun', 260000), ...A(290000, 'mount_hydra'),
+  W('mk19', 330000), W('recoilless', 400000), W('quad_rocket', 500000), W('gau8', 666000), W('davy_crockett', 1000000),
 ];
 
 export const RANKS: [number, string][] = [
   [0, 'Tin Can Enthusiast'], [900, 'Bottle Bully'], [4200, 'Bull In A China Shop'], [12000, 'Noise Complaint'], [32000, 'Licensed Menace'],
-  [85000, 'Demolition Dad'], [190000, 'Warranty Voider'], [400000, 'Act Of God'], [666000, 'THE GUN GAME'],
+  [85000, 'Demolition Dad'], [190000, 'Warranty Voider'], [400000, 'Act Of God'], [666000, 'BRRRRRT'], [1000000, 'THE GUN GAME'],
 ];

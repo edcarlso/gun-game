@@ -30,14 +30,14 @@ export type FinishId =
 /** One entry in the player's armoury. */
 export interface GunBuild { id: string; name: string; tree: GunNode; finish: FinishId; stance: StanceId | 'auto'; custom?: boolean }
 
-export type ProjectileKind = 'bullet' | 'rocket' | 'grenade' | 'flame' | 'rail' | 'bowling' | 'firework' | 'toast' | 'nuke';
+export type ProjectileKind = 'bullet' | 'rocket' | 'grenade' | 'flame' | 'firework' /* fireworks props only */ | 'nuke' /* Davy Crockett: slow arc, ends in a mushroom cloud */;
 export type ReloadType =
   | 'pistol_mag' | 'rifle_mag' | 'smg_mag' | 'bolt' | 'revolver' | 'shells' | 'break' | 'lever' | 'belt' | 'drum'
-  | 'rocket' | 'grenade_cyl' | 'fuel' | 'cell' | 'toaster' | 'mortar';
+  | 'rocket' | 'grenade_cyl' | 'fuel';
 export type CasingKind = 'pistol' | 'rifle' | 'shell' | 'big' | 'none';
 export type GunSound =
   | 'pistol' | 'plink22' | 'magnum' | 'shotgun' | 'smg' | 'rifle' | 'ak' | 'sniper' | 'fifty' | 'lmg' | 'minigun' | 'rocket' | 'grenade'
-  | 'flame' | 'firework' | 'toaster' | 'bowling' | 'rail' | 'doomsday';
+  | 'flame' | 'tommy' | 'hmg' | 'mk19' | 'recoilless' | 'davy' /* M29 Davy Crockett launch: huge hollow recoilless THOOM */ | 'gau8' /* silent per shot apart from a transient; the BRRRT is LoopName 'gau8' */;
 
 export interface WeaponStats {
   damage: number;          // per pellet / direct hit. 9mm = 20, beer bottle hp = 1, barrel = 60, car = 400, tank = 2500
@@ -56,7 +56,6 @@ export interface WeaponStats {
   splash?: { radius: number; damage: number; force: number; style: ExplosionStyle };
   pierce?: number;         // extra props a bullet can pass through
   spinup?: number;         // seconds before a minigun fires
-  charge?: number;         // seconds of charge before a railgun fires
   impulse: number;         // physics shove per hit (9mm = 1.5)
   sound: GunSound;
   flash: number;           // muzzle flash size, 1 = 9mm
@@ -95,7 +94,7 @@ export interface BuiltPart {
   muzzles?: THREE.Object3D[];      // local -Z = fire direction
   ejector?: THREE.Object3D;        // local +X = eject direction
   optic?: { eye: THREE.Object3D /* where the eye goes, looking down -Z */; zoom: number; overlay?: 'scope' | 'telescope' };
-  laser?: { emitter: THREE.Object3D; color: number; kind: 'laser' | 'disco' | 'flashlight' };
+  laser?: { emitter: THREE.Object3D; color: number; kind: 'laser' | 'flashlight' };
   /** Optional per-frame animation (disco balls, dice physics, spinning rims). `fired` is time since the parent gun last fired. */
   tick?: (dt: number, time: number, fired: number) => void;
 }
@@ -135,7 +134,7 @@ export interface BuiltGun {
   build: GunBuild;
   weapons: MountedWeapon[];        // [0] is the root weapon
   optics: { path: string; eye: THREE.Object3D; zoom: number; overlay?: 'scope' | 'telescope' }[]; // best (highest zoom) first; always at least iron sights
-  lasers: { emitter: THREE.Object3D; color: number; kind: 'laser' | 'disco' | 'flashlight' }[];
+  lasers: { emitter: THREE.Object3D; color: number; kind: 'laser' | 'flashlight' }[];
   sockets: SocketInstance[];
   bounds: THREE.Box3;              // in root space
   weight: number;
@@ -244,7 +243,7 @@ export type SfxName =
   | 'mag_out' | 'mag_in' | 'mag_drop' | 'slide_back' | 'slide_release' | 'bolt_open' | 'bolt_close' | 'pump' | 'shell_in' | 'cylinder_open' | 'cylinder_close' | 'cylinder_spin' | 'break_open' | 'break_close' | 'lever_cock' | 'belt_rattle' | 'cover_open' | 'cover_slam' | 'rocket_in' | 'charge_up' | 'dry_fire' | 'whoosh' | 'slap' | 'casing' | 'toast_pop' | 'twirl' | 'servo'
   // ui
   | 'ui_click' | 'ui_back' | 'ui_attach' | 'ui_detach' | 'ui_unlock' | 'ui_star' | 'ui_fanfare' | 'hitmarker' | 'cash' | 'combo_up' | 'tick' | 'footstep' | 'land';
-export type LoopName = 'fire' | 'flame' | 'minigun_spin' | 'chainsaw' | 'hum' | 'rocket_fly' | 'gas_leak';
+export type LoopName = 'fire' | 'flame' | 'minigun_spin' | 'chainsaw' | 'hum' | 'rocket_fly' | 'gas_leak' | 'gau8' /* the BRRRT itself: ripping ~65 Hz growl. stop() releases into a long rolling echo tail */;
 export interface PlayOpts { pos?: THREE.Vector3; gain?: number; pitch?: number; delay?: number }
 export interface LoopHandle { set(o: { gain?: number; pitch?: number; pos?: THREE.Vector3 }): void; stop(): void }
 export interface AudioApi {
@@ -408,7 +407,7 @@ export interface HudState {
   destruction: number;                                  // 0..1
   career: number; aim01: number; overlay: 'none' | 'scope' | 'telescope';
   spread: number;                                       // crosshair gap, px-ish 0..60
-  onTarget: boolean; charge: number;                    // railgun charge 0..1
+  onTarget: boolean;
   fps: number;
 }
 export interface Results { level: LevelId; mode: GameMode; score: number; pct: number; stars: number; best: boolean; destroyed: number; shots: number; topCombo: number; biggest: { name: string; value: number } | null; unlocked: Unlock[] }

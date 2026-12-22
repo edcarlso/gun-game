@@ -31,7 +31,7 @@ export class Game implements GameApi {
   score = 0; combo = 0; comboT = 0; timeLeft: number | null = null; topCombo = 0; shots = 0; kills = 0; biggest: Results['biggest'] = null;
   private runUnlocks: Unlock[] = []; private slow = { t: 0, k: 1 }; private last = 0; private time = 0; private endT = -1; private smithFrom: GameState = 'menu'; private zoom = 1; private idle = new THREE.Scene(); private menuT = 0; private hitStop = 0; private lastTick = 0;
   private fxHost: THREE.Scene;
-  private hudState: HudState = { gunName: '', stanceName: '', mode: 'free', levelName: '', ammo: [], reloading: false, fireGroup: 'all', score: 0, combo: 0, comboT: 0, timeLeft: null, destruction: 0, career: 0, aim01: 0, overlay: 'none', spread: 0, onTarget: false, charge: 0, fps: 60 };
+  private hudState: HudState = { gunName: '', stanceName: '', mode: 'free', levelName: '', ammo: [], reloading: false, fireGroup: 'all', score: 0, combo: 0, comboT: 0, timeLeft: null, destruction: 0, career: 0, aim01: 0, overlay: 'none', spread: 0, onTarget: false, fps: 60 };
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.engine = new Engine(canvas); this.fxHost = new THREE.Scene();
@@ -183,7 +183,7 @@ export class Game implements GameApi {
     if (this.endT < 0 && w.total > 0 && w.destroyed >= w.total) { this.endT = 3; this.ui.announce('TOTAL DESTRUCTION', 'Nothing left. Beautiful.', 'star'); this.audio.play('ui_fanfare'); if (this.timeLeft) this.award(Math.round(this.timeLeft) * 25); }
     if (this.endT > 0) { this.endT -= real; if (this.endT <= 0) { this.finish(); return; } }
     const h = this.hudState, merged = g.weapons.map((mw, k2) => { const sl = this.gunner.slots.filter((x) => x.i === k2); return { name: mw.def.name, cur: sl.reduce((a, x) => a + x.ammo, 0), max: sl.length * mw.stats.magSize, alt: !!mw.def.underslung }; });
-    Object.assign(h, { gunName: this.build.name, stanceName: this.vm.stanceName(this.vm.stance), mode: this.mode, levelName: this.level!.name, ammo: merged, reloading: this.gunner.reloading, fireGroup: this.gunner.group, score: this.score, combo: this.combo, comboT: Math.max(0, this.comboT), timeLeft: this.timeLeft, destruction: this.pct(), career: this.save.career, aim01: this.vm.aim01, overlay: opt?.overlay && this.vm.aim01 > 0.85 ? opt.overlay : 'none', spread: (g.weapons[0]!.stats.spread * 5 + this.gunner.heat * 18 + p.speed01 * 8) * (1 - this.vm.aim01 * 0.6), onTarget: onT || !!this.gunner.magnet, charge: this.gunner.charge, fps: e.fps } satisfies HudState);
+    Object.assign(h, { gunName: this.build.name, stanceName: this.vm.stanceName(this.vm.stance), mode: this.mode, levelName: this.level!.name, ammo: merged, reloading: this.gunner.reloading, fireGroup: this.gunner.group, score: this.score, combo: this.combo, comboT: Math.max(0, this.comboT), timeLeft: this.timeLeft, destruction: this.pct(), career: this.save.career, aim01: this.vm.aim01, overlay: opt?.overlay && this.vm.aim01 > 0.85 ? opt.overlay : 'none', spread: (g.weapons[0]!.stats.spread * 5 + this.gunner.heat * 18 + p.speed01 * 8) * (1 - this.vm.aim01 * 0.6), onTarget: onT || !!this.gunner.magnet, fps: e.fps } satisfies HudState);
     this.ui.hud(h);
   }
   private laserMax = 0;
@@ -193,7 +193,7 @@ export class Game implements GameApi {
       if (slot >= 12) break; l.emitter.updateWorldMatrix(true, false); const from = this.engine.viewToWorld(l.emitter.getWorldPosition(new THREE.Vector3())), d = this.engine.viewDirToWorld(new THREE.Vector3(0, 0, -1).applyQuaternion(l.emitter.getWorldQuaternion(q)));
       const show = this.vm.aim01 < 0.85 || this.hudState.overlay === 'none';
       if (l.kind === 'flashlight') { const h = w.raycast(from, d, 25); if (Math.random() < 0.5) this.fx.light(h ? h.point.addScaledVector(h.normal, 0.8) : from.clone().addScaledVector(d, 10), 0xfff2d0, 5, 9, 0.05); continue; }
-      const n = l.kind === 'disco' ? 6 : 1; for (let k = 0; k < n && slot < 12; k++) { const dd = d.clone(); let c = l.color; if (n > 1) { const a = this.time * 2.2 + (k / n) * 6.283; dd.applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.cos(a) * 0.22).applyAxisAngle(new THREE.Vector3(1, 0, 0), Math.sin(a * 1.3) * 0.16); c = new THREE.Color().setHSL((this.time * 0.3 + k / n) % 1, 1, 0.55).getHex(); } const h = w.raycast(from, dd, 80); this.fx.laser(slot++, from, h ? h.point : from.clone().addScaledVector(dd, 80), c, show); }
+      const h = w.raycast(from, d, 80); this.fx.laser(slot++, from, h ? h.point : from.clone().addScaledVector(d, 80), l.color, show);
     }
     for (let k = slot; k < this.laserMax; k++) this.fx.laser(k, p.eye, p.eye, 0, false); this.laserMax = slot;
   }
