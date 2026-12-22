@@ -1,0 +1,312 @@
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import type {
+  AudioApi, ColliderSpec, DebrisOpts, ExplosionStyle, FxApi, FxHandle, HitInfo, LevelBuilder, LoopHandle, MaterialKind, ProjectileKind, Prop, PropDef, SfxName, SpawnOpts, V3, WeaponStats,
+} from '../core/types';
+import type { PropId } from '../core/catalog';
+import type { Surf } from '../core/sculpt';
+import { Sculpt } from '../core/sculpt';
+import { clamp, rand } from '../core/math';
+import { getProp } from '../props';
+
+type Body = RAPIER.RigidBody;
+export type Surface = { kind: 'prop'; prop: PropImpl } | { kind: 'debris'; d: Debris } | { kind: 'static'; material: MaterialKind };
+export interface RayHit { point: THREE.Vector3; normal: THREE.Vector3; dist: number; surf: Surface; body: Body | null }
+interface Model { proto: THREE.Object3D; size: THREE.Vector3; center: THREE.Vector3; colliders: ColliderSpec[] }
+interface Debris { o: THREE.Object3D; body: Body; life: number; max: number; opts: DebrisOpts; fire: FxHandle | null; trailT: number; base: THREE.Vector3; offset: THREE.Vector3 }
+interface Pool { meshes: THREE.InstancedMesh[]; locals: THREE.Matrix4[]; cap: number; used: number; free: number[]; mats: THREE.Matrix4[]; dirty: boolean }
+
+const models = new Map<string, Model>();
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1);
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+
+function model(def: PropDef, variant: number): Model {
+  const key = `${def.id}:${variant}`;
+  let m = models.get(key);
+  if (!m) {
+    const proto = def.model(variant); proto.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(proto, true), size = b.getSize(new THREE.Vector3()), center = b.getCenter(new THREE.Vector3());
+    const c = typeof def.colliders === 'function' ? def.colliders(variant) : def.colliders;
+    const colliders: ColliderSpec[] = c ?? [{ k: 'box', half: [Math.max(0.01, size.x / 2), Math.max(0.01, size.y / 2), Math.max(0.01, size.z / 2)], p: [center.x, center.y, center.z] }];
+    models.set(key, (m = { proto, size, center, colliders }));
+  }
+  return m;
+}
+
+export class PropImpl implements Prop {
+  alive = true; burning = false; state: Record<string, any> = {}; object: THREE.Object3D | null = null;
+  pos = new THREE.Vector3(); quat = new THREE.Quaternion(); center = new THREE.Vector3(); size = new THREE.Vector3();
+  body!: Body; scale = 1; slot = -1; pool: Pool | null = null; fire: FxHandle | null = null; counted = false; localCenter = new THREE.Vector3(); spreadT = 0; pv = new THREE.Vector3();
+  constructor(readonly uid: number, readonly def: PropDef, readonly variant: number, public hp: number) {}
+  sync() {
+    this.center.copy(this.localCenter).applyQuaternion(this.quat).add(this.pos);
+    if (this.object) { this.object.position.copy(this.pos); this.object.quaternion.copy(this.quat); }
+    else if (this.pool) {
+      _m.compose(this.pos, this.quat, _v2.setScalar(this.scale)); this.pool.mats[this.slot]!.copy(_m); this.pool.dirty = true;
+      this.pool.meshes.forEach((im, i) => im.setMatrixAt(this.slot, _m2.multiplyMatrices(_m, this.pool!.locals[i]!)));
+    }
+  }
+}
+const _m2 = new THREE.Matrix4();
+
+export interface WorldHooks {
+  kill(p: PropImpl, h: HitInfo): void; armor(p: PropImpl): void; shake(a: number): void; slowmo(s: number, k: number): void;
+  bonus(p: THREE.Vector3, label: string, v: number): void; launch(k: ProjectileKind, p: THREE.Vector3, v: THREE.Vector3, s?: WeaponStats['splash']): void;
+}
+
+/** One loaded level: scene graph, rigid bodies, props, debris and destruction rules. */
+export class World implements LevelBuilder {
+  scene = new THREE.Scene(); time = 0; playerPos = new THREE.Vector3();
+  phys = new RAPIER.World({ x: 0, y: -12, z: 0 });
+  props = new Map<number, PropImpl>(); total = 0; destroyed = 0; ready = false;
+  private uid = 1; private surf = new Map<number, Surface>(); private pools = new Map<string, Pool>();
+  private debrisList: Debris[] = []; private timers: { t: number; fn: () => void }[] = []; private ticks: ((dt: number, t: number) => void)[] = [];
+  private updaters = new Set<PropImpl>(); private burningSet = new Set<PropImpl>(); private fireLoop: LoopHandle | null = null;
+  private anchor = this.phys.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  private ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
+  maxDebris = 40;
+  private owned: { dispose(): void }[] = [];
+
+  constructor(readonly fx: FxApi, readonly audio: AudioApi, private hooks: WorldHooks) {}
+
+  // ── building ──
+  private colliderDesc(c: ColliderSpec, s = 1): RAPIER.ColliderDesc {
+    let d: RAPIER.ColliderDesc; const min = 0.004;
+    if (c.k === 'box') {
+      d = RAPIER.ColliderDesc.cuboid(Math.max(min, c.half[0] * s), Math.max(min, c.half[1] * s), Math.max(min, c.half[2] * s));
+      if (c.rx || c.ry || c.rz) d.setRotation(_q.setFromEuler(new THREE.Euler(c.rx ?? 0, c.ry ?? 0, c.rz ?? 0)));
+    } else if (c.k === 'cyl') {
+      d = RAPIER.ColliderDesc.cylinder(Math.max(min, (c.h / 2) * s), Math.max(min, c.r * s));
+      if (c.axis === 'x') d.setRotation(_q.setFromEuler(new THREE.Euler(0, 0, Math.PI / 2))); else if (c.axis === 'z') d.setRotation(_q.setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)));
+    } else d = RAPIER.ColliderDesc.ball(Math.max(min, c.r * s));
+    if (c.p) d.setTranslation(c.p[0] * s, c.p[1] * s, c.p[2] * s);
+    return d;
+  }
+  statics(o: THREE.Object3D, colliders: ColliderSpec[], material: MaterialKind = 'concrete') {
+    this.scene.add(o);
+    for (const c of colliders) { const col = this.phys.createCollider(this.colliderDesc(c).setFriction(0.8), this.anchor); this.surf.set(col.handle, { kind: 'static', material }); }
+  }
+  block(surf: Surf, w: number, h: number, d: number, p: V3, ry = 0, material: MaterialKind = 'concrete') {
+    const o = new Sculpt().box(surf, w, h, d).build(); o.position.set(p[0], p[1] + h / 2, p[2]); o.rotation.y = ry;
+    this.statics(o, [{ k: 'box', half: [w / 2, h / 2, d / 2], p: [p[0], p[1] + h / 2, p[2]], ry }], material);
+  }
+  ground(size: number, surf: Surf, material: MaterialKind = 'dirt', draw?: (g: CanvasRenderingContext2D, px: number) => void) {
+    const geo = new THREE.PlaneGeometry(size, size); geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshStandardMaterial({ color: draw ? 0xffffff : new THREE.Color(surf[1] as THREE.ColorRepresentation), roughness: 0.95, metalness: 0 });
+    if (draw) {
+      const c = document.createElement('canvas'), px = 1024; c.width = c.height = px; const g = c.getContext('2d')!;
+      g.fillStyle = typeof surf[1] === 'number' ? `#${surf[1].toString(16).padStart(6, '0')}` : surf[1]; g.fillRect(0, 0, px, px); draw(g, px);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; mat.map = t; this.owned.push(t);
+    }
+    this.owned.push(geo, mat);
+    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true;
+    this.statics(m, [{ k: 'box', half: [size / 2, 1, size / 2], p: [0, -1, 0] }], material);
+  }
+  lamp(p: V3, color: number, intensity: number, distance: number) { const l = new THREE.PointLight(color, intensity, distance, 1.6); l.position.set(...(p as [number, number, number])); this.scene.add(l); }
+  tick(fn: (dt: number, time: number) => void) { this.ticks.push(fn); }
+
+  private pool(key: string, m: Model): Pool {
+    let p = this.pools.get(key);
+    if (!p) this.pools.set(key, (p = { meshes: [], locals: [], cap: 0, used: 0, free: [], mats: [], dirty: false }));
+    if (p.used >= p.cap && !p.free.length) {
+      const cap = p.cap ? p.cap * 2 : 16; const old = p.meshes; p.meshes = []; p.locals = [];
+      m.proto.updateMatrixWorld(true);
+      m.proto.traverse((o) => {
+        const me = o as THREE.Mesh; if (!me.isMesh) return;
+        const im = new THREE.InstancedMesh(me.geometry, me.material, cap); im.castShadow = me.castShadow; im.receiveShadow = me.receiveShadow; im.renderOrder = me.renderOrder; im.frustumCulled = false;
+        for (let i = 0; i < cap; i++) im.setMatrixAt(i, i < p!.used ? _m2.multiplyMatrices(p!.mats[i]!, me.matrixWorld) : ZERO);
+        p!.meshes.push(im); p!.locals.push(me.matrixWorld.clone()); this.scene.add(im);
+      });
+      for (const o of old) { this.scene.remove(o); o.dispose(); }
+      p.cap = cap; p.dirty = true;
+    }
+    return p;
+  }
+  spawn(id: PropId, at: V3 | THREE.Vector3, o: SpawnOpts = {}): Prop {
+    const def = getProp(id), variant = o.variant ?? Math.floor(Math.random() * (def.variants ?? 1)), m = model(def, variant), s = o.scale ?? 1;
+    const p = new PropImpl(this.uid++, def, variant, def.hp); p.scale = s; if (o.state) Object.assign(p.state, o.state);
+    if (Array.isArray(at)) p.pos.set(at[0]!, at[1]!, at[2]!); else p.pos.copy(at as THREE.Vector3);
+    p.size.copy(m.size).multiplyScalar(s); p.localCenter.copy(m.center).multiplyScalar(s); p.quat.setFromAxisAngle(_v.set(0, 1, 0), o.ry ?? 0);
+    const top = (m.center.y + m.size.y / 2) * s, anchor = p.pos.clone();
+    if (def.hang !== undefined) p.pos.y -= top + def.hang;
+    const bd = def.fixed ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic().setLinearDamping(0.05).setAngularDamping(def.hang !== undefined ? 0.6 : 0.4);
+    bd.setTranslation(p.pos.x, p.pos.y, p.pos.z).setRotation(p.quat); if (def.mass < 3 && !def.fixed) bd.setCcdEnabled(false);
+    p.body = this.phys.createRigidBody(bd);
+    for (const c of m.colliders) {
+      const col = this.phys.createCollider(this.colliderDesc(c, s).setMass((def.mass * s ** 3) / m.colliders.length).setFriction(0.7).setRestitution(def.material === 'rubber' ? 0.6 : 0.12), p.body);
+      this.surf.set(col.handle, { kind: 'prop', prop: p });
+    }
+    if (def.instanced && def.hang === undefined) {
+      const pool = this.pool(`${id}:${variant}`, m); p.pool = pool; p.slot = pool.free.pop() ?? pool.used++; pool.mats[p.slot] ??= new THREE.Matrix4();
+    } else { p.object = m.proto.clone(true); p.object.scale.setScalar(s); this.scene.add(p.object); }
+    if (def.hang !== undefined) {
+      this.phys.createImpulseJoint(RAPIER.JointData.spherical({ x: anchor.x, y: anchor.y, z: anchor.z }, { x: 0, y: top + def.hang, z: 0 }), this.anchor, p.body, true);
+      if (def.hang > 0.02) { const rope = new Sculpt().cyl(['matte', '#b9a27a'], 0.012, 0.012, def.hang / s, { p: [0, (top + def.hang / 2) / s, 0] }, 'y', 5).build(); rope.name = 'rope'; p.object!.add(rope); }
+    } else if (!def.fixed && o.asleep !== false) p.body.sleep();
+    p.sync(); this.props.set(p.uid, p);
+    if (def.onUpdate) this.updaters.add(p);
+    if (def.counts !== false && !this.ready) { p.counted = true; this.total++; }
+    def.onSpawn?.(p, this);
+    return p;
+  }
+
+  // ── queries ──
+  near(c: THREE.Vector3, r: number): PropImpl[] {
+    const out: PropImpl[] = [];
+    for (const p of this.props.values()) if (p.alive && this.distTo(p, c) <= r) out.push(p);
+    return out;
+  }
+  private distTo(p: PropImpl, c: THREE.Vector3) { return Math.max(0, p.center.distanceTo(c) - Math.min(p.size.length() * 0.5, Math.max(p.size.x, p.size.y, p.size.z) * 0.5)); }
+  raycast(o: THREE.Vector3, d: THREE.Vector3, max: number, skip?: Set<PropImpl>): RayHit | null {
+    Object.assign(this.ray.origin, { x: o.x, y: o.y, z: o.z }); Object.assign(this.ray.dir, { x: d.x, y: d.y, z: d.z });
+    const h = this.phys.castRayAndGetNormal(this.ray, max, true, undefined, undefined, undefined, undefined, (c) => {
+      const s = this.surf.get(c.handle); return !!s && !(s.kind === 'prop' && (!s.prop.alive || skip?.has(s.prop)));
+    });
+    if (!h) return null;
+    const surf = this.surf.get(h.collider.handle)!;
+    return { point: new THREE.Vector3().copy(d).multiplyScalar(h.timeOfImpact).add(o), normal: new THREE.Vector3(h.normal.x, h.normal.y, h.normal.z), dist: h.timeOfImpact, surf, body: h.collider.parent() };
+  }
+
+  // ── damage ──
+  private fill(p: PropImpl, h: Partial<HitInfo>): HitInfo {
+    return { point: h.point ?? p.center.clone(), normal: h.normal ?? new THREE.Vector3(0, 1, 0), dir: h.dir ?? new THREE.Vector3(0, 1, 0), damage: h.damage ?? 1e9, impulse: h.impulse ?? 0, source: h.source ?? 'script', incendiary: h.incendiary };
+  }
+  damage(prop: Prop, hit: Partial<HitInfo> & { damage: number }) {
+    const p = prop as PropImpl; if (!p.alive) return;
+    const h = this.fill(p, hit), d = p.def;
+    if (d.onHit?.(p, h, this) || !p.alive) return;
+    if (d.armor && h.damage < d.armor && h.source !== 'script') { if (h.source === 'bullet') this.hooks.armor(p); return; }
+    p.hp -= h.damage;
+    if (p.hp <= 0) return this.destroy(p, h);
+    if (d.burns && (h.incendiary || h.source === 'fire' || p.hp < d.hp * 0.45)) this.ignite(p);
+  }
+  ignite(prop: Prop) {
+    const p = prop as PropImpl; if (!p.alive || p.burning) return;
+    p.burning = true; p.spreadT = rand(0.4, 1.2); this.burningSet.add(p);
+    if (this.burningSet.size <= 14) p.fire = this.fx.fire(p.center, clamp(Math.max(p.size.x, p.size.y, p.size.z) * 0.6, 0.25, 2.5));
+  }
+  destroy(prop: Prop, hit: Partial<HitInfo> = {}) {
+    const p = prop as PropImpl; if (!p.alive) return;
+    const h = this.fill(p, hit), d = p.def; p.alive = false; p.hp = 0;
+    if (p.counted) this.destroyed++;
+    this.hooks.kill(p, h);
+    if (!d.onDestroy?.(p, h, this)) {
+      if (d.explosive) this.explode(p.center, d.explosive);
+      const sm = clamp(Math.cbrt(p.size.x * p.size.y * p.size.z), 0.05, 2);
+      this.audio.play(d.sound ?? (`break_${d.material}` as SfxName), { pos: p.center, pitch: clamp(1.25 - sm * 0.35, 0.6, 1.25) * rand(0.92, 1.08), gain: clamp(0.5 + sm, 0.5, 1.2) });
+      if (d.shatter !== false) this.fx.shatter({
+        center: p.center.clone(), size: p.size, quat: p.quat, material: d.material, colors: d.shatter?.colors ?? [0xcccccc], count: d.shatter?.count,
+        from: h.source === 'blast' ? h.point : _v.copy(h.point).addScaledVector(h.dir, -0.3).clone(), power: (d.shatter?.power ?? 1) * (h.source === 'blast' ? 2 : 1),
+      });
+      for (const [k, n] of d.bursts ?? []) this.fx.burst(p.center, k, n, 1);
+    }
+    this.remove(p);
+  }
+  private remove(p: PropImpl) {
+    p.alive = false; p.fire?.stop(); p.fire = null; this.burningSet.delete(p); this.updaters.delete(p); this.props.delete(p.uid);
+    if (p.object) { p.object.removeFromParent(); }
+    if (p.pool) { p.pool.meshes.forEach((m) => m.setMatrixAt(p.slot, ZERO)); p.pool.mats[p.slot]!.copy(ZERO); p.pool.dirty = true; p.pool.free.push(p.slot); p.pool = null; }
+    for (let i = 0; i < p.body.numColliders(); i++) this.surf.delete(p.body.collider(i).handle);
+    this.phys.removeRigidBody(p.body);
+    // Whatever was resting on it needs to notice.
+    const r = Math.max(p.size.x, p.size.y, p.size.z) * 0.5 + 0.6;
+    for (const q of this.props.values()) if (!q.def.fixed && q.center.distanceToSquared(p.center) < (r + q.size.y) ** 2) q.body.wakeUp();
+  }
+  explode(at: THREE.Vector3, o: { style: ExplosionStyle; radius: number; damage: number; force: number }) {
+    const p = at.clone(); this.fx.explosion(p, o.style, o.radius);
+    const big = o.style === 'nuke' ? 'boom_nuke' : o.radius > 9 ? 'boom_huge' : o.radius > 4 ? 'boom_big' : 'boom_small';
+    this.audio.play(big, { pos: p, pitch: rand(0.9, 1.12), gain: 1 });
+    const pd = p.distanceTo(this.playerPos); this.hooks.shake(clamp((o.radius * 0.16) / (1 + pd * 0.12), 0, 2.2));
+    if (o.radius > 11) this.hooks.slowmo(0.35, 0.35);
+    for (const q of this.near(p, o.radius)) {
+      const d = this.distTo(q, p), f = 1 - (d / o.radius) ** 1.6;
+      // Slight ripple outward so chains read as chains.
+      this.after(0.015 + d / 55 + rand(0.03), () => {
+        if (!q.alive) return;
+        const dir = q.center.clone().sub(p); dir.y += 0.35 * o.radius * 0.3; dir.normalize();
+        if (!q.def.fixed) this.push(q, dir.clone().multiplyScalar(o.force * f * clamp(Math.sqrt(10 / Math.max(0.1, q.def.mass)), 0.06, 1.5) * q.def.mass));
+        this.damage(q, { damage: o.damage * f, source: 'blast', point: p, dir, impulse: 0, incendiary: o.style === 'fuel' || o.style === 'nuke' });
+      });
+    }
+    for (const d of this.debrisList) {
+      const t = d.body.translation(), dir = _v.set(t.x - p.x, t.y - p.y + 0.8, t.z - p.z), l = dir.length();
+      if (l < o.radius) { dir.multiplyScalar((o.force * 0.8 * (1 - l / o.radius) * d.body.mass()) / Math.max(l, 0.3)); d.body.applyImpulse(dir, true); }
+    }
+  }
+  push(prop: Prop, i: THREE.Vector3, at?: THREE.Vector3) {
+    const p = prop as PropImpl; if (!p.alive || p.def.fixed) return;
+    if (at) p.body.applyImpulseAtPoint(i, at, true);
+    else { p.body.applyImpulse(i, true); const s = i.length() * 0.06 * Math.min(p.size.x, p.size.y, p.size.z); p.body.applyTorqueImpulse({ x: rand(-s, s), y: rand(-s, s), z: rand(-s, s) }, true); }
+  }
+  debris(o: THREE.Object3D, opts: DebrisOpts = {}) {
+    while (this.debrisList.length >= this.maxDebris) this.dropDebris(this.debrisList[0]!);
+    o.updateWorldMatrix(true, true); const mw = o.matrixWorld.clone(); this.scene.add(o); mw.decompose(o.position, o.quaternion, o.scale); o.updateMatrixWorld(true);
+    // bounds in the object's own (scaled, unrotated) frame
+    const inv = new THREE.Matrix4().compose(o.position, o.quaternion, ONE).invert(), b = new THREE.Box3(), tb = new THREE.Box3();
+    o.traverse((c) => { const me = c as THREE.Mesh; if (!me.isMesh) return; me.geometry.boundingBox ?? me.geometry.computeBoundingBox(); b.union(tb.copy(me.geometry.boundingBox!).applyMatrix4(_m.multiplyMatrices(inv, me.matrixWorld))); });
+    if (b.isEmpty()) b.set(new THREE.Vector3(-0.1, -0.1, -0.1), new THREE.Vector3(0.1, 0.1, 0.1));
+    const size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+    const body = this.phys.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(o.position.x, o.position.y, o.position.z).setRotation(o.quaternion).setAngularDamping(0.3).setLinearDamping(0.05));
+    const spec = opts.collider ?? { k: 'box', half: [Math.max(0.02, size.x * 0.46), Math.max(0.02, size.y * 0.46), Math.max(0.02, size.z * 0.46)], p: [c.x, c.y, c.z] } satisfies ColliderSpec;
+    const col = this.phys.createCollider(this.colliderDesc(spec).setMass(opts.mass ?? clamp(size.x * size.y * size.z * 300, 0.3, 800)).setFriction(0.7).setRestitution(0.25), body);
+    if (opts.vel) body.setLinvel(opts.vel, true);
+    body.setAngvel(opts.spin ?? { x: rand(-5, 5), y: rand(-5, 5), z: rand(-5, 5) }, true);
+    const d: Debris = { o, body, life: opts.life ?? 12, max: opts.life ?? 12, opts, fire: opts.burning ? this.fx.fire(o.position, clamp(size.length() * 0.35, 0.2, 1.6)) : null, trailT: 0, base: o.scale.clone(), offset: c };
+    this.surf.set(col.handle, { kind: 'debris', d }); this.debrisList.push(d);
+  }
+  private dropDebris(d: Debris) {
+    const i = this.debrisList.indexOf(d); if (i < 0) return; this.debrisList.splice(i, 1);
+    d.fire?.stop(); d.o.removeFromParent(); for (let k = 0; k < d.body.numColliders(); k++) this.surf.delete(d.body.collider(k).handle); this.phys.removeRigidBody(d.body);
+  }
+  launch(k: ProjectileKind, p: THREE.Vector3, v: THREE.Vector3, s?: WeaponStats['splash']) { this.hooks.launch(k, p, v, s); }
+  after(s: number, fn: () => void) { this.timers.push({ t: this.time + s, fn }); }
+  shake(a: number) { this.hooks.shake(a); }
+  slowmo(s: number, k = 0.3) { this.hooks.slowmo(s, k); }
+  bonus(p: THREE.Vector3, label: string, v: number) { this.hooks.bonus(p, label, v); }
+
+  // ── frame ──
+  update(dt: number) {
+    this.time += dt;
+    if (this.timers.length) { const due = this.timers.filter((t) => t.t <= this.time); if (due.length) { this.timers = this.timers.filter((t) => t.t > this.time); for (const t of due) t.fn(); } }
+    for (const f of this.ticks) f(dt, this.time);
+    for (const p of [...this.updaters]) if (p.alive) p.def.onUpdate!(p, dt, this);
+
+    const awake: PropImpl[] = [];
+    for (const p of this.props.values()) if (!p.def.fixed && !p.body.isSleeping()) { const v = p.body.linvel(); p.pv.set(v.x, v.y, v.z); awake.push(p); }
+    this.phys.timestep = clamp(dt, 1 / 240, 1 / 30); this.phys.step();
+    const broken: [PropImpl, number][] = [];
+    for (const p of awake) {
+      const t = p.body.translation(), r = p.body.rotation(), v = p.body.linvel(); p.pos.set(t.x, t.y, t.z); p.quat.set(r.x, r.y, r.z, r.w); p.sync();
+      const dv = _v.set(v.x, v.y, v.z).sub(p.pv).length();
+      if (p.def.hang === undefined && dv > 2.6) broken.push([p, p.def.hp <= 5 ? 6 : Math.max(0, dv - 4) * 6]);
+      if (t.y < -15) broken.push([p, 1e9]);
+    }
+    for (const [p, dmg] of broken) if (p.alive && dmg > 0) this.damage(p, { damage: dmg, source: 'impact' });
+
+    for (const p of [...this.burningSet]) {
+      p.fire?.move?.(p.center); p.spreadT -= dt;
+      if (p.spreadT <= 0) { p.spreadT = rand(0.5, 1.3); for (const q of this.near(p.center, 1.2 + p.size.length() * 0.35)) if (q !== p && q.def.burns && !q.burning && Math.random() < 0.6) this.ignite(q); }
+      p.hp -= p.def.hp * 0.17 * dt; if (p.hp <= 0) this.destroy(p, { source: 'fire' });
+    }
+    if (this.burningSet.size && !this.fireLoop) this.fireLoop = this.audio.loop('fire', { gain: 0.5 });
+    if (!this.burningSet.size && this.fireLoop) { this.fireLoop.stop(); this.fireLoop = null; }
+
+    for (const d of [...this.debrisList]) {
+      const t = d.body.translation(), r = d.body.rotation(); d.o.position.set(t.x, t.y, t.z); d.o.quaternion.set(r.x, r.y, r.z, r.w);
+      d.life -= dt; if (d.life < 0.5) d.o.scale.copy(d.base).multiplyScalar(Math.max(0.001, d.life * 2));
+      const mid = _v.copy(d.offset).applyQuaternion(d.o.quaternion).add(d.o.position);
+      d.fire?.move?.(mid); if (d.fire && d.life < d.max * 0.4) { d.fire.stop(); d.fire = null; }
+      if (d.opts.trail && (d.trailT -= dt) < 0) {
+        const v = d.body.linvel(); d.trailT = 0.04;
+        if (v.x * v.x + v.y * v.y + v.z * v.z > 6) d.opts.trail === 'fire' ? this.fx.flame(mid, _v2.set(0, 0.5, 0), 0.3) : this.fx.smoke(mid, _v2.set(0, 0.6, 0), 0.4, 0x444444, 1);
+      }
+      d.opts.onUpdate?.(d.o, dt); if (d.life <= 0 || t.y < -15) this.dropDebris(d);
+    }
+    for (const p of this.pools.values()) if (p.dirty) { p.dirty = false; for (const m of p.meshes) m.instanceMatrix.needsUpdate = true; }
+  }
+  dispose() {
+    this.fireLoop?.stop(); for (const p of this.props.values()) p.fire?.stop(); for (const d of this.debrisList) d.fire?.stop();
+    this.timers = []; this.props.clear(); this.debrisList = []; for (const p of this.pools.values()) p.meshes.forEach((m) => m.dispose());
+    this.owned.forEach((o) => o.dispose()); this.scene.clear(); this.phys.free();
+  }
+}

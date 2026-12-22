@@ -1,0 +1,43 @@
+# Gun Game architecture
+
+Browser first-person destruction game. TypeScript + three.js + Rapier (WASM physics). No backend, no asset files:
+every model, texture and sound is generated in code. Things get destroyed; nothing living is ever a target.
+
+The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle, and it escalates from there
+(`src/core/catalog.ts` `UNLOCKS`) until whole guns are bolted onto other guns.
+
+## Modules
+| Path | Exports | Role |
+|---|---|---|
+| `src/core/types.ts` | contracts | All shared interfaces. Read this first. |
+| `src/core/catalog.ts` | ids, `UNLOCKS`, `RANKS` | Every content id and the career ladder |
+| `src/core/sculpt.ts`, `mats.ts` | `Sculpt`, `mats`, `signTexture` | Procedural modelling, shared materials |
+| `src/core/engine.ts` | `Engine` | Renderer, sky, quality tiers, two-pass viewmodel |
+| `src/game/world.ts` | `World` | Physics, props, damage, fire, chain explosions, debris |
+| `src/game/gunner.ts` | `Gunner` | Firing, ammo, hitscan |
+| `src/game/projectiles.ts` | `Projectiles` | Rockets, grenades, flame, bowling balls, toast |
+| `src/game/game.ts` | `Game` | State machine, scoring, unlocks, implements `GameApi` |
+| `src/audio/index.ts` | `createAudio()` | Synthesised sound and music |
+| `src/fx/index.ts` | `createFx(host, view)` | Particles, explosions, decals, tracers |
+| `src/guns/builder.ts` | `buildGun(build)` | Turns a recursive `GunNode` tree into a `BuiltGun` |
+| `src/guns/weapons/` | `WEAPONS: PartDef[]` | Weapons |
+| `src/guns/attachments/` | `ATTACHMENTS: PartDef[]` | Attachments |
+| `src/hands/index.ts` | `createViewModel(audio)` | Hands, stances, reload animation |
+| `src/props/{boom,smash}/` | `BOOM`, `SMASH` | Destructible props |
+| `src/levels/index.ts` | `LEVELS` | Levels |
+| `src/ui/index.ts` | `createUi(root, game)` | Menus, HUD, touch controls |
+| `src/gunsmith/index.ts` | `createGunsmith(root, game)` | Gun customiser |
+
+## Conventions
+- Metres, seconds, radians. Weapon space: barrel -Z, up +Y, right +X, origin at the palm of the pistol grip. Prop space: origin bottom centre, front +Z.
+- Realistic real-world dimensions (9mm pistol about 0.19 long, AR about 0.9, barrel drum 0.88 tall). Eye height 1.66.
+- Colour is baked into vertices; materials are the shared `mats`. Never mutate shared materials/geometries. Never create a material per prop.
+- `explosive.force` / `explode().force` is roughly m/s given to a 10 kg object at the centre (6 = shove, 14 = violent).
+- `World` default destruction does explosion + sound + shatter + bursts; `onDestroy` returning true replaces all of it.
+- Damage scale: 9mm 20, .22 14, .357 65, AR 34, .50 cal 450, rocket splash 700. HP: bottle 1, crate 30, fuel barrel 60, car 400, tank 2500 with armor ~60.
+- `World.near`, `spawn`, `explode` allocate; fine for events, not for per-frame `onUpdate` on dozens of props.
+- Per-frame code must avoid allocation and work at 60 fps on a phone. Cap every pool.
+
+## Testing
+- `NO_HMR=1 npx vite --port <port> --strictPort` then `node tests/shot.mjs <url> .shots/x.png --eval "..."` (software GL: slow, keep viewports small).
+- `window.__gg` is the `Game`. For deterministic runs: `__gg.engine.renderer.setAnimationLoop(null)` then `__gg.step(1/60, false)` in a loop, last call with `true` to draw.

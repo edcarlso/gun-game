@@ -1,0 +1,44 @@
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import type { World } from './world';
+import type { InputState, LevelDef } from '../core/types';
+import { clamp, damp, Spring } from '../core/math';
+
+const EYE = 1.66, R = 0.32, HALF = 0.56;
+/** First-person body: capsule character controller, look, head-bob, screen shake. */
+export class Player {
+  yaw = 0; pitch = 0; pos = new THREE.Vector3(); vel = new THREE.Vector3(); grounded = true; speed01 = 0; eye = new THREE.Vector3();
+  private body: RAPIER.RigidBody; private col: RAPIER.Collider; private ctl: RAPIER.KinematicCharacterController;
+  private bob = 0; trauma = 0; private t = 0; recoilPitch = new Spring(120, 16); recoilYaw = new Spring(120, 14); private dip = new Spring(160, 17); onStep: (() => void) | null = null; onLand: (() => void) | null = null; private stepAt = 0;
+  constructor(private w: World, private level: LevelDef) {
+    this.yaw = level.spawn.yaw; this.pos.set(...(level.spawn.p as [number, number, number]));
+    const y = this.pos.y + HALF + R + 0.02;
+    this.body = w.phys.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(this.pos.x, y, this.pos.z));
+    this.col = w.phys.createCollider(RAPIER.ColliderDesc.capsule(HALF, R), this.body);
+    const c = (this.ctl = w.phys.createCharacterController(0.02)); c.enableAutostep(0.38, 0.15, false); c.enableSnapToGround(0.3); c.setApplyImpulsesToDynamicBodies(true); c.setCharacterMass(70); c.setMaxSlopeClimbAngle(0.9);
+    this.eye.set(this.pos.x, this.pos.y + EYE, this.pos.z);
+  }
+  update(dt: number, i: InputState, aim: number, cam: THREE.PerspectiveCamera, shakeScale: number) {
+    this.pitch = clamp(this.pitch, -1.5, 1.5);
+    const sprint = i.sprint && i.moveY > 0.3 && aim < 0.3, sp = (sprint ? 7.4 : 4.7) * (1 - aim * 0.5), s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    let mx = i.moveX, my = i.moveY; const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
+    const tx = (mx * c - my * s) * sp, tz = (-mx * s - my * c) * sp, a = this.grounded ? 14 : 4;
+    this.vel.x = damp(this.vel.x, tx, a, dt); this.vel.z = damp(this.vel.z, tz, a, dt);
+    if (this.grounded && i.jump) { this.vel.y = 5.2; this.grounded = false; } else this.vel.y -= 13 * dt;
+    this.ctl.computeColliderMovement(this.col, { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt });
+    const m = this.ctl.computedMovement(), g = this.ctl.computedGrounded();
+    if (g && !this.grounded && this.vel.y < -3) { this.dip.kick(this.vel.y * 0.25); this.onLand?.(); }
+    this.grounded = g; if (g && this.vel.y < 0) this.vel.y = -1; if (this.vel.y > 0 && m.y < this.vel.y * dt * 0.5) this.vel.y = 0;
+    const t = this.body.translation(), b = this.level.bounds;
+    const nx = clamp(t.x + m.x, b.min[0] + R, b.max[0] - R), nz = clamp(t.z + m.z, b.min[2] + R, b.max[2] - R), ny = Math.max(t.y + m.y, b.min[1] + HALF + R);
+    this.body.setNextKinematicTranslation({ x: nx, y: ny, z: nz }); this.body.setTranslation({ x: nx, y: ny, z: nz }, false);
+    this.pos.set(nx, ny - HALF - R, nz); const flat = Math.hypot(this.vel.x, this.vel.z); this.speed01 = clamp(flat / 7.4);
+    if (this.grounded) this.bob += flat * dt * 1.75; if (this.bob > this.stepAt) { this.stepAt = this.bob + Math.PI; if (flat > 1) this.onStep?.(); }
+    this.t += dt; this.trauma = Math.max(0, this.trauma - dt * 1.7);
+    const q = Math.min(1.6, this.trauma) ** 2 * 0.05 * shakeScale, n = (k: number) => Math.sin(this.t * 47 * k + k * 9) * Math.sin(this.t * 31 * k + 2 * k);
+    const bobY = Math.sin(this.bob * 2) * 0.028 * this.speed01 * (1 - aim), bobX = Math.cos(this.bob) * 0.02 * this.speed01 * (1 - aim);
+    this.eye.set(nx + bobX * c, this.pos.y + EYE + bobY + this.dip.update(dt) * 0.08, nz - bobX * s);
+    cam.position.copy(this.eye); cam.rotation.set(clamp(this.pitch + this.recoilPitch.update(dt) + n(1) * q, -1.55, 1.55), this.yaw + this.recoilYaw.update(dt) + n(1.3) * q, n(0.8) * q * 1.3, 'YXZ'); cam.updateMatrixWorld();
+  }
+  look(dx: number, dy: number) { this.yaw -= dx; this.pitch = clamp(this.pitch - dy, -1.5, 1.5); }
+}
