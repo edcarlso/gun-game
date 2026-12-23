@@ -88,12 +88,12 @@ export function createHud(game: GameApi) {
     // Sights
     if (s.overlay !== L.over) { L.over = s.overlay; scope.hidden = s.overlay !== 'scope'; tele.hidden = s.overlay !== 'telescope'; el.classList.toggle('scoped', s.overlay !== 'none'); }
     const vis = s.aim01 < 0.85 && s.overlay === 'none'; if (vis !== L.vis) { L.vis = vis; xh.style.opacity = vis ? '1' : '0'; }
-    if (vis) { if (s.onTarget !== L.on) { L.on = s.onTarget; xh.classList.toggle('on', s.onTarget); } const g = Math.min(70, s.spread); if (Math.abs(g - L.gap) > 0.6) { L.gap = g; aim(g); } }
+    if (vis) { if (s.onTarget !== L.on) { L.on = s.onTarget; xh.classList.toggle('on', s.onTarget); } const g = Math.min(ret === 'shot' ? 400 : 70, s.spread); if (Math.abs(g - L.gap) > 0.6) { L.gap = g; aim(g); } }
     hints(s);
   }
   function aim(g: number) {
     if (ret === 'ticks') { const d = (5 + g).toFixed(1); ticks[0]!.style.transform = `translateY(-${d}px)`; ticks[1]!.style.transform = `translateX(${d}px)`; ticks[2]!.style.transform = `translateY(${d}px)`; ticks[3]!.style.transform = `translateX(-${d}px)`; }
-    else if (ret === 'shot') ring.style.transform = `scale(${((18 + g) / 50).toFixed(3)})`;
+    else if (ret === 'shot') ring.style.transform = `scale(${(Math.max(12, g) / 48).toFixed(3)})` /* the ring is where the pellets go */;
   }
   function hit(kind: 'hit' | 'kill' | 'armor' | 'weak' | 'weakkill') { if (kind !== hitKind) { hitKind = kind; hm.className = `hm ${kind}`; } if (kind === 'kill' || kind === 'weakkill') hmKill(); else hmHit(); if (kind === 'armor') { const n = performance.now(); if (n - clanked > 300) { clanked = n; clankA(); } } } // a minigun would never let it finish
 

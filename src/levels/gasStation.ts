@@ -59,6 +59,7 @@ export const gasStation: LevelDef = {
   poster: 'radial-gradient(circle at 74% 50%, #fff0b8 0 7%, #ffb648 8% 10%, transparent 30%), linear-gradient(#fff0d0 0 60%, #d8342b 60%) 20% 46%/48% 9% no-repeat, linear-gradient(90deg, #fff0d0 0 5%, transparent 5% 95%, #fff0d0 95%) 23% 74%/34% 26% no-repeat, linear-gradient(#d8342b, #d8342b) 30% 71%/5% 13% no-repeat, linear-gradient(#8d4030, #6a2a26) 100% 60%/18% 22% no-repeat, linear-gradient(#a3523a, #7a3428) 82% 62%/12% 13% no-repeat, linear-gradient(#5a3a86 0%, #d8527a 34%, #ff8f4a 65%, #c4703c 66%, #8a4a2c 100%)',
   sky: { top: 0x4a4fae, horizon: 0xee8850, ground: 0xb06a42, sun: [0.72, 0.36, 0.3], sunColor: 0xffb070, sunIntensity: 3.2, ambient: 0xffd9e0, ambientIntensity: 1.05, fog: { color: 0xee8f60, near: 70, far: 420 } },
   spawn: { p: [1.5, 0, 9.5], yaw: deg(4) }, bounds: { min: [-25, 0, -31], max: [25, 20, 19] },
+  fuse: 2.6, // one bullet used to do two stars' worth
   build(b) {
     const st = new Stage(b, 33), f = st.root;
     // ── highway to the horizon ──

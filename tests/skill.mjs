@@ -74,7 +74,7 @@ try {
 
   const cheap = await p.evaluate(({ R, F }) => { const out = [], G = { nine: [20, 420, 1], '22': [17, 95, 1] }, more = { pump: [19, 78, 9], revolver: [65, 210, 1], lever: [92, 130, 1] }; for (const id of [...R, ...F]) for (const [n, a] of Object.entries(F.includes(id) ? { ...G, ...more } : G)) { const now = fell(id, ...a), was = fell(id, ...a, true); if (now[0] !== was[0] || now[0] > 300) out.push(`${id} ${n}: ${was} -> ${now}`); } return out; }, { R: ROBOTS, F: FUNGUS });
   ok('a 9mm or a .22 on the body is as fast as ever, and so is anything cheap on what grows', !cheap.length, cheap.join('; '));
-  const hose = await p.evaluate((ids) => Object.fromEntries(ids.map((id) => [id, [fell(id, 58, 2700, 1, true)[1], fell(id, 58, 2700)[1], fell(id, 320, 3900)[1]]])), [...ROBOTS, ...FUNGUS]); console.log('     minigun before, minigun, GAU-8, seconds on the body:', js(hose));
+  const hose = await p.evaluate((ids) => Object.fromEntries(ids.map((id) => [id, [fell(id, 52, 3000, 1, true)[1], fell(id, 52, 3000)[1], fell(id, 320, 3900)[1]]])), [...ROBOTS, ...FUNGUS]); console.log('     minigun before, minigun, GAU-8, seconds on the body:', js(hose));
   ok('a hose takes its time, whatever it cost', hose.bot_claw[1] > 0.4 && hose.bot_laser[1] > 0.7 && hose.bot_shield[1] > 1.6 && hose.fun_shambler[1] > 0.6 && hose.fun_husk[1] > 1.3 && hose.fun_mother[1] > 4 && Object.values(hose).every(([, m, g8]) => Math.abs(m - g8) < 0.15), js(hose)); ok('but gets there', Object.values(hose).every((x) => x[1] < 6 && x[2] < 6), js(hose));
 
   // The aim rule, first by hand, then with the real thing.

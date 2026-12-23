@@ -20,7 +20,7 @@ function chute(s: Sculpt, path: readonly (readonly [number, number])[], z: numbe
 const minigun: PartDef = {
   id: 'minigun', name: 'M134 Minigun', tagline: 'Mini compared to what? Keep going, you will find out.', kind: 'weapon', fits: ['rail'], weight: 12, size: 'heavy',
   sockets: [sock.top(0.198, -0.13, 0.12), sock.front(0.186, -0.36, 0.1), sock.left(0.0745, 0.1, -0.19, 0.16), sock.right(0.0745, 0.1, -0.12, 0.08), sock.under(0.0225, -0.35, 0.1), sock.at('right_front', 'right', [0.0635, 0.1, -0.35], 'Right Front', 0.08), sock.at('left_front', 'left', [-0.0635, 0.1, -0.35], 'Left Front', 0.08)],
-  weapon: { damage: 58, rpm: 2700, auto: true, pellets: 1, spread: 1.7, range: 260, recoil: 0.95, magSize: 500, reloadTime: 3.4, reloadType: 'belt', projectile: 'bullet', pierce: 2, spinup: 0.55, impulse: 6, sound: 'minigun', flash: 2.6, casing: 'rifle', tracer: 0xff7a3a },
+  weapon: { damage: 52, rpm: 3000, auto: true, pellets: 1, spread: 1.7, range: 260, recoil: 0.95, magSize: 500, reloadTime: 3.4, reloadType: 'belt', projectile: 'bullet', pierce: 2, spinup: 0.55, impulse: 6, sound: 'minigun', flash: 2.6, casing: 'rifle', tracer: 0xff7a3a },
   build(c) {
     const t = tones(c, { body: ['gunmetal', '#59606a'], furniture: ['polymer', '#25272b'], accent: STEEL, dark: ['gunmetal', '#2f343b'] }), g = new Gun(c, 'minigun'), b = g.body, Y = 0.1;
     // Rotor housing, feeder and electric drive.

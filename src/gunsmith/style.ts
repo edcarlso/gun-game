@@ -115,5 +115,7 @@ position:absolute;inset:0;display:none;color:var(--cream);font:500 14px/1.35 sys
 .gs.open .gs-dock{opacity:0;visibility:hidden}.gs.open .gs-mets{visibility:hidden}
 .gs-panel{left:0;right:0;top:auto;width:auto;height:52%;padding:14px calc(12px + var(--r)) 0 calc(12px + var(--l));transform:translateY(102%);clip-path:polygon(0 14px,42% 14px,calc(42% + 10px) 0,100% 0,100% 100%,0 100%);padding-top:24px}
 .gs-tabs{margin:0 -12px;padding:0 12px}.gs-hero{display:none}}
+/* A finger can push a row that runs off the edge, a mouse cannot: all of them in sight at once. */
+@media (hover:hover) and (pointer:fine){.gs-tabs{flex-wrap:wrap;overflow:visible;margin:0!important;padding:0!important}.gs .gs-tab,.gs .gs-tab.big{height:36px;padding:0 11px;font-size:17px;flex:1 0 auto}}
 @media (prefers-reduced-motion:reduce){.gs *{transition:none!important;animation:none!important}}
 `;

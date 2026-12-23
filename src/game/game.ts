@@ -86,7 +86,6 @@ export class Game implements GameApi {
     this.gunner = new Gunner(this.engine, this.fx, this.audio, this.vm, {
       hit: (k) => { if (this.mark(k)) return; this.audio.play('hitmarker', { gain: k ? 0.5 : 0.25, pitch: k ? 0.8 : 1.2 }); },
       shot: () => { this.shots++; this.save.shots++; },
-      style: (n) => n && this.ui.announce(n, undefined, 'style'),
     });
     this.syncBuilds(); this.build = this.save.builds.find((b) => b.id === this.save.equipped) ?? this.save.builds[0]!;
     this.ui = createUi(uiRoot, this); this.smith = createGunsmith(uiRoot, this); this.smith.scene.environment ??= this.engine.roomEnv;
@@ -186,7 +185,7 @@ export class Game implements GameApi {
   /** Only a run that can be lost has checkpoints. */
   private checkAt(id: LevelId, mode: GameMode, act: Act) { const c = this.checks(act).check; return c?.level === id && mode !== 'free' && this.robots(id, act)?.waves[c.wave]?.checkpoint ? c : null; }
   checkpoint(id: LevelId, mode: GameMode, act: Act = 2) { return !!this.checkAt(id, mode, actOf(id, act)); }
-  /** Free Fire has no clock and no death, so nothing to be proud of. */
+  /** 'free' has no clock and no death, so nothing to be proud of. */
   private medals() { return this.level && this.mode !== 'free' ? medalsFor(this.act, this.level.id, !!this.save.invasion.seen) : []; }
   private gongPay() { return medalPay(this.act, RUNG[this.level!.id]); }
   private standing(over: boolean) { return { stars: this.stars(), cleared: !!this.fight?.cleared, timeLeft: this.threeAt ?? this.timeLeft, over }; }
@@ -233,7 +232,7 @@ export class Game implements GameApi {
       launch: (k, p, v, s) => this.proj?.add(k, p, v, s),
       hurt: (n, from, knock) => { const p = this.player, h = this.health; if (this.state !== 'playing' || !p || !h || this.endT >= 0) return false; h.guard = carries(this.build.tree, 'apple_pie') ? PIE : 1; if (!h.hurt(n, from)) return false; if (knock) { const x = p.pos.x - from.x, z = p.pos.z - from.z, q = Math.hypot(x, z) || 1; p.nudge((x / q) * knock, (z / q) * knock); } return true; },
       part: (p, z, at) => this.onPart(p, z, at), weak: (p, z, k) => this.onWeak(p, z, k), gone: (p) => this.fight?.gone(p), sky: (d, s) => this.sky?.shift(d, s),
-    })); w.bounds = l.bounds; w.climb = l.climb; w.act = act;
+    })); w.bounds = l.bounds; w.climb = l.climb; w.fuse = l.fuse; w.act = act;
     w.scene.add(this.fxHost); this.engine.applySky(w.scene, sky, indoor); this.sky = new SkyShift(w.scene, sky); this.audio.setSpace(l.space); l.build(w); if (act !== 1 && inv) inv.extras?.(w); if (act === 3) w.spores.soil.set(inv?.soil ?? (indoor ? 0xa89c8a : 0x6b4b31)); w.settle();
     this.player = new Player(w, l); w.playerPos.copy(this.player.pos); this.proj = new Projectiles(w, (k) => { this.mark(k); }, this.gunner.beats);
     this.player.onStep = () => this.audio.play('footstep', { gain: 0.25 }); this.player.onLand = () => this.audio.play('land', { gain: 0.4 });
@@ -370,7 +369,7 @@ export class Game implements GameApi {
     if (this.endT < 0 && !this.fight && w.total > 0 && w.destroyed >= w.total && this.bow <= 0) { this.endT = 3; this.ui.announce('TOTAL DESTRUCTION', 'Nothing left. Beautiful.', 'star'); this.audio.play('ui_fanfare'); if (this.timeLeft) this.award(Math.round(this.timeLeft) * 25); }
     if (this.endT > 0) { this.endT -= real; if (this.endT <= 0) { this.finish(); return; } }
     const h = this.hudState, merged = g.weapons.map((mw, k2): HudState['ammo'][number] => { const sl = this.gunner.slots.filter((x) => x.i === k2); return { name: mw.def.name, cur: sl.reduce((a, x) => a + x.ammo, 0), max: sl.length * mw.stats.magSize, alt: k2 > 0 && !!mw.def.underslung, altKind: k2 > 0 && mw.def.underslung ? 'boom' : wet && mw.stats.projectile === 'flame' ? 'wet' : undefined }; });
-    Object.assign(h, { gunName: this.build.name, stanceName: this.vm.stanceName(this.vm.stance), mode: this.mode, levelName: this.level!.name, ammo: merged, reloading: this.gunner.reloading, fireGroup: this.gunner.group, score: this.score, combo: this.combo, comboT: Math.max(0, this.comboT), timeLeft: this.timeLeft, destruction: this.fight?.calm || this.fight?.eve ? this.razed() : this.pct(), cash: this.save.cash, aim01: this.vm.peek ? 0 : this.vm.aim01, overlay: opt?.overlay && this.vm.aim01 > 0.85 ? opt.overlay : 'none', spread: (g.weapons[0]!.stats.spread * 5 + this.gunner.heat * 18 + p.speed01 * 8) * (1 - this.vm.aim01 * 0.6), onTarget: onT || !!this.gunner.magnet, fps: e.fps, fight: this.fight && !this.fight.calm && !this.fight.eve ? this.fightHud : null } satisfies HudState);
+    Object.assign(h, { gunName: this.build.name, stanceName: this.vm.stanceName(this.vm.stance), mode: this.mode, levelName: this.level!.name, ammo: merged, reloading: this.gunner.reloading, fireGroup: this.gunner.group, score: this.score, combo: this.combo, comboT: Math.max(0, this.comboT), timeLeft: this.timeLeft, destruction: this.fight?.calm || this.fight?.eve ? this.razed() : this.pct(), cash: this.save.cash, aim01: this.vm.peek ? 0 : this.vm.aim01, overlay: opt?.overlay && this.vm.aim01 > 0.85 ? opt.overlay : 'none', spread: g.weapons[0]!.stats.pellets > 1 ? (Math.tan(this.gunner.cone(g.weapons[0]!.stats.spread, this.vm.aim01)) / Math.tan((e.camera.fov * Math.PI) / 360)) * e.h * 0.5 : (g.weapons[0]!.stats.spread * 5 + this.gunner.heat * 18 + p.speed01 * 8) * (1 - this.vm.aim01 * 0.6), onTarget: onT || !!this.gunner.magnet, fps: e.fps, fight: this.fight && !this.fight.calm && !this.fight.eve ? this.fightHud : null } satisfies HudState);
     this.ui.hud(h);
   }
   private bossWas = false;

@@ -42,7 +42,7 @@ export type GunSound =
 
 export interface WeaponStats {
   damage: number;          // per pellet / direct hit. 9mm = 20, beer bottle hp = 1, barrel = 60, car = 400, tank = 2500
-  rpm: number;
+  /** For automatics the real gun's cyclic rate; for the rest, how fast a finger may go. */ rpm: number;
   auto: boolean;
   burst?: number;
   pellets: number;         // projectiles per shot
@@ -193,7 +193,7 @@ export interface ViewModelApi {
   readonly busy: boolean; // reloading, drawing or flourishing
   /**
    * Run a crazy reload over `weapons` (indices into gun.weapons that need ammo). In akimbo both guns reload together.
-   * `loaded(i)` fires at the moment weapon i is full; `done()` at the end. Returns the style name to announce, e.g. "HEAT RELOAD".
+   * `loaded(i)` fires at the moment weapon i is full; `done()` at the end. Returns the style name, e.g. "HEAT RELOAD", for the tests and dev pages: it is not shown.
    */
   /** `tossed(i)`: he has just let go of weapon i's empty fuel tank, always before `loaded(i)`, never after a cancel. True means it is out in the world now, so the picture of it in the hands goes. */
   reload(weapons: number[], speed: number, loaded: (i: number) => void, done: () => void, tossed?: (i: number) => boolean): string;
@@ -575,6 +575,7 @@ export interface LevelDef {
   /** CSS background for the menu card. */
   poster: string; accent: string;
   build(b: LevelBuilder): void;
+  /** Metres between two explosive things over which one no longer sets off the other: it is only dented. Left out: everything in the blast goes. The player's own bangs are never held back. */ fuse?: number;
   /** Downtown (act one) and mars carry their own. Every other place gets its robots from levels/invasion.ts in act two; act three is all in levels/outbreak.ts. */
   invasion?: InvasionDef;
 }
@@ -582,7 +583,7 @@ export interface LevelDef {
 // ───────────────────────── Game ⇄ UI ─────────────────────────
 export type Quality = 'low' | 'medium' | 'high';
 export type GameState = 'loading' | 'menu' | 'playing' | 'paused' | 'results' | 'gunsmith';
-export type GameMode = 'rampage' /* 90 s score attack */ | 'free' /* no clock; with robots: you cannot die */ | 'invasion' /* waves of robots, no clock, you can die */;
+export type GameMode = 'rampage' /* 90 s score attack */ | 'free' /* no clock, no dying: for the tests and dev pages, there is no button for it */ | 'invasion' /* waves of robots, no clock, you can die */;
 export type FireGroup = 'all' | 'main' | 'mounted';
 
 export interface Settings { master: number; music: number; sens: number; invertY: boolean; quality: Quality | 'auto'; aimAssist: boolean; autoFire: boolean; leftHanded: boolean; shake: number; unlockAll: boolean }
@@ -622,7 +623,7 @@ export interface HudState {
   timeLeft: number | null;                              // seconds, null in free mode
   destruction: number;                                  // 0..1
   cash: number; aim01: number; overlay: 'none' | 'scope' | 'telescope';
-  spread: number;                                       // crosshair gap, px-ish 0..60
+  spread: number;                                       // crosshair gap, px-ish 0..60; for a shotgun the radius of its pattern, in real px
   onTarget: boolean;
   fps: number;
   /** Null unless robots are about. In downtown it stays null until they are. */
