@@ -1,3 +1,4 @@
+import { words } from '../core/words';
 import { PRICES, type News, type WeaponId } from '../core/catalog';
 import type { GameApi } from '../core/types';
 import { icon } from './icons';
@@ -64,9 +65,9 @@ export function createFeed(game: GameApi) {
     busy = 1; let ms = 1700;
     if (it.t === 'say') { big.className = `banner b-${it.kind}`; big.replaceChildren(h('b', it.title.length > 15 ? 'long' : '', it.title), ...(it.sub ? [h('span', '', it.sub)] : [])); if (q.length) ms = 1000; }
     else {
-      const n = it.n, gun = n.type === 'weapon', pic = h('span', 'un-pic'); big.className = `banner b-got g-${n.type}`; ms = gun ? 2400 : 2900; if (q.length > 1) ms *= 0.6;
+      const n = it.n, gun = n.type === 'weapon', pic = h('span', 'un-pic'); big.className = `banner b-got g-${n.type} ${n.act === 3 ? 'fun' : ''}`; ms = gun ? 2400 : 2900; if (q.length > 1) ms *= 0.6;
       if (gun && peek(stockBuild(n.id as WeaponId))) pic.append(gunImg(stockBuild(n.id as WeaponId))); else pic.append(icon(gun ? 'gun' : 'map'));
-      big.replaceChildren(pic, h('span', 'un-t', h('small', '', gun ? 'YOU CAN AFFORD' : n.act === 2 ? 'ACT TWO' : 'NEW LEVEL'), h('b', '', game.displayName(n.id)), h('span', '', gun ? `${money(PRICES[n.id as WeaponId])} in the gun shop` : n.act === 2 ? 'Under new management' : 'Now accepting visitors')));
+      big.replaceChildren(pic, h('span', 'un-t', h('small', '', gun ? 'YOU CAN AFFORD' : n.act && n.act > 1 ? words(n.act).act : 'NEW LEVEL'), h('b', '', game.displayName(n.id)), h('span', '', gun ? `${money(PRICES[n.id as WeaponId])} in the gun shop` : n.act && n.act > 1 ? words(n.act).news : 'Now accepting visitors')));
     }
     big.hidden = false; slam(big, 1.9); t1 = window.setTimeout(() => { busy = 0; pump(); }, ms);
   }

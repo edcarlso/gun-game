@@ -1,0 +1,53 @@
+import * as THREE from 'three';
+import { clamp, damp, rand } from '../../core/math';
+import { Sculpt, type Surf } from '../../core/sculpt';
+import { SHELL } from '../robots/kit';
+import { BARK, CAP, MOSS, crown, ember, mix, node, out, part, shamble, skin, slap, splat, sprigs, tendril, turn, warp, type FungusDef } from './kit';
+
+/** Dead tin. Whatever colour it was, minus a year in a skip. */
+const BONES: Surf = ['gunmetal', '#4d4a45'], RUST: Surf = ['matte', '#8a4c2a'], SCRAP: Surf = ['steel', '#8f8674'], COATS = ['#a5463a', '#3f7396'], HAIR = (c: THREE.Color) => { c.set('#f1e4c4'); };
+/** A light somebody lives in. */
+const lantern = (s: Sculpt, r: number, p: readonly [number, number, number], back = false, sq = 0.8) => skin(s, 'glow', new THREE.SphereGeometry(r, 14, 10).scale(1, 1.05, sq), (c, x, y) => { ember(r)(c, x, 0, y); c.multiplyScalar(0.72 + 0.28 * Math.abs(Math.sin(Math.atan2(y, x) * 4))); }, { p, r: [0, back ? Math.PI : 0, 0] });
+
+function model(v: number) {
+  const PAINT: Surf = ['polymer', COATS[v]!], s = new Sculpt();
+  s.add(part('footL', 0.25, 0.62, 0, (q) => { q.cyl(BONES, 0.1, 0.1, 0.3, { p: [0, 0, 0] }, 'x', 9).rbox(BONES, 0.17, 0.5, 0.2, 0.03, { p: [0, -0.24, 0] }, 1).rbox(PAINT, 0.23, 0.26, 0.26, 0.04, { p: [0.01, -0.26, 0.02] }, 1).rbox(SCRAP, 0.28, 0.12, 0.44, 0.03, { p: [0, -0.56, 0.06] }, 1).box(RUST, 0.2, 0.05, 0.02, { p: [0, -0.16, 0.155] }); }));
+  // The other leg did not survive last act. It has made its own arrangements.
+  s.add(part('footR', -0.25, 0.62, 0, (q) => { q.cyl(BONES, 0.1, 0.1, 0.24, undefined, 'x', 9); for (const [x, z] of [[-0.06, 0.05], [0.07, 0.03], [0, -0.08]] as const) skin(q, 'matte', tendril([[x * 0.4, 0.05, z * 0.4], [x * 1.6, -0.2, z * 1.6 + 0.05], [x * 0.7, -0.42, z], [x * 2.6, -0.61, z * 2.4 + 0.05]], 0.075, 0.05, 6, 6), (c, X, y, Z) => { mix(c, '#5a3f34', '#d8bd8a', 0.9 + y * 1.1 + 0.2 * Math.sin(X * 30 + Z * 26)); }); }));
+  s.add(part('body', 0, 0.62, 0, (b) => {
+    b.rbox(BONES, 0.56, 0.2, 0.34, 0.05, { p: [0, 0, 0] }, 1).cyl(BONES, 0.13, 0.16, 0.2, { p: [0, 0.14, 0] }, 'y', 10).rbox(BONES, 0.78, 0.7, 0.4, 0.08, { p: [0, 0.54, -0.04] }, 1);
+    for (const d of [-1, 1]) b.rbox(PAINT, 0.16, 0.62, 0.44, 0.05, { p: [d * 0.36, 0.55, -0.04] }, 1).box(RUST, 0.02, 0.2, 0.2, { p: [d * 0.442, 0.42, -0.02] }); b.rbox(PAINT, 0.8, 0.14, 0.46, 0.05, { p: [0, 0.88, -0.04] }, 1);
+    // What is behind the plate once there is no plate.
+    b.rbox(['matte', '#2b1b26'], 0.5, 0.5, 0.05, 0.02, { p: [0, 0.52, 0.16] }, 1); b.add(part('core', 0, 0.52, 0.17, (q) => { lantern(q, 0.2, [0, 0, 0.02], false, 0.6); for (let i = 0; i < 6; i++) { const a = i * 1.05; skin(q, 'matte', tendril([[Math.sin(a) * 0.27, Math.cos(a) * 0.27, 0], [Math.sin(a + 0.3) * 0.19, Math.cos(a + 0.3) * 0.19, 0.1], [Math.sin(a + 0.5) * 0.08, Math.cos(a + 0.5) * 0.08, 0.14]], 0.03, 0.01, 4, 4), HAIR); } }));
+    b.add(part('plate', 0, 0.53, 0.29, (a) => { a.rbox(PAINT, 0.86, 0.94, 0.1, 0.05, undefined, 1).rbox(SCRAP, 0.62, 0.16, 0.06, 0.03, { p: [0, 0.26, 0.05] }, 1).box(RUST, 0.3, 0.34, 0.012, { p: [-0.2, -0.22, 0.05], r: [0, 0, 0.2] }).box(['paint', '#e9e2cf'], 0.36, 0.1, 0.012, { p: [0.16, -0.06, 0.053] }); for (let i = 0; i < 4; i++) a.box(['paint', '#26282b'], 0.05, 0.1, 0.014, { p: [0.04 + i * 0.085, -0.06, 0.054], r: [0, 0, -0.5] }); for (const x of [-0.36, 0.36]) for (const y of [-0.4, 0.4]) a.cyl(SCRAP, 0.035, 0.04, 0.04, { p: [x, y, 0.06] }, 'z', 6); a.torus(BONES, 0.07, 0.02, { p: [0.22, -0.3, 0.05] }, 6.283, 10); sprigs(a, [[0.3, 0.44, 0.02, 1.2]], CAP.husk); }));
+    // The head has not looked at anything for some time.
+    b.add(part('head', 0.03, 1.0, 0.04, (h) => { h.cyl(BONES, 0.07, 0.09, 0.14, { p: [0, 0.02, 0] }, 'y', 8).rbox(PAINT, 0.42, 0.34, 0.36, 0.07, { p: [0, 0.24, 0] }, 1).cyl(BONES, 0.15, 0.16, 0.08, { p: [0, 0.24, 0.18] }, 'z', 14).cyl(SCRAP, 0.165, 0.165, 0.03, { p: [0, 0.24, 0.2] }, 'z', 14).cyl(['rubber', '#141518'], 0.13, 0.13, 0.03, { p: [0, 0.24, 0.215] }, 'z', 14).box(['steel', '#c9ccce'], 0.012, 0.2, 0.012, { p: [0.03, 0.25, 0.235], r: [0, 0, 0.6] }).box(['steel', '#c9ccce'], 0.01, 0.12, 0.012, { p: [-0.03, 0.22, 0.235], r: [0, 0, -0.9] }).box(BONES, 0.46, 0.06, 0.12, { p: [0, 0.4, 0.17], r: [0.2, 0, 0.12] });
+      skin(h, 'matte', tendril([[0.05, 0.22, 0.2], [0.09, 0.27, 0.32], [0.07, 0.38, 0.37]], 0.035, 0.025, 4, 5), HAIR); h.add(part('', 0.07, 0.37, 0.37, (q) => { crown(q, 0.13, 0.1, 0, CAP.husk, { seg: 10 }); }), { r: [0.5, 0, 0] }); }), { r: [0.12, 0.1, 0.2] });
+    b.add(part('armL', 0.5, 0.8, 0, (a) => { a.cyl(BONES, 0.13, 0.13, 0.22, undefined, 'x', 10).rbox(PAINT, 0.24, 0.24, 0.3, 0.06, { p: [0.04, 0.05, 0] }, 1).rbox(BONES, 0.14, 0.4, 0.16, 0.03, { p: [0.03, -0.26, 0.02] }, 1).rbox(PAINT, 0.21, 0.36, 0.24, 0.04, { p: [0.03, -0.5, 0.06] }, 1).box(BONES, 0.26, 0.12, 0.28, { p: [0.03, -0.72, 0.08] }); for (const x of [-0.06, 0.03, 0.12]) a.box(SCRAP, 0.06, 0.2, 0.09, { p: [x, -0.84, 0.15], r: [-0.3, 0, 0] }); }));
+    b.add(part('armR', -0.5, 0.8, 0, (a) => { a.cyl(BONES, 0.13, 0.13, 0.2, undefined, 'x', 10); skin(a, 'matte', tendril([[0, 0.02, 0], [-0.1, -0.25, 0.08], [-0.02, -0.5, 0.18], [0, -0.74, 0.16]], 0.1, 0.09, 8, 7), (c, x, y, z) => { mix(c, '#6d4a3c', '#dcc391', 1 + y * 1.1 + 0.2 * Math.sin(x * 34 + z * 21)); }); skin(a, 'matte', warp(new THREE.IcosahedronGeometry(0.2, 2), (q) => { q.multiplyScalar(1 + 0.16 * Math.sin(q.x * 26) * Math.sin(q.y * 23 + 1)); }), (c, _x, y) => { mix(c, '#7d4a68', '#c98aa0', 0.5 + y * 3); }, { p: [0, -0.82, 0.17] }); }));
+    // Moss on the shoulders, threads over them, and the tenant on its back.
+    skin(b, 'matte', warp(new THREE.SphereGeometry(0.26, 12, 7), (q) => { q.y = q.y * 0.4 + 0.02 * Math.sin(q.x * 31 + q.z * 27); }), (c, _x, y) => { mix(c, '#4f6a2a', '#a7b552', 0.5 + y * 6); }, { p: [-0.27, 0.95, 0], s: [1.2, 1, 1.1] }); b.sphere(MOSS, 0.12, { p: [0.34, 0.95, 0.08], s: [1.4, 0.4, 1.2] }, 8); sprigs(b, [[-0.32, 1.02, 0.12, 1.7], [-0.2, 1.03, 0.0, 1.2], [-0.42, 1, -0.02, 1.0], [0.42, 0.95, 0.12, 1.2]], CAP.husk);
+    for (const d of [-1, 1]) for (const k of [0, 1]) skin(b, 'matte', tendril([[d * (0.1 + k * 0.1), 0.72, -0.34], [d * (0.24 + k * 0.1), 0.99, -0.16], [d * (0.3 + k * 0.08), 0.9, 0.2], [d * (0.4 - k * 0.1), 0.5 - k * 0.2, 0.25]], 0.035, 0.014, 8, 5), HAIR);
+    b.add(part('growth', 0, 0.6, -0.34, (g) => { lantern(g, 0.29, [0, 0, 0], true); for (let i = 0; i < 7; i++) { const a = i * 0.9; skin(g, 'matte', tendril([[Math.sin(a) * 0.36, Math.cos(a) * 0.38, 0.08], [Math.sin(a) * 0.3, Math.cos(a) * 0.32, -0.12], [Math.sin(a + 0.4) * 0.15, Math.cos(a + 0.4) * 0.16, -0.25]], 0.045, 0.014, 5, 5), HAIR); } skin(g, 'matte', tendril([[0, 0.24, 0], [0.02, 0.42, -0.06], [0, 0.56, -0.03]], 0.08, 0.06, 4, 7), HAIR); crown(g, 0.42, 0.26, 0.55, CAP.husk, { seg: 14, spots: 6 }); g.sphere(BARK, 0.1, { p: [0.28, -0.24, 0.04] }, 7); }));
+  })); return s.build();
+}
+
+/** One of last act's visitors, long switched off, being worn. The plate in front still stops bullets; the thing on its back does not, and once it has swung at you it needs a second to remember which way it was facing. */
+export const HUSK: FungusDef = {
+  id: 'fun_husk', name: 'Previously Owned', value: 260, hp: 320, material: 'metal', mass: 160, variants: COATS.length, model,
+  bot: { weight: 2, r: 0.55, h: 2.1, speed: 1.8, turn: 1.5, eye: [0, 1.75, 0.3], crush: 60, stagger: 170, knock: 0.35 },
+  colliders: [{ k: 'box', half: [0.42, 0.42, 0.2], p: [0, 1.14, -0.05] }, { k: 'box', half: [0.22, 0.2, 0.2], p: [0.04, 1.86, 0.06] }, { k: 'box', half: [0.36, 0.34, 0.16], p: [0, 0.35, 0.04] }],
+  parts: [{ name: 'plate', node: 'plate', follow: true, hp: 280, mult: 0, cover: 0.8, value: 90, label: 'PLATE OFF', colliders: [{ k: 'box', half: [0.45, 0.5, 0.06], p: [0, 1.15, 0.3] }] }, { name: 'core', node: 'core', follow: true, hp: Infinity, mult: 3.5, weak: 'WEEDED OUT', shut: true, material: 'fungus', colliders: [{ k: 'ball', r: 0.25, p: [0, 1.14, 0.12] }] }, { name: 'growth', node: 'growth', follow: true, hp: Infinity, mult: 4.5, weak: 'WEEDED OUT', material: 'fungus', colliders: [{ k: 'ball', r: 0.36, p: [0, 1.24, -0.4] }, { k: 'ball', r: 0.3, p: [0, 1.85, -0.38] }] }],
+  /** Tin: the legs and shoulders are not where it lives. */
+  onHit(_p, h) { if (!h.part && h.source === 'bullet') h.damage = 34 * (1 - Math.exp(-h.damage / 34)); },
+  onUpdate(p, dt, w) {
+    const s = p.state, b = p.bot!, t = b.age; shamble(p, dt, w, { body: 'body', l: 'footL', r: 'footR' }, { stride: 0.95, sway: 0.11, hop: 0.05, sfx: 'bot_step', gain: 0.42, pitch: 0.62 }); const g = node(p, 'growth')!, c = node(p, 'core')!; g.scale.setScalar(1 + Math.sin(t * 3.4) * 0.04); c.scale.setScalar(1 + Math.sin(t * 4.1) * 0.07);
+    const h = node(p, 'head')!, off = b.stun > 0; h.rotation.set(0.14 + Math.sin(t * 1.3) * 0.08 + (off ? 0.5 : 0), 0.1 + Math.sin(t * 0.9 + p.uid) * 0.2, 0.22 + Math.sin(s.gait ?? 0) * 0.16 * (s.go ?? 0)); if (out(p)) { if (off) for (const n of ['armL', 'armR']) { const a = node(p, n)!; a.rotation.x = damp(a.rotation.x, -0.5 + Math.sin(t * 19) * 0.3, 14, dt); } return; }
+    // Both arms up, hold it, down. Then it stands there bent over, and does not turn.
+    const k = slap(p, dt, w, { reach: 1.75, wind: 1, rest: 1.35, damage: 20, knock: 6 }), up = k === 0 ? 0.12 + Math.sin(t * 2) * 0.06 : k < 1 ? 0.2 + clamp(k * 1.7) * 2.6 + (k > 0.6 ? Math.sin(t * 40) * 0.05 : 0) : Math.max(0.5, 2.8 - (k - 1) * 22); node(p, 'armL')!.rotation.set(-up, 0, 0.06); node(p, 'armR')!.rotation.set(-up * 0.95 - Math.sin((s.gait ?? 0) + 1) * 0.2 * (s.go ?? 0), 0, -0.08);
+    const body = node(p, 'body')!; body.rotation.x = damp(body.rotation.x, k === 0 ? 0.09 : k < 1 ? -0.22 * k : k < 1.85 ? 0.42 : 0.09, k > 1 && k < 1.3 ? 26 : 8, dt); if (k >= 1 && !s.thud) { s.thud = true; const q = new THREE.Vector3(p.pos.x + Math.sin(b.yaw) * 1.3, p.pos.y + 0.1, p.pos.z + Math.cos(b.yaw) * 1.3); w.fx.burst(q, 'dust', 8, 0.9); w.audio.play('break_metal', { pos: q, gain: 0.35, pitch: 0.6 }); w.shake(0.12); } if (k < 1) s.thud = false;
+    if (!k) w.walk(p, undefined, { stop: 1.2, speed: p.parts.plate!.alive ? 1.8 : 2.7 }); // lighter without it
+  },
+  onPart(p, n, _h, w) { if (n !== 'plate') return; w.open(p, 'core'); w.bonus(p.center.clone().add(new THREE.Vector3(0, 0.6, 0)), 'OPENED UP', 40); w.audio.play('fun_hurt', { pos: p.center, gain: 0.6, pitch: 0.8 }); w.fx.burst(p.center, 'spores', 10, 0.8); },
+  onDestroy(p, h, w) { w.fx.burst(p.center, 'sparks', 14, 1); w.audio.play('break_metal', { pos: p.center, gain: 0.7, pitch: rand(0.7, 0.85) }); return splat(p, h, w, ['plate', 'growth', 'head', 'armL', 'footL', 'body'], 1.2, ['armR']); },
+};

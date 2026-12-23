@@ -56,6 +56,8 @@ export const ST = {
   nukeSuck: style({ n: 3, spr: SPR.puff, s0: 0.9, s1: 1, heat: -1, a: 0.6, fin: 0.3, fout: 0.5, dis: 0.4, g: 2.6, drag: 0.4, spin: 1.2 }),
   nukeEmber: style({ spr: SPR.dot, s0: 1, s1: 0.5, c0: [3.2, 1.7, 0.45], c1: [2.2, 0.4, 0.05], add: 1, g: -1.7, drag: 0.55, turb: 7, twinkle: 0.5, fin: 0.05, fout: 0.7, floor: 1 }),
   nukeAsh: style({ spr: SPR.chip, a: 0.9, g: -0.5, drag: 0.7, turb: 2.4, floor: 1, spin: 4, fin: 0.12, fout: 0.8 }),
+  // spores: a speck of light that cannot be bothered to land
+  mote: style({ spr: SPR.dot, s0: 1, s1: 0.5, c0: [1.5, 1.5, 1.5], add: 0.55, g: 0.12, drag: 1.7, turb: 3.2, twinkle: 0.45, fin: 0.08, fout: 0.55 }),
   // liquids and goo
   drop: style({ spr: SPR.drop, s0: 1, s1: 0.75, a: 0.95, g: -12, drag: 0.4, stretch: 0.011, floor: 2, fout: 0.8, die: style({ spr: SPR.ring, s0: 0.5, s1: 2.6, grow: 0.6, a: 0.4, flat: true, fout: 0 }) }),
   splash: style({ spr: SPR.splash, s0: 0.4, s1: 1.15, grow: 0.45, a: 0.8, fout: 0.25, g: -2 }),

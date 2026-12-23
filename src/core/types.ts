@@ -16,7 +16,7 @@ export type V3 = readonly [number, number, number];
 /** What a thing is made of: picks impact sound, impact particles, debris style. */
 export type MaterialKind =
   | 'metal' | 'glass' | 'ceramic' | 'wood' | 'concrete' | 'paper' | 'plastic' | 'rubber' | 'candy' | 'fruit' | 'dirt'
-  | 'fabric' | 'electronics' | 'cake' | 'gold' | 'water';
+  | 'fabric' | 'electronics' | 'cake' | 'gold' | 'water' | 'fungus';
 
 // ───────────────────────── Guns ─────────────────────────
 export type SocketType = 'rail' | 'muzzle' | 'mag' | 'stock';
@@ -203,10 +203,10 @@ export interface ViewModelApi {
 }
 
 // ───────────────────────── FX ─────────────────────────
-export type ExplosionStyle = 'fuel' | 'propane' | 'he' | 'electric' | 'confetti' | 'firework' | 'toxic' | 'water' | 'nuke' | 'small' | 'candy' | 'rocket' /* somebody else's, near you: all bang, and the smoke is gone before the next one */;
+export type ExplosionStyle = 'fuel' | 'propane' | 'he' | 'electric' | 'confetti' | 'firework' | 'toxic' | 'water' | 'nuke' | 'small' | 'candy' | 'rocket' /* somebody else's, near you: all bang, and the smoke is gone before the next one */ | 'spore' /* a puffball going off: wet pop, dust ring, no fire */;
 export type BurstKind =
   | 'sparks' | 'confetti' | 'candy' | 'feathers' | 'coins' | 'cash' | 'bubbles' | 'water' | 'foam' | 'popcorn' | 'gumballs' | 'juice' | 'paint'
-  | 'cake' | 'paper' | 'dust' | 'steam' | 'embers' | 'toast' | 'soda';
+  | 'cake' | 'paper' | 'dust' | 'steam' | 'embers' | 'toast' | 'soda' | 'spores' /* glowing dust that hangs about */ | 'goo' /* wet, violet and ochre */ | 'soil' /* clods coming up out of the ground */;
 export interface FxHandle { stop(): void; move?(p: THREE.Vector3): void }
 export interface ShatterOpts {
   center: THREE.Vector3; size: THREE.Vector3; quat?: THREE.Quaternion;
@@ -240,18 +240,20 @@ export interface FxApi {
 // ───────────────────────── Audio ─────────────────────────
 export type SfxName =
   // impacts & breakage
-  | 'hit_metal' | 'hit_glass' | 'hit_ceramic' | 'hit_wood' | 'hit_concrete' | 'hit_paper' | 'hit_plastic' | 'hit_rubber' | 'hit_candy' | 'hit_fruit' | 'hit_dirt' | 'hit_fabric' | 'hit_electronics' | 'hit_cake' | 'hit_gold' | 'hit_water'
-  | 'break_metal' | 'break_glass' | 'break_ceramic' | 'break_wood' | 'break_concrete' | 'break_paper' | 'break_plastic' | 'break_rubber' | 'break_candy' | 'break_fruit' | 'break_dirt' | 'break_fabric' | 'break_electronics' | 'break_cake' | 'break_gold' | 'break_water'
+  | 'hit_metal' | 'hit_glass' | 'hit_ceramic' | 'hit_wood' | 'hit_concrete' | 'hit_paper' | 'hit_plastic' | 'hit_rubber' | 'hit_candy' | 'hit_fruit' | 'hit_dirt' | 'hit_fabric' | 'hit_electronics' | 'hit_cake' | 'hit_gold' | 'hit_water' | 'hit_fungus'
+  | 'break_metal' | 'break_glass' | 'break_ceramic' | 'break_wood' | 'break_concrete' | 'break_paper' | 'break_plastic' | 'break_rubber' | 'break_candy' | 'break_fruit' | 'break_dirt' | 'break_fabric' | 'break_electronics' | 'break_cake' | 'break_gold' | 'break_water' | 'break_fungus'
   | 'ding' | 'bell' | 'ricochet' | 'pop' | 'splash' | 'zap' | 'piano_crash' | 'car_alarm' | 'jackpot' | 'glass_rain' | 'squeak' | 'party_horn' | 'arcade_death' | 'quack' | 'airhorn' | 'clank' | 'thud' | 'firework_whistle' | 'firework_crackle' | 'fuse' | 'hiss'
   // explosions
   | 'boom_small' | 'boom_big' | 'boom_huge' | 'boom_nuke'
   // robots
   | 'laser' /* a robot's pistol */ | 'laser_big' /* boss gun or shotgun spread */ | 'bot_talk' /* bleepy "there he is" */ | 'bot_step' /* small metal foot */ | 'bot_stomp' /* huge metal foot */ | 'bot_hurt' /* servo yelp */ | 'bot_die' /* powering down */ | 'bot_swipe' /* claws through air */ | 'bot_beep' /* roller about to go */ | 'bot_arm' /* charging up, telegraph for anything big */ | 'rocket_warn' /* lock-on tone */ | 'pod_fall' | 'pod_land' | 'invasion_siren' | 'player_hurt' | 'heartbeat' | 'scrapped'
+  // fungus
+  | 'fun_talk' /* wet gurgle: "there he is" */ | 'fun_hurt' | 'fun_die' /* deflating */ | 'fun_step' /* squelch */ | 'fun_swipe' /* wet whoosh, telegraph for a slap */ | 'fun_rise' /* ground cracking under something that is coming up, 1.5 s */ | 'fun_out' /* it is out: earth and a pop */ | 'fun_sink' | 'fun_swell' /* about to burst, 1 s, rising */ | 'fun_burst' | 'fun_spit' /* lobbed something */ | 'fun_splat' /* it landed */ | 'fun_heal' /* mycelium pumping */ | 'fun_roar' /* boss */ | 'fun_leap' /* wound up and gone: a wet spring */ | 'fun_rumble' /* the boss is about to do something, 2 s, rising */ | 'fun_bulb' /* the big glowing bulb gives out: pop, then a long wheeze */ | 'weak_hit' /* bullet in the soft spot */ | 'weak_kill' /* and that was that */
   // gun foley
   | 'mag_out' | 'mag_in' | 'mag_drop' | 'slide_back' | 'slide_release' | 'bolt_open' | 'bolt_close' | 'bolt22_open' | 'bolt22_close' | 'pump' | 'shell_in' | 'cylinder_open' | 'cylinder_close' | 'cylinder_spin' | 'break_open' | 'break_close' | 'lever_cock' | 'belt_rattle' | 'cover_open' | 'cover_slam' | 'rocket_in' | 'charge_up' | 'dry_fire' | 'whoosh' | 'slap' | 'casing' | 'toast_pop' | 'twirl' | 'servo'
   // ui
   | 'ui_click' | 'ui_back' | 'ui_attach' | 'ui_detach' | 'ui_unlock' | 'ui_star' | 'ui_fanfare' | 'hitmarker' | 'cash' | 'combo_up' | 'tick' | 'footstep' | 'land';
-export type LoopName = 'fire' | 'flame' | 'minigun_spin' | 'chainsaw' | 'hum' | 'rocket_fly' | 'gas_leak' | 'saw' /* bot_saw's blade */ | 'gau8' /* the BRRRT itself: ripping ~65 Hz growl. stop() releases into a long rolling echo tail */;
+export type LoopName = 'fire' | 'flame' | 'minigun_spin' | 'chainsaw' | 'hum' | 'rocket_fly' | 'gas_leak' | 'saw' /* bot_saw's blade */ | 'fun_hum' /* the mother breathing through her mask */ | 'gau8' /* the BRRRT itself: ripping ~65 Hz growl. stop() releases into a long rolling echo tail */;
 export interface PlayOpts { pos?: THREE.Vector3; gain?: number; pitch?: number; delay?: number }
 export interface LoopHandle { set(o: { gain?: number; pitch?: number; pos?: THREE.Vector3 }): void; stop(): void }
 export interface AudioApi {
@@ -263,7 +265,8 @@ export interface AudioApi {
   play(n: SfxName, o?: PlayOpts): void;
   loop(n: LoopName, o?: PlayOpts): LoopHandle;
   /** Each level has its own song (audio/scores). 'play', 'rampage' and 'invasion' are ways of playing it; 'boss' is the boss's theme, in and out at a barline. */
-  music(mode: 'menu' | 'play' | 'rampage' | 'invasion' | 'boss' | 'off', level?: string): void;
+  /** 'outbreak' and 'rotboss' are act three's: the same two, gone off. */
+  music(mode: 'menu' | 'play' | 'rampage' | 'invasion' | 'boss' | 'outbreak' | 'rotboss' | 'off', level?: string): void;
   setBoss(on: boolean): void;           // what 'boss' uses. Call with false when a new run begins, so songs start from the top
   setIntensity(v: number): void;        // 0..1 combo heat, layers the music
   suspend(b: boolean): void;            // pause
@@ -282,8 +285,10 @@ export interface HitInfo {
   incendiary?: boolean;
   /** Name of the hit zone (PropDef.parts) that was struck. Undefined = the body, or a blast. */
   part?: string;
+  /** Went through an open weak spot. Set by the core. */ weak?: boolean;
   /** A robot did this, not the player: breaking crockery this way pays nothing. Killing a robot always pays. */
   foe?: boolean;
+  /** A blast out of the player's own gun. */ gun?: boolean;
 }
 /**
  * Makes a prop a robot: a kinematic body the core moves for it. `onUpdate` is the brain and only states wishes (w.walk, w.fly, w.face); see "How to write a robot" in ARCHITECTURE.md.
@@ -302,7 +307,8 @@ export interface BotDef {
   /** Damage within half a second that makes it stagger. Default 40% of hp. Infinity = never. */ stagger?: number;
   /** Scales how far bullets and blasts throw it. Default 1, bosses 0. */ knock?: number;
   /** Name on the boss health bar. */ boss?: string;
-  /** Never moves: a drop pod. */ still?: boolean;
+  /** Never moves and is not in the fight itself: a drop pod. */ still?: boolean;
+  /** Fights from one spot: nothing shoves it and it is never fetched while it is a boss. Gets about with w.burrow, if at all. */ rooted?: boolean;
 }
 /** Live robot state, on prop.bot. Brains may read all of it and write `tint` and `aimY`. */
 export interface BotState {
@@ -312,18 +318,23 @@ export interface BotState {
   /** On the floor (always false for flyers). */ readonly grounded: boolean;
   /** Seconds since it arrived. */ readonly age: number;
   /** Walking distance to the player in metres, round obstacles; Infinity when there is no way through. */ readonly path: number;
+  /** How far it is under the floor: 0 out, 1 gone. The core does this for arrivals and w.burrow; do not attack while > 0.2 (w.mayAttack says no). */ readonly sink: number;
   /** Facing, radians. 0 looks down +Z. Set by w.walk / w.face. */ readonly yaw: number;
   /** Multiplies its colour, above 1 glows. Use it for telegraphs; put it back to 1,1,1. Hits flash white on their own. */ readonly tint: THREE.Color;
 }
 /** A hit zone with its own hp: a shield, an arm gun, a rocket rack, a weak spot. */
 export interface PartZone {
-  name: string; hp: number /* Infinity = cannot be shot off */; colliders: ColliderSpec[];
+  name: string; hp: number /* Infinity = cannot be shot off */; colliders: ColliderSpec[]; /** What it sounds and splashes like. Default the prop's. */ material?: MaterialKind;
   /** Named group in the model. It falls off as debris when the part is destroyed, and the colliders follow it when `follow` is set. */ node?: string;
   follow?: boolean;
   /** How much of the damage also reaches the body: 0 a shield, 1 plain, 2.5 a weak spot. Default 1. */ mult?: number;
   /** Less damage than this is ignored, as PropDef.armor. */ armor?: number;
   /** Share 0..1 of a blast from the front that it soaks up instead of the body. Shields. */ cover?: number;
   /** Money and words when it comes off: "DISARMED". */ value?: number; label?: string;
+  /**
+   * The soft spot, and what to shout when the killing shot goes through it: "CAPPED". Hits here look and sound different, and a kill through it pays half the thing's value again,
+   * more for several in a row. Put the pain in `mult` (3 to 6). */ weak?: string;
+  /** Starts closed: everything bounces off until w.open(p, name). For soft spots that only show at certain moments. */ shut?: boolean;
 }
 export interface PropDef {
   id: PropId; name: string;
@@ -376,7 +387,7 @@ export interface Prop {
   object: THREE.Object3D | null;          // null when instanced
   state: Record<string, any>;             // free scratch space for behaviours
   readonly bot: BotState | null;          // null unless def.bot
-  readonly parts: Readonly<Record<string, { hp: number; alive: boolean }>>; // by PartZone.name
+  readonly parts: Readonly<Record<string, { hp: number; alive: boolean; shut: boolean }>>; // by PartZone.name
 }
 export interface DebrisOpts {
   vel?: THREE.Vector3; spin?: THREE.Vector3; mass?: number; life?: number; // life seconds, default 12
@@ -413,7 +424,7 @@ export interface WorldApi {
 
   // ── robots ── (p must have def.bot)
   /** Living robots, pods included. Do not keep the array. */
-  readonly bots: readonly Prop[];
+  readonly bots: readonly Prop[]; /** How many may be about at once on this machine: whoever calls for help asks first. */ readonly crowd: number;
   /**
    * Wish for this frame: go to `to` (default: the player), round scenery, turning on the way. Call it every frame you want to move; stop calling and it stops.
    * Returns the straight horizontal distance left. The core does gravity, steps, walls, keeping apart, trampling light props and getting unstuck.
@@ -442,14 +453,33 @@ export interface WorldApi {
   warn(at: THREE.Vector3, radius: number, seconds: number, color?: number): void;
   /** Up to `n` open, reachable places away from the player, none of them inside anything. Works on every map. */
   arrivals(n: number, minDist?: number): THREE.Vector3[];
-  /** Drop a robot in at once, outside the waves (a boss calling for help). It counts for nothing on the progress bar. */
+  /** Drop a robot in at once, outside the waves (a boss calling for help). It counts for nothing on the progress bar. Fungus grows out of the floor instead, which takes a second and a half; the prop is there at once, but under it. */
   summon(id: BotId, at: THREE.Vector3): Prop;
+
+  // ── fungus ── (all of it works for robots too)
+  /**
+   * Something hanging in the air that hurts while you stand in it. Visible edge, thin in the middle, swells to full size in `grow` seconds and only hurts once it is there.
+   * Several on one spot hurt like the worst of them, not like the sum. */
+  cloud(at: THREE.Vector3, o?: SpillOpts): SpillHandle;
+  /** Same, but flat on the floor. */ puddle(at: THREE.Vector3, o?: SpillOpts): SpillHandle;
+  /** Throws a slow blob in an arc, with a ring where it will land for as long as it flies. Splashes for `damage`, leaves a puddle, never explodes. Bullets pop it in the air. */
+  lob(from: THREE.Vector3, to: THREE.Vector3, o?: { time?: number /* seconds in the air, 1.5 */; damage?: number /* 12 */; radius?: number /* 1.5 */; size?: number; color?: number; /** What stays behind. Default r 1.3 for 4 s. */ puddle?: SpillOpts | false; land?(at: THREE.Vector3): void }): void;
+  /** Sinks into the floor and grows out of it at `to` with the usual warning there. Two seconds or so in all; it cannot be hurt while it is gone. False when it is already on its way. */
+  burrow(p: Prop, to: THREE.Vector3, o?: { down?: number /* 0.6 */; warn?: number /* 1.3 */; done?(): void }): boolean;
+  /** The act's signature without anything coming out: floor cracks and lifts for `seconds`, then bursts. `r` is about the body that is meant to fit through. */
+  sprout(at: THREE.Vector3, r: number, seconds: number, out?: () => void): void;
+  /** Gives hp back, never above the full amount, with a pulse of light from `by`. Returns how much that was. */
+  heal(p: Prop, hp: number, by?: Prop): number;
+  /** Opens or closes a weak spot made with `shut`. */ open(p: Prop, part: string, on?: boolean): void;
 }
+export interface SpillOpts { r?: number /* 2 */; seconds?: number /* 4 */; dps?: number /* 14 */; grow?: number /* 0.5 */; color?: number }
+export interface SpillHandle { stop(): void; move(p: THREE.Vector3): void; readonly alive: boolean }
 export interface BlastOpts {
   style: ExplosionStyle; radius: number; damage: number; force: number;
   /** A robot's explosion: this much damage to the player at the centre, less further out. Leave it out for everything else: the player's own bangs never hurt him. */
   hurt?: number;
   /** Not damaged by it (the boss that fired). */ by?: Prop;
+  /** Out of the player's own gun, not off the scenery. */ gun?: boolean;
 }
 
 // ───────────────────────── Levels ─────────────────────────
@@ -460,6 +490,7 @@ export interface SkyDef {
   fog?: { color: number; near: number; far: number };
 }
 export interface LevelBuilder extends WorldApi {
+  /** Which act this is being built for. Act three wants none of act one's or two's set pieces. */ readonly act: Act;
   /** Indestructible scenery with colliders in world space. */
   statics(o: THREE.Object3D, colliders: ColliderSpec[], material?: MaterialKind): void;
   /** Shorthand: solid box, base-centred at p. */
@@ -479,15 +510,17 @@ export interface WaveGroup {
   /** Index into `arrivals`. Default: anywhere sensible. */ at?: number;
 }
 export interface Wave { title: string; sub?: string; groups: WaveGroup[]; /** Boss music, and the title gets a warning. */ boss?: boolean; /** Reach this wave and dying brings you back to it, not to the first one. */ checkpoint?: boolean }
-export interface Arrival { p: V3; /** 'pod' falls out of the sky, 'beam' is a flash of light (indoors), 'walk' is just there (a hatch, a doorway). Default pod outdoors, beam indoors. */ how?: 'pod' | 'beam' | 'walk' }
+export interface Arrival { p: V3; /** 'pod' falls out of the sky, 'beam' is a flash of light (indoors), 'walk' is just there (a hatch, a doorway), 'sprout' cracks the floor and grows out of it. Default pod outdoors, beam indoors, sprout in act three. */ how?: 'pod' | 'beam' | 'walk' | 'sprout' }
 export interface InvasionDef {
   waves: Wave[];
   /** Hand-placed ways in. Without them the core finds open floor by itself. */ arrivals?: Arrival[];
-  /** Act two only: extra scenery and props on top of the level's own, before it settles. */ extras?(b: LevelBuilder): void;
-  /** Sky for act two, over the level's own. Default: the usual one gone wrong. */ sky?: Partial<SkyDef>;
+  /** Acts two and three: extra scenery and props on top of the level's own, before it settles. */ extras?(b: LevelBuilder): void;
+  /** Sky for acts two and three, over the level's own. Default: the usual one gone wrong, or overgrown. */ sky?: Partial<SkyDef>;
+  /** What comes up when the floor breaks: colour of the slabs. Default earth outdoors, plaster indoors. */ soil?: number;
   /** Seconds of ordinary peaceful wrecking before anything happens. No health bar, no hint. Default 0. */ calm?: number;
   /** The moment the peace ends. Do the big surprise here. Returns seconds until the first wave (default 3). */ alarm?(b: LevelBuilder): number | void;
   /** Called as each wave starts (n from 0) and when the last one is beaten. */ onWave?(n: number, b: LevelBuilder): void; onWin?(b: LevelBuilder): void;
+  /** Seconds between the last kill and the results. Default 7.5 after a boss, 5 otherwise. */ coda?: number;
   /** Banner under the level name at the start. */ hello?: string;
   /** Shouted two seconds into the alarm, for anybody looking the other way: title, small print. */ cry?: readonly [string, string];
 }
@@ -500,7 +533,7 @@ export interface LevelDef {
   /** CSS background for the menu card. */
   poster: string; accent: string;
   build(b: LevelBuilder): void;
-  /** Downtown and mars carry their own. Every other place gets its robots from levels/invasion.ts, and only in act two. */
+  /** Downtown (act one) and mars carry their own. Every other place gets its robots from levels/invasion.ts in act two; act three is all in levels/outbreak.ts. */
   invasion?: InvasionDef;
 }
 
@@ -517,7 +550,8 @@ export interface LevelRecord { stars: number; best: number; bestPct: number; /**
 export interface SaveData {
   v: 1; ladder?: 2 | 3 /* 3 = guns are bought, see core/shop.ts */; career: number /* earned in all */; cash: number /* left to spend */; owned: Partial<Record<PartId, number>> /* copies */; opened: LevelId[]; shots: number; destroyed: number;
   builds: GunBuild[]; shelved?: GunBuild[] /* builds from "unlock everything" that need parts you have not bought */; equipped: string; settings: Settings;
-  levels: Partial<Record<LevelId, LevelRecord>>; /** Act two. Downtown counts as act one. */ invasion: { opened: LevelId[]; levels: Partial<Record<LevelId, LevelRecord>>; /** The interlude has been shown. */ met?: boolean; /** The aliens have turned up downtown. Until then no menu says so. */ seen?: boolean; check?: Checkpoint }; seen: string[]; biggestCombo: number; recent?: string[] /* build ids, latest in hand first */; lastLevel?: LevelId; lastAct?: Act;
+  levels: Partial<Record<LevelId, LevelRecord>>; /** Act two. Downtown counts as act one. */ invasion: { opened: LevelId[]; levels: Partial<Record<LevelId, LevelRecord>>; /** The interlude has been shown. */ met?: boolean; /** The aliens have turned up downtown. Until then no menu says so. */ seen?: boolean; check?: Checkpoint };
+  /** Act three, same idea. `met`: its letter has been read. `seen`: something has come out of the ground. */ outbreak: SaveData['invasion']; seen: string[]; biggestCombo: number; recent?: string[] /* build ids, latest in hand first */; lastLevel?: LevelId; lastAct?: Act;
 }
 
 /** Filled in by keyboard/mouse (core/input.ts) and by touch controls (ui/). Look deltas are accumulated radians, consumed by the game each frame. */
@@ -559,9 +593,9 @@ export interface Results { level: LevelId; act?: Act; mode: GameMode; /** Set wh
 export interface GameApi {
   readonly state: GameState; readonly save: SaveData; readonly input: InputState; readonly audio: AudioApi;
   readonly levels: readonly LevelDef[];
-  /** Act two = with robots. Downtown and mars know their own act. 'rampage' where there are waves means 'invasion'. */
+  /** Act two = with robots, act three = with fungus. Mars knows its own act. 'rampage' where there are waves means 'invasion'. */
   play(level: LevelId, mode: GameMode, act?: Act, /** Forget the checkpoint and start from the first wave. */ over?: boolean): void;
-  /** The next go at this place starts at a checkpoint. */ checkpoint(level: LevelId, mode: GameMode): boolean;
+  /** The next go at this place starts at a checkpoint. */ checkpoint(level: LevelId, mode: GameMode, /** Default two. */ act?: Act): boolean;
   /** What is being played now. */
   readonly act: Act; readonly mode: GameMode;
   resume(): void; pause(): void; restart(over?: boolean): void; finish(): void /* end run → results */; toMenu(): void;
@@ -584,7 +618,7 @@ export interface UiApi {
   setLoading(p: number, label: string): void;
   setState(s: GameState, data?: Results): void;
   hud(h: HudState): void;                               // every frame while playing; must be cheap
-  hit(kind: 'hit' | 'kill' | 'armor'): void;            // hitmarker
+  hit(kind: 'hit' | 'kill' | 'armor' | 'weak' /* soft spot */ | 'weakkill'): void;            // hitmarker
   hurt(amount: number): void;                           // red flash, phone buzz
   pop(x: number, y: number, text: string, tier: 0 | 1 | 2 | 3): void; // floating $ at screen px
   announce(title: string, sub?: string, kind?: 'combo' | 'style' | 'warn' | 'star' | 'end' /* warn, and nothing that was queued follows it */): void;

@@ -3,7 +3,7 @@ import type { LoopHandle, Prop, WorldApi } from '../core/types';
 import { rand } from '../core/math';
 import { GROUP, SOLID, type PropImpl, type World } from './world';
 
-const BOLTS = 40, RINGS = 8, REACH = 0.36;
+const BOLTS = 40, RINGS = 16, REACH = 0.36;
 interface Bolt { p: THREE.Vector3; v: THREE.Vector3; life: number; dmg: number; size: number; color: THREE.Color; on: boolean }
 interface Missile { prop: PropImpl; v: THREE.Vector3; life: number; dmg: number; radius: number; homing: number; by?: Prop; puff: number; speed: number; loop: LoopHandle }
 const _d = new THREE.Vector3(), _t = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);

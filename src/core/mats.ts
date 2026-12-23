@@ -35,6 +35,12 @@ export const mats: Record<MatId, THREE.Material> = {
   glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
 };
 for (const [k, m] of Object.entries(mats)) { m.name = k; m.userData.shared = true; }
+const lit = new Map<THREE.Material, THREE.Material>();
+/** The same surface with an ink line round it that gets heavier further off (a pale one round whatever is dark): in act three what walks has one and what merely grows has not, so nobody has to guess in a balloon factory. */
+export function rimmed(m: THREE.Material): THREE.Material {
+  if (!(m instanceof THREE.MeshStandardMaterial) || m.transparent) return m; let r = lit.get(m); if (r) return r; r = m.clone(); r.name = `${m.name}-rim`; r.userData.shared = true;
+  r.onBeforeCompile = (s, gl) => { m.onBeforeCompile(s, gl); /* the fused material keeps its glow and roughness in there */ s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float rimK = 1.0 - saturate(dot(normal, normalize(vViewPosition))); rimK = smoothstep(0.55, 0.82, rimK); vec3 rimC = mix(vec3(0.42, 0.24, 0.75), vec3(0.05, 0.012, 0.075), smoothstep(0.05, 0.2, dot(outgoingLight, vec3(0.3, 0.55, 0.15)))); outgoingLight = mix(outgoingLight, rimC, rimK * mix(0.14, 0.88, smoothstep(4.0, 14.0, vViewPosition.z)));\n#include <opaque_fragment>'); }; r.customProgramCacheKey = () => `${m.customProgramCacheKey()}-rim`; lit.set(m, r); return r;
+}
 
 const textCache = new Map<string, THREE.CanvasTexture>();
 export interface SignStyle {

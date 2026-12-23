@@ -1,6 +1,9 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.2', title: 'THERE IS MORE', items: [
+    ['Act Three', 'There is one now. Finish the second to find out. We are not saying anything else.'],
+  ] },
   { v: '2.1.1', title: 'YOU CAN SEE IT NOW', items: [
     ['Less Smoke', 'Rockets that are not yours leave a lot less smoke behind, so you can see what fired them.'],
   ] },

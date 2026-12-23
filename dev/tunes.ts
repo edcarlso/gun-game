@@ -20,7 +20,7 @@ function fft(re: Float32Array, im: Float32Array) { const n = re.length; for (let
 const EDGES = [0, 200, 500, 1000, 2000, 4000, 8000, 24000];
 
 async function tune(a: Ask & { lite?: boolean; wav?: boolean; roll?: boolean }) {
-  const { song, hot = false, heat = 0.5, sec = 30, seed = 1, lite = false } = a; if (!SONGS[song]) throw new Error(`no song "${song}"; there are ${Object.keys(SONGS).join(' ')}`);
+  const { song, hot = false, heat = 0.5, sec = 30, seed = 1, lite = false } = a; if (!SONGS[song.replace('~', '')]) throw new Error(`no song "${song}"; there are ${Object.keys(SONGS).join(' ')}`);
   const T = songOf(song), off = new OfflineAudioContext(2, SR * sec, SR), bufs = new Map<string, AudioBuffer[]>(), t0 = performance.now(); let bytes = 0, takes = 0;
   for (const i of T.uses) { const v = Math.min(lite ? 3 : 9, ({ g_open_e: 2, g_open_a: 2, g_mute_e: 3, g_mute_a: 3 } as Record<string, number>)[i] ?? 1); bufs.set(i, Array.from({ length: v }, (_, k) => { const t = render(`mus:${i}`, k), b = off.createBuffer(1, t.data.length, t.rate); b.getChannelData(0).set(t.data); bytes += t.data.byteLength; takes++; return b; })); }
   const renderMs = performance.now() - t0, mx = new Mixer(off, lite), band = new Band(mx, (i, v) => { const b = bufs.get(i); if (!b) throw new Error(`${song} plays ${i} without declaring it`); return b[v % b.length]!; }, lite), take: Take = tapInto(band); take.sec = sec; mx.setVolume(1, 0.6);

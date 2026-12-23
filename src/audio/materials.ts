@@ -3,7 +3,8 @@ import type { MaterialKind } from '../core/types';
 import { type Buf, type Job, type Kit, type Mode, R, type Recipes } from './dsp';
 import { clack, thump, tick } from './mech';
 
-export type MaterialSfx = `hit_${MaterialKind}` | `break_${MaterialKind}`;
+/** All but the one that lives in fungus.ts. */ type Kind = Exclude<MaterialKind, 'fungus'>;
+export type MaterialSfx = `hit_${Kind}` | `break_${Kind}`;
 
 const PLATE = [1, 1.47, 2.09, 2.56, 3.42, 4.21, 5.4, 6.83];
 export const plate = (k: Kit, f: number, tau: number, bright = 0.35): Mode[] => PLATE.map((r, i) => [k.v(f * r, 0.07), tau / (1 + i * bright), 1 / (1 + i * 0.3)] as const);
@@ -25,7 +26,7 @@ function* splinter(k: Kit, a: Buf, n: number, span: number, body: number): Job {
   k.mix(a, k.hp(x, 1700), 0, 0.8); return a;
 }
 /** Wet: noise pushed through quickly wandering resonances. */
-function squelch(k: Kit, len: number, lo: number, hi: number, rate: number): Buf {
+export function squelch(k: Kit, len: number, lo: number, hi: number, rate: number): Buf {
   const f = Array.from({ length: Math.ceil(len * rate) + 2 }, () => k.r(lo, hi));
   return k.sweep(k.noise(len, 'pink'), 'bp', (t) => { const x = t * rate, i = Math.floor(x), u = x - i; return f[i]! * (1 - u) + f[i + 1]! * u; }, 3.2);
 }

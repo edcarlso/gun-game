@@ -32,11 +32,13 @@ export const LEVEL_IDS = ['backyard', 'china_shop', 'gas_station', 'pinata_shop'
 export type LevelId = (typeof LEVEL_IDS)[number];
 /**
  * The campaign. Act one is every place in order with nobody in it; the last one is downtown, where the aliens turn up halfway through.
- * Act two is the same places again with robots in them, then mars. `Act` is 1 or 2; downtown only exists in act one and mars only in act two.
+ * Act two is the same places again with robots in them, then mars. Act three is home again, all twelve places, with something growing in them; downtown last.
+ * Mars only exists in act two, and downtown never does.
  */
-export type Act = 1 | 2;
+export type Act = 1 | 2 | 3;
 export const ACT_ONE: readonly LevelId[] = LEVEL_IDS.slice(0, -1);
 export const ACT_TWO: readonly LevelId[] = LEVEL_IDS.filter((id) => id !== 'downtown');
+export const ACT_THREE: readonly LevelId[] = ACT_ONE;
 
 /** props/boom owns these */
 export const BOOM_PROP_IDS = [
@@ -81,8 +83,13 @@ export const CITY_PROP_IDS = ['taxi', 'city_bus', 'hotdog_cart', 'newsstand', 'c
 export const MARS_PROP_IDS = ['mars_rover', 'habitat_dome', 'solar_panel', 'oxygen_tank', 'antenna_dish', 'lander', 'crystal_cluster', 'potato_planter', 'mars_flag', 'supply_crate', 'mars_barrel', 'golf_cart', 'space_toilet', 'mars_pane', 'mars_frame', 'mars_sign', 'xeno_belt', 'xeno_shell', 'xeno_press', 'xeno_forge', 'xeno_arm', 'xeno_vat', 'xeno_pylon', 'xeno_bin'] as const;
 /** props/robots owns these. Only machines: metal, bolts, wires, glowing eyes. bot_rocket is what the big boss fires; it is a prop so that it can be shot down. */
 export const ROBOT_PROP_IDS = ['bot_claw', 'bot_laser', 'bot_saw', 'bot_roller', 'bot_shield', 'bot_boss_fat', 'bot_boss_big', 'bot_pod', 'bot_rocket'] as const;
-export type BotId = Exclude<(typeof ROBOT_PROP_IDS)[number], 'bot_pod' | 'bot_rocket'>;
-export type PropId = (typeof CITY_PROP_IDS)[number] | (typeof MARS_PROP_IDS)[number] | (typeof ROBOT_PROP_IDS)[number] | (typeof LANDMARK_PROP_IDS)[number] | (typeof BOOM_PROP_IDS)[number] | (typeof VENUE_PROP_IDS)[number] | (typeof SMASH_PROP_IDS)[number];
+/** What came back on your boots. The same machinery as the robots moves them. */
+export const FUNGUS_PROP_IDS = ['fun_shambler', 'fun_runner', 'fun_puffer', 'fun_spitter', 'fun_husk', 'fun_mother', 'fun_boss'] as const;
+export type FungusId = (typeof FUNGUS_PROP_IDS)[number];
+export const isFungus = (id: string) => id.startsWith('fun_');
+/** Anything that can be in a wave. */
+export type BotId = Exclude<(typeof ROBOT_PROP_IDS)[number], 'bot_pod' | 'bot_rocket'> | FungusId;
+export type PropId = (typeof CITY_PROP_IDS)[number] | (typeof MARS_PROP_IDS)[number] | (typeof ROBOT_PROP_IDS)[number] | FungusId | (typeof LANDMARK_PROP_IDS)[number] | (typeof BOOM_PROP_IDS)[number] | (typeof VENUE_PROP_IDS)[number] | (typeof SMASH_PROP_IDS)[number];
 
 /**
  * What each level pays per dollar of damage. Evens out how much there is to break, so a round pays about $3k in the backyard, then
@@ -91,6 +98,8 @@ export type PropId = (typeof CITY_PROP_IDS)[number] | (typeof MARS_PROP_IDS)[num
 export const LEVEL_PAY: Record<LevelId, number> = { backyard: 1, china_shop: 0.45, gas_station: 0.75, pinata_shop: 1.3, army_depot: 0.75, fireworks_factory: 0.85, everything_store: 1, museum: 0.65, aquarium: 0.48, balloon_factory: 0.6, oil_refinery: 0.55, downtown: 0.7, mars: 1 };
 /** Act two pays by how far along it is: robots are worth more than teacups, and by now you are shopping for the expensive end of the rack. */
 export const INVASION_PAY = (id: LevelId) => (id === 'downtown' ? LEVEL_PAY.downtown : 1.5 + Math.max(0, ACT_TWO.indexOf(id)) * 0.18);
+/** Act three goes on from where mars left off. */
+export const OUTBREAK_PAY = (id: LevelId) => 3.6 + Math.max(0, ACT_THREE.indexOf(id)) * 0.12;
 
 /**
  * What one copy costs. You start with a 9mm and every other gun is bought, one copy at a time: two Uzis on one gun means paying for two Uzis.

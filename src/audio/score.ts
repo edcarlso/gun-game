@@ -64,7 +64,17 @@ export interface Score {
   /** Rate in Hz of the tremolo that twang and `trem` parts go through. */ tremolo?: number;
   /** Echo for `wet` parts: [steps between repeats, how much of each repeat survives, level]. */ echo?: readonly [number, number, number];
   /** The old songs improvise from these when it gets hot. */ leads?: Triple[][];
+  /** Gone off: see `rot`. Set by it, never by hand. */ rotten?: true;
 }
+
+/**
+ * What act three does to a song: the same tune, left out in the rain. `compile` moves every note of it into the phrygian mode (what was
+ * cheerful is now looking over its shoulder), the band plays it lower, slower and slightly out of true, and something bubbles.
+ * Ask for it by name: "museum~" is a rotten "museum".
+ */
+export const rot = (s: Score): Score => ({ ...s, rotten: true, bpm: s.bpm * 0.95, swing: Math.min(0.24, (s.swing ?? 0) + (s.shuffle ? 0 : 0.08)), level: s.level * 0.96, heat: [[0, { bubble: s.beats === 3 ? 'x....o..x...' : 'x.....o...x..o..' }], ...(s.heat ?? [])] });
+/** Major and minor alike end up as 0 1 3 5 7 8 10 above the key. */
+const OFF: Record<number, number> = { 2: 1, 4: 3, 9: 8, 11: 10 };
 
 // ── reading it ──
 const SEMI: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
@@ -102,7 +112,7 @@ export function compile(s: Score): Tune {
   for (const o of order) if (!s.sections[o]) errors.push(`order names a section "${o}" that does not exist`);
   for (const [name, sec] of Object.entries(s.sections)) {
     if (!order.includes(name)) errors.push(`section "${name}" is never played`);
-    const key = sec.key ?? s.key ?? ['e', 'blues'], chords: (Chord | null)[] = [], players: Player[] = [], root = sec.key || !s.root ? 36 + ((pitch(key[0]) + 12) % 12) : pitch(s.root), begins = first.has(name);
+    const key = sec.key ?? s.key ?? ['e', 'blues'], chords: (Chord | null)[] = [], players: Player[] = [], root = sec.key || !s.root ? 36 + ((pitch(key[0]) + 12) % 12) : pitch(s.root), begins = first.has(name), home = pitch(key[0]) + 12, spoil = (n: number) => { const pc = (((n - home) % 12) + 12) % 12; return n - pc + (OFF[pc] ?? pc); };
     for (let b = 0; b < sec.bars; b++) {
       const bar = sec.chords?.length ? sec.chords[b % sec.chords.length]!.split(/\s+/).filter(Boolean) : [], free = bar.filter((x) => !x.includes(':')).length, taken = bar.reduce((a, x) => a + (+(x.split(':')[1] ?? 0)), 0); let n = 0;
       for (const x of bar) { const [c, l] = x.split(':'), len = l ? +l : (steps - taken) / free, ch = chord(c!); if (!ch) errors.push(`${name} bar ${b + 1}: no such chord "${c}"`); for (let k = 0; k < len; k++) chords.push(ch); n += len; }
@@ -141,12 +151,15 @@ export function compile(s: Score): Tune {
             }
           }
         }
+        if (s.rotten) for (const e of ev.flat()) { e.n = [...new Set(e.n.map(spoil))]; for (const x of e.bend ?? []) x[1] = spoil(x[1]); }
         for (const e of ev.flat()) for (const n of e.n) { const z = voice === 'gtr' ? gtrZone(n, !!e.mute) : zone(def, n); uses.add(z); if (begins && from <= Math.max(0.05, s.run?.heat ?? 0.35)) core.add(z); if (Math.abs(ROOT[z]! - n) > 12.1) errors.push(`${at}: ${named(n)} is ${Math.round(Math.abs(n - ROOT[z]!))} semitones from the nearest sample (${named(ROOT[z]!)}) and will sound like a toy`); }
         players.push({ voice, def, from, to, whole: kind !== 'comp', ev, part: p, gain: p.gain ?? 1, id: id++ });
       }
     });
+    // For the checker, which wants to know what the chords became.
+    if (s.rotten) chords.forEach((c, i) => { if (c) { const at = (x: number) => (spoil(x + 12) + 12) % 12, r = at(c.root); chords[i] = { ...c, root: r, bass: at(c.bass), tones: c.tones.map((x) => (at(c.root + x) - r + 12) % 12) }; } });
     const drums = ladder(sec.drums); for (const [h, k] of drums) rows(k, `${name} drums`, begins && !!players.length && h <= 0.35); for (const [, k] of sec.more ?? []) rows(k, `${name} more`, false);
-    scenes[name] = { sec, bars: sec.bars, players, chords, key, drums };
+    scenes[name] = { sec, bars: sec.bars, players, chords, key: s.rotten ? [key[0], 'phrygian'] : key, drums };
     // The old shorthand.
     if (sec.by?.includes('g')) for (const x of ['g_open_e', 'g_open_a', 'g_mute_e', 'g_mute_a'] as const) uses.add(x); if (/[bt]/.test(sec.by ?? '')) for (const x of ['bass_e', 'bass_a'] as const) uses.add(x); if (sec.by?.includes('t') || (sec.tune && sec.tuneBy !== 'lead')) for (const x of ['twang_e', 'twang_b', 'twang_a'] as const) uses.add(x); if (sec.organ) uses.add('organ');
   }
