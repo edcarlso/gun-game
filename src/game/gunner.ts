@@ -9,6 +9,9 @@ import type { Player } from './player';
 import type { Projectiles } from './projectiles';
 import { Beats, type Beat } from './tally';
 
+/** How far the small shot carries, and where its rays write. */
+const DUST = 14, SPECK: RayHit = { point: new THREE.Vector3(), normal: new THREE.Vector3(), dist: 0, surf: null!, body: null };
+
 interface Slot { hand: 'right' | 'left'; gun: BuiltGun; i: number; mw: MountedWeapon; ammo: number; cd: number; spin: number; burst: number; dry: number; key: string; under: boolean; /** Old Glory is on it. */ usa: boolean; /** Flamethrower only. Rounds owed for globs that cost more than one, how far it is held above the crosshair, and whether it is running. */ owed: number; rise: number; on: '' | 'lit' | 'wet' }
 /** One glob: on fire or not, how many plain ones it stands for, how late in this frame it leaves, how many degrees off the crosshair this nozzle points. */
 interface Squirt { lit: boolean; load: number; wait: number; fan: number; noz: number }
@@ -146,10 +149,10 @@ export class Gunner {
     if (rk > 4) pl.shove(Math.min(3.5, (rk - 3) * (st.auto ? 0.12 : 0.9)));
     this.heat = Math.min(1, this.heat + 0.05 + rk * 0.03); this.hooks.shot();
 
-    const spread = st.spread * (1 - aim01 * 0.65) * (1 + this.heat * 0.7) * DEG;
+    const spread = this.cone(st.spread, aim01), pat = rand(Math.PI * 2);
     this.shotHit = 0; const beat = this.beats.shot(w.time, s.mw.def.id, s.gun.weapons.length), aim = this.spraying && !s.under ? { from: cam.position.clone(), dir: this.magnet?.clone() ?? pl.aimed(new THREE.Vector3()), hose: this.hosing } : undefined;
     for (let k = 0; k < st.pellets; k++) {
-      const d = this.spreadDir(cam, spread); if (jet) { this.squirt(from, d, s, w, beat, aim, jet); continue; }
+      const d = this.spreadDir(cam, spread, st.pellets > 1 ? k : -1, st.pellets, pat); if (jet) { this.squirt(from, d, s, w, beat, aim, jet); continue; }
       if (st.projectile === 'bullet') this.hitscan(from, d, s, w, k, beat, aim);
       else {
         // Aim projectiles at whatever the crosshair is on, launched from the real muzzle.
@@ -160,6 +163,7 @@ export class Gunner {
         proj.add(st.projectile, start, v, st.splash, st.damage, true, beat, aim);
       }
     }
+    if (st.pellets > 1 && st.projectile === 'bullet') this.dust(cam, spread, s, w, beat, aim);
     if (this.shotHit) this.hooks.hit(this.shotHit > 1);
   }
   private squirt(from: THREE.Vector3, d: THREE.Vector3, s: Slot, w: World, beat: Beat | null, aim: HitInfo['aim'], q: Squirt) {
@@ -167,8 +171,22 @@ export class Gunner {
     const v = to.sub(from); if (v.dot(d) < 0.5) v.copy(d); const run = v.length(), speed = st.speed ?? JET.speed, t = (run / speed) * (1 + (JET.drag * run) / speed / 2), rise = (0.5 * JET.gravity * t * t * clamp((LOB - far) / (LOB - POINT))) / run; v.divideScalar(run);
     s.rise = s.rise < 0 ? rise : damp(s.rise, rise, 18, (60 / st.rpm) * q.load); v.y += s.rise; v.normalize().multiplyScalar(speed); w.fuel.spray(from, v, q.lit, q.load, st.damage * q.load, q.noz, beat, aim, q.wait); // what the crosshair slides off does not make it jump
   }
-  private spreadDir(cam: THREE.Camera, spread: number) {
-    const d = new THREE.Vector3(0, 0, -1), r = Math.sqrt(Math.random()) * spread, a = rand(Math.PI * 2); d.x = Math.cos(a) * Math.tan(r); d.y = Math.sin(a) * Math.tan(r); d.normalize().applyQuaternion(cam.quaternion);
+  /** Half the angle a shot can stray, in radians. The ring on the screen is drawn from this too, so what is inside it is what gets hit. */
+  cone(spread: number, aim01: number) { return spread * (1 - aim01 * 0.65) * (1 + this.heat * 0.7) * DEG; }
+  /**
+   * The small shot between the big pellets. Nine of those leave holes a teapot fits through, so this fills the ring evenly and breaks whatever is
+   * one tap from broken anyway. It does nothing at all to anything tougher, and is spent after DUST metres.
+   */
+  private dust(cam: THREE.Camera, spread: number, s: Slot, w: World, beat: Beat | null, aim: HitInfo['aim']) {
+    const st = s.mw.stats, o = this.e.camera.position, n = Math.max(16, Math.round(Math.min(120, 1100 * spread) /* wider ring, more of it */ / this.slots.filter((x) => x.mw.stats.pellets > 1 && x.ammo >= 0).length)), pat = rand(Math.PI * 2);
+    for (let k = 0; k < n; k++) {
+      const d = this.spreadDir(cam, spread, k, n, pat), h = w.raycast(o, d, Math.min(st.range, DUST), undefined, undefined, SPECK); if (!h || h.surf.kind !== 'prop') continue; const p = h.surf.prop; if (p.def.hp > 5 || p.def.bot || p.def.material === 'metal') continue;
+      if (w.damage(p, { damage: p.def.hp + 1, point: h.point.clone(), normal: h.normal.clone(), dir: d, source: 'bullet', impulse: st.impulse * 0.5, incendiary: st.incendiary, part: h.surf.part, air: w.airborne(p), aim, plain: this.plain && !s.under })) { this.beats.touch(beat, p, true); this.shotHit = Math.max(this.shotHit, p.alive ? 1 : 2); }
+    }
+  }
+  /** Somewhere in the cone. The k-th of n pellets has a place of its own in the pattern, give or take, so that no shot has a hole in it. */
+  private spreadDir(cam: THREE.Camera, spread: number, k = -1, n = 1, pat = 0) {
+    const d = new THREE.Vector3(0, 0, -1), r = Math.sqrt(k < 0 ? Math.random() : (k + Math.random()) / n) * spread, a = k < 0 ? rand(Math.PI * 2) : pat + k * 2.39996 + rand(-0.25, 0.25); d.x = Math.cos(a) * Math.tan(r); d.y = Math.sin(a) * Math.tan(r); d.normalize().applyQuaternion(cam.quaternion);
     // Bend the aim, not the pellets: a shotgun keeps its pattern.
     if (this.magnet) d.applyQuaternion(_q.setFromUnitVectors(_b.set(0, 0, -1).applyQuaternion(cam.quaternion), _a.copy(this.magnet))); return d;
   }

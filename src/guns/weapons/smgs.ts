@@ -4,7 +4,7 @@ import { BORE, BRASS, Gun, PI, STEEL, TAU, barrel, blade, engrave, notch, paint,
 const uzi: PartDef = {
   id: 'uzi', name: 'Uzi', tagline: 'Aim is a mindset.', kind: 'weapon', fits: ['rail'], weight: 1.4, size: 'handgun',
   sockets: [sock.muzzle(0.076, -0.178), sock.top(0.119, -0.05, 0.12), sock.under(0.033, -0.105, 0.06), sock.left(0.021, 0.076, -0.07, 0.07), sock.right(0.021, 0.076, -0.1, 0.05), sock.mag(-0.066, 0.004), sock.stock(0.078, 0.098)],
-  weapon: { damage: 15, rpm: 1050, auto: true, pellets: 1, spread: 2.1, range: 70, recoil: 0.75, magSize: 32, reloadTime: 1.3, reloadType: 'pistol_mag', projectile: 'bullet', impulse: 1.5, sound: 'smg', flash: 1.15, casing: 'pistol', tracer: 0xffd27a },
+  weapon: { damage: 26, rpm: 600, auto: true, pellets: 1, spread: 2.1, range: 70, recoil: 0.75, magSize: 32, reloadTime: 1.3, reloadType: 'pistol_mag', projectile: 'bullet', impulse: 1.5, sound: 'smg', flash: 1.15, casing: 'pistol', tracer: 0xffd27a },
   build(c) {
     const t = tones(c, { body: ['gunmetal', '#707a86'], furniture: ['polymer', '#2c2f36'], accent: STEEL, dark: ['gunmetal', '#3a3f48'] }), g = new Gun(c, 'uzi'), b = g.body;
     // The brick.
@@ -41,7 +41,7 @@ const uzi: PartDef = {
 const smg_mp5: PartDef = {
   id: 'smg_mp5', name: 'MP5', tagline: 'The slap adds nothing. Do it anyway.', kind: 'weapon', fits: ['rail'], weight: 2.6, size: 'longarm',
   sockets: [sock.muzzle(0.082, -0.35), sock.top(0.127, -0.02, 0.12), sock.front(0.116, -0.235, 0.12), sock.under(0.036, -0.205, 0.12), sock.left(0.0285, 0.066, -0.22, 0.08), sock.right(0.0285, 0.066, -0.22, 0.08), sock.mag(0.026, -0.092), sock.stock(0.078, 0.1)],
-  weapon: { damage: 25, rpm: 850, auto: true, pellets: 1, spread: 1.05, range: 110, recoil: 0.7, magSize: 30, reloadTime: 1.7, reloadType: 'smg_mag', projectile: 'bullet', impulse: 2, sound: 'smg', flash: 1.2, casing: 'pistol', tracer: 0xffd890 },
+  weapon: { damage: 27, rpm: 800, auto: true, pellets: 1, spread: 1.05, range: 110, recoil: 0.7, magSize: 30, reloadTime: 1.7, reloadType: 'smg_mag', projectile: 'bullet', impulse: 2, sound: 'smg', flash: 1.2, casing: 'pistol', tracer: 0xffd890 },
   build(c) {
     const t = tones(c, { body: ['gunmetal', '#59616d'], furniture: ['polymer', '#2b2e34'], accent: STEEL, dark: ['gunmetal', '#33373f'] }), g = new Gun(c, 'smg_mp5'), b = g.body;
     // Stamped receiver with the signature lengthwise ridge.
@@ -79,7 +79,7 @@ const smg_mp5: PartDef = {
 const tommy_gun: PartDef = {
   id: 'tommy_gun', name: 'Tommy Gun', tagline: 'Pairs well with a violin case and a grudge against crockery.', kind: 'weapon', fits: ['rail'], weight: 4.2, size: 'longarm',
   sockets: [sock.muzzle(0.075, -0.487), sock.top(0.1195, -0.035, 0.12), sock.front(0.0985, -0.245, 0.1), sock.under(0.049, -0.36, 0.06), sock.left(0.0205, 0.074, -0.27, 0.1), sock.right(0.0205, 0.074, -0.27, 0.1), sock.mag(0.026, -0.095), sock.stock(0.05, 0.085)],
-  weapon: { damage: 38, rpm: 820, auto: true, pellets: 1, spread: 1.5, range: 110, recoil: 0.95, magSize: 100, reloadTime: 2.2, reloadType: 'drum', projectile: 'bullet', pierce: 1, impulse: 3.2, sound: 'tommy', flash: 1.7, casing: 'pistol', tracer: 0xffd27a },
+  weapon: { damage: 44, rpm: 700, auto: true, pellets: 1, spread: 1.5, range: 110, recoil: 0.95, magSize: 100, reloadTime: 2.2, reloadType: 'drum', projectile: 'bullet', pierce: 1, impulse: 3.2, sound: 'tommy', flash: 1.7, casing: 'pistol', tracer: 0xffd27a },
   build(c) {
     const t = tones(c, { body: ['gunmetal', '#3c4759'], furniture: wood('#6e3418'), accent: BRASS, dark: ['gunmetal', '#2b323e'] }), g = new Gun(c, 'tommy_gun'), b = g.body, Y = 0.075;
     // Long milled receiver with the raked tail and actuator slot.

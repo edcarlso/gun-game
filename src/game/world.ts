@@ -98,6 +98,7 @@ export class World implements LevelBuilder {
   /** Set before build. */ act: Act = 1; climb: LevelDef['climb'];
   /** Where the player may go; set before build. */ bounds: { min: V3; max: V3 } = { min: [-40, 0, -40], max: [40, 20, 40] }; readonly solids: ColliderSpec[] = []; private _mech: Mech | null = null; private _foe: Hostile | null = null; private _spores: Spores | null = null; private _fuel: Fuel | null = null;
   phys = new RAPIER.World({ x: 0, y: -12, z: 0 });
+  /** LevelDef.fuse. */ fuse?: number;
   props = new Map<number, PropImpl>(); total = 0; destroyed = 0; ready = false;
   private uid = 1; private surf = new Map<number, Surface>(); private pools = new Map<string, Pool>();
   private debrisList: Debris[] = []; private timers: { t: number; fn: () => void }[] = []; private ticks: ((dt: number, t: number) => void)[] = [];
@@ -379,7 +380,9 @@ export class World implements LevelBuilder {
         const dir = q.center.clone().sub(p); dir.y += 0.35 * o.radius * 0.3; dir.normalize();
         const far = o.core !== undefined && !!q.bot?.d.plate && d >= o.radius * o.core; if (far && !o.core) return; // splinters
         if (!q.def.fixed) this.push(q, dir.clone().multiplyScalar(o.force * f * clamp(Math.sqrt(10 / Math.max(0.1, q.mass)), 0.06, 1.5) * q.mass));
-        this.damage(q, { damage: o.damage * f, source: 'blast', point: p, dir, impulse: 0, incendiary: o.style === 'fuel' || o.style === 'nuke', foe: !!o.hurt && !q.bot, gun: o.gun, far });
+        // Dented, and above the 45% where it would catch fire and go off by itself after all.
+        const held = this.fuse !== undefined && !o.gun && !o.hurt && !!q.def.explosive && d > this.fuse, hurts = held ? Math.min(o.damage * f, Math.max(0, q.hp - q.def.hp * 0.5)) : o.damage * f; if (held && !hurts) return;
+        this.damage(q, { damage: hurts, source: 'blast', point: p, dir, impulse: 0, incendiary: !held && (o.style === 'fuel' || o.style === 'nuke'), foe: !!o.hurt && !q.bot, gun: o.gun, far });
       });
     }
     for (const q of this.haunted) if (q !== o.by) for (const z of q.zones) if (z.def.ghost && z.alive && !z.shut) {

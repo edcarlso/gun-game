@@ -42,7 +42,7 @@ export type GunSound =
 
 export interface WeaponStats {
   damage: number;          // per pellet / direct hit. 9mm = 20, beer bottle hp = 1, barrel = 60, car = 400, tank = 2500
-  rpm: number;
+  /** For automatics the real gun's cyclic rate; for the rest, how fast a finger may go. */ rpm: number;
   auto: boolean;
   burst?: number;
   pellets: number;         // projectiles per shot
@@ -573,6 +573,7 @@ export interface LevelDef {
   /** CSS background for the menu card. */
   poster: string; accent: string;
   build(b: LevelBuilder): void;
+  /** Metres between two explosive things over which one no longer sets off the other: it is only dented. Left out: everything in the blast goes. The player's own bangs are never held back. */ fuse?: number;
   /** Downtown (act one) and mars carry their own. Every other place gets its robots from levels/invasion.ts in act two; act three is all in levels/outbreak.ts. */
   invasion?: InvasionDef;
 }
@@ -620,7 +621,7 @@ export interface HudState {
   timeLeft: number | null;                              // seconds, null in free mode
   destruction: number;                                  // 0..1
   cash: number; aim01: number; overlay: 'none' | 'scope' | 'telescope';
-  spread: number;                                       // crosshair gap, px-ish 0..60
+  spread: number;                                       // crosshair gap, px-ish 0..60; for a shotgun the radius of its pattern, in real px
   onTarget: boolean;
   fps: number;
   /** Null unless robots are about. In downtown it stays null until they are. */
