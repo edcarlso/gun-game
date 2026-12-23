@@ -4,6 +4,7 @@ export const RELEASES: Release[] = [
   { v: '2.8', title: 'MIND THE CIRCLE', items: [
     ['Shotguns', 'Wider, and with no holes in the pattern. Up close, if it is china and it is in the circle, it is gone.'],
     ['Last Chance Gas', 'One bullet no longer does the whole place. Each pile now wants a shot of its own. There are plenty.'],
+    ['Fire rates', 'Every automatic now fires as fast as the real one. The Uzi slowed down and hits harder. The minigun sped up, as if it needed to.'],
     ['The gunsmith', 'On a computer every kind of part fits on the screen, so nothing hides past the edge.'],
   ] },
   { v: '2.7', title: 'LESS READING, MORE GUNS', items: [

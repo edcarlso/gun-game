@@ -42,7 +42,7 @@ export type GunSound =
 
 export interface WeaponStats {
   damage: number;          // per pellet / direct hit. 9mm = 20, beer bottle hp = 1, barrel = 60, car = 400, tank = 2500
-  rpm: number;
+  /** For automatics the real gun's cyclic rate; for the rest, how fast a finger may go. */ rpm: number;
   auto: boolean;
   burst?: number;
   pellets: number;         // projectiles per shot

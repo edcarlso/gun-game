@@ -64,7 +64,7 @@ const shotgun_db: PartDef = {
 const shotgun_auto: PartDef = {
   id: 'shotgun_auto', name: 'AA-12 Auto Shotgun', tagline: 'Thirty-two arguments, one very long sentence.', kind: 'weapon', fits: ['rail'], weight: 5.2, size: 'longarm',
   sockets: [sock.muzzle(0.074, -0.605), sock.top(0.1435, -0.06, 0.16), sock.front(0.1155, -0.35, 0.1), sock.under(0.024, -0.33, 0.12), sock.left(0.0285, 0.076, -0.29, 0.16), sock.right(0.0285, 0.076, -0.33, 0.12), sock.mag(0.016, -0.128), sock.stock(0.07, 0.13)],
-  weapon: { damage: 24, rpm: 320, auto: true, pellets: 9, spread: 4.4, range: 60, recoil: 2.3, magSize: 32, reloadTime: 2.4, reloadType: 'drum', projectile: 'bullet', impulse: 4.4, sound: 'shotgun', flash: 2.8, casing: 'shell', tracer: 0xffc46a },
+  weapon: { damage: 26, rpm: 300, auto: true, pellets: 9, spread: 4.4, range: 60, recoil: 2.3, magSize: 32, reloadTime: 2.4, reloadType: 'drum', projectile: 'bullet', impulse: 4.4, sound: 'shotgun', flash: 2.8, casing: 'shell', tracer: 0xffc46a },
   build(c) {
     const t = tones(c, { body: ['polymer', '#3b3f45'], furniture: ['polymer', '#5a604a'], accent: STEEL, dark: ['polymer', '#212327'] }), g = new Gun(c, 'shotgun_auto'), b = g.body, Y = 0.074;
     // A brick with opinions: slab-sided clamshell receiver.
