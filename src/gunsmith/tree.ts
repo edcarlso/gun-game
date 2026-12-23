@@ -1,5 +1,6 @@
 import { WEAPON_IDS, type PartId } from '../core/catalog';
 import type { GunBuild, GunNode, PartDef, SocketDef } from '../core/types';
+import { bite } from '../core/jet';
 import { heft, kilos, loadOf } from '../core/heft';
 import { getPart } from '../guns';
 
@@ -55,7 +56,7 @@ export function tally(b: GunBuild, stats: readonly { def: PartDef; stats: NonNul
   let kg = 0, sps = 0, dmg = 0, noise = 0, menace = 0;
   walk(b.tree, (n) => { kg += kilos([getPart(n.part).weight]); });
   for (const w of stats) {
-    const s = w.stats, hit = s.damage * s.pellets + (s.splash?.damage ?? 0), r = s.rpm / 60;
+    const s = w.stats, hit = bite(s), r = s.rpm / 60;
     sps += r; if (!w.def.underslung) dmg += hit; noise += (Math.min(r, 12) * 0.6 + s.recoil * 2.2 + s.flash * 1.5) * w.loudness; menace += Math.sqrt(hit) * 0.32 + r * 0.5 + (s.auto ? 5 : 1) + (s.splash ? 14 : 0) + (s.incendiary ? 6 : 0);
   }
   return { guns: stats.length, sps, dmg, kg, legal: 1 - Math.exp(-Math.max(0, menace - 2.2) / 70), noise: 1 - Math.exp(-noise / 60) };

@@ -28,6 +28,8 @@ export class Act {
   sideOf(h: Who): Hand { return h === 'm' ? this.main : this.off; }
   sign(h: Who) { return h === 'm' ? this.m : -this.m; }
   loaded(t: number) { const i = this.w.i; this.tl.cue(t, () => this.load(i)); }
+  /** The empty tank goes, and takes its picture along if it really went. Otherwise the picture falls where `fling` sends it, and clatters. */
+  tossed(t: number, old: PropTrack, land = 0.5) { const i = this.w.i; let gone = false; this.tl.cue(t, () => { gone = !!this.tl.tossed?.(i); if (gone) this.hide(old, t); }); this.tl.cue(t + land, () => { if (!gone) this.tl.play('clank', { gain: 0.7, pitch: 0.7 }); }); }
   sfx(t: number, n: SfxName, o?: PlayOpts) { this.tl.sfx(t, n, o); return this; }
 
   // ── gun ──

@@ -42,7 +42,7 @@ export class Hostile {
       const h = w.raycast(b.p, _d, len + 0.05, undefined, SOLID | GROUP.LIGHT), t = this.grazes(b.p, _d, len, REACH + 0.05 * b.size);
       if (t >= 0 && (!h || t < h.dist)) { b.on = false; w.hurt(b.dmg, b.p.clone().addScaledVector(_d, -2)); w.fx.burst(b.p.addScaledVector(_d, t - 0.5), 'sparks', 5, 0.6); this.im.setMatrixAt(i, ZERO); continue; }
       if (h) {
-        b.on = false; const m = h.surf.kind === 'prop' ? h.surf.prop.def.material : h.surf.kind === 'static' ? h.surf.material : 'metal'; w.fx.impact(h.point, h.normal, m, 0.7); w.fx.light(h.point, 0x9dff7a, 2, 4, 0.08); w.audio.play('zap', { pos: h.point, gain: 0.16, pitch: rand(1.3, 1.8) });
+        b.on = false; w.spark(h.point, 0.6); const m = h.surf.kind === 'prop' ? h.surf.prop.def.material : h.surf.kind === 'static' ? h.surf.material : 'metal'; w.fx.impact(h.point, h.normal, m, 0.7); w.fx.light(h.point, 0x9dff7a, 2, 4, 0.08); w.audio.play('zap', { pos: h.point, gain: 0.16, pitch: rand(1.3, 1.8) });
         if (h.surf.kind === 'prop') { const q = h.surf.prop; w.push(q, _t.copy(_d).multiplyScalar(Math.min(6, q.mass * 3)), h.point); w.damage(q, { damage: 12 + b.dmg, point: h.point, normal: h.normal, dir: _d.clone(), source: 'bullet', foe: true }); } this.im.setMatrixAt(i, ZERO); continue;
       }
       b.p.addScaledVector(_d, len); if (b.life <= 0) b.on = false; this.im.setMatrixAt(i, b.on ? _m.compose(b.p, _q.setFromUnitVectors(Z, _d), _s.setScalar(b.size)) : ZERO); this.im.setColorAt(i, b.color); if (b.on) top = i + 1;

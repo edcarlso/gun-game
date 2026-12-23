@@ -111,7 +111,8 @@ const mk19: PartDef = {
 const flamethrower: PartDef = {
   id: 'flamethrower', name: 'M2 Flamethrower', tagline: 'Medium rare is not on the menu.', kind: 'weapon', fits: ['rail'], weight: 7, size: 'heavy',
   sockets: [sock.top(0.137, -0.14, 0.18), sock.front(0.137, -0.42, 0.14), sock.left(0.0275, 0.09, -0.52, 0.1), sock.right(0.0275, 0.09, -0.52, 0.1), sock.under(0.062, -0.545, 0.08), sock.stock(0.07, 0.07)],
-  weapon: { damage: 16, rpm: 1100, auto: true, pellets: 1, spread: 4.5, range: 16, recoil: 0.28, magSize: 260, reloadTime: 2.8, reloadType: 'fuel', projectile: 'flame', speed: 27, impulse: 0.6, sound: 'flame', flash: 0.8, casing: 'none', tracer: 0xff8a2a, incendiary: true },
+  weapon: { damage: 6, rpm: 1200, auto: true, pellets: 1, spread: 1.2, range: 30, recoil: 0.2, magSize: 160, reloadTime: 2.6, reloadType: 'fuel', projectile: 'flame', speed: 34, impulse: 0.4, sound: 'flame', flash: 0.8, casing: 'none', tracer: 0xff8a2a, incendiary: true },
+  perk: 'Goes on burning after you have lost interest. Alt sprays it unlit. Somebody has to bring the spark.',
   build(c) {
     const t = tones(c, { body: ['paint', '#5d6a3c'], furniture: ['polymer', '#26282c'], accent: BRASS, dark: ['gunmetal', '#34393f'] }), g = new Gun(c, 'flamethrower'), b = g.body, Y = 0.09;
     // The wand: fuel pipe in a vented heat shield, igniter head.

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { WeaponId } from '../core/catalog';
+import { bite } from '../core/jet';
 import { forSale } from '../core/shop';
 import type { BuiltGun, GunBuild, SaveData } from '../core/types';
 import { buildGun, getPart } from '../guns';
@@ -57,7 +58,7 @@ function draw(root: THREE.Object3D): string {
 }
 function measure(g: BuiltGun): GunStats {
   const s: GunStats = { hurt: 0, speed: 0, mag: 0, kick: 0, kg: g.kg, barrels: g.weapons.length };
-  for (const w of g.weapons) { const t = w.stats; s.hurt += t.damage * t.pellets + (t.splash?.damage ?? 0); s.speed += t.rpm; s.mag += t.magSize; s.kick += t.recoil; } return s;
+  for (const w of g.weapons) { const t = w.stats; s.hurt += bite(t); s.speed += t.rpm; s.mag += t.magSize; s.kick += t.recoil; } return s;
 }
 
 const cache = new Map<string, GunCard>(), jobs: { key: string; build: GunBuild; cbs: ((c: GunCard) => void)[] }[] = [];

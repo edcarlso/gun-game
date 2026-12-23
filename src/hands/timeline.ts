@@ -66,6 +66,7 @@ export class Timeline {
   /** Turns about the trigger finger, per gun. The holding hand stays put. */
   twirl: Record<Hand, Scalar | null> = { right: null, left: null };
   rig: RigTrack[] = []; props: PropTrack[] = []; bumps: Bump[] = []; readonly touched = new Set<WInfo>();
+  /** An empty fuel tank has left the hand: weapon index in, true if it is out in the world now. Asked once per weapon, see ViewModel. */ tossed: ((i: number) => boolean) | null = null;
   /** Run when the timeline ends for any reason. */
   readonly undo: (() => void)[] = [];
   private cues: { t: number; fn: () => void }[] = []; private next = 0;

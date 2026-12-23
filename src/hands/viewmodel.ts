@@ -90,10 +90,12 @@ export class ViewModel implements ViewModelApi {
   private finish() {
     const l = this.loaded, d = this.done, rest = [...this.pending], clean = this.tl!.kind === 'draw'; if (!clean) this.hold(12); this.drop_(); if (l) for (const i of rest) l(i); d?.();
   }
-  reload(weapons: number[], speed: number, loaded: (i: number) => void, done: () => void) {
+  reload(weapons: number[], speed: number, loaded: (i: number) => void, done: () => void, tossed?: (i: number) => boolean) {
     const infos = this.infos(); if (!infos[0]) { weapons.forEach(loaded); done(); return ''; }
     if (this.tl) { this.hold(); this.drop_(); } this.resetObject(); this.pending = new Set(weapons); this.loaded = loaded; this.done = done;
-    const tl = buildReload(this.stage, infos, weapons, Math.max(0.2, speed), (i) => { if (this.pending.delete(i)) this.loaded?.(i); }); this.start(tl); return tl.name;
+    // Two hands throw at once but are one weapon: asked once, answered twice. A style that forgets to throw does it when the new one is in.
+    const gone = new Map<number, boolean>(), toss = (i: number) => { let r = gone.get(i); if (r === undefined) gone.set(i, (r = tossed?.(i) ?? false)); return r; };
+    const tl = buildReload(this.stage, infos, weapons, Math.max(0.2, speed), (i) => { if (!this.pending.delete(i)) return; if (infos[0]!.gun.weapons[i]?.stats.reloadType === 'fuel') toss(i); this.loaded?.(i); }); tl.tossed = toss; this.start(tl); return tl.name;
   }
   rack(kind: 'pump' | 'bolt' | 'lever', duration: number) {
     if (this.busy) return; if (this.tl) this.drop_(); this.start(buildRack(this.stage, this.infos(), kind, duration, this.lastKick));

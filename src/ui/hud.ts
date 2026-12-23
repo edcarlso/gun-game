@@ -108,10 +108,11 @@ export function createHud(game: GameApi) {
     if (age < 2000) return; // the level's own banner goes first, in the same spot
     const a = s.ammo[0], touch = game.input.touch;
     if (!seen('basics')) { if (touch) tell('basics', 7000, [['LEFT'], 'drag to walk'], [['RIGHT'], 'drag to look']); else tell('basics', 8000, [['W', 'A', 'S', 'D'], 'walk'], [['LMB'], 'shoot'], [['RMB'], 'aim']); return; }
-    if (touch) { if (game.save.builds.length > 1 && !seen('swap')) tell('swap', 6000, [['SWAP'], 'tap for all your guns, hold for the last one']); return; }
+    if (touch) { if (s.ammo.some((x) => x.altKind === 'wet') && !seen('wet')) { tell('wet', 6000, [['WET'], 'wet it down first'], [['FIRE'], 'then this']); return; } if (game.save.builds.length > 1 && !seen('swap')) tell('swap', 6000, [['SWAP'], 'tap for all your guns, hold for the last one']); return; }
     if (a && a.cur === 0 && !s.reloading && !seen('reload')) { tell('reload', 4000, [['R'], 'reload']); return; }
     if (game.save.builds.length > 1 && !seen('swap')) { tell('swap', 6000, [['TAB'], 'all your guns'], [['Q', 'E'], 'next one']); return; }
-    if (s.ammo.some((x) => x.alt) && !seen('alt')) { tell('alt', 7000, [['T'], 'or'], [['MMB'], 'fire the grenade launcher']); return; }
+    if (s.ammo.some((x) => x.altKind === 'wet') && !seen('wet')) { tell('wet', 7000, [['T'], 'or'], [['MMB'], 'wet it down first']); return; }
+    if (s.ammo.some((x) => x.altKind === 'boom') && !seen('alt')) { tell('alt', 7000, [['T'], 'or'], [['MMB'], 'fire the grenade launcher']); return; }
     if (age > 20000 && !seen('stance')) { tell('stance', 6000, [['V'], 'hold it differently']); return; }
     if (age > 38000 && !seen('flourish')) { tell('flourish', 5000, [['F'], 'show off']); return; }
     if (age > 55000 && s.cash >= 300 && !seen('smith')) tell('smith', 6000, [['G'], 'gunsmith: attach things to things']);

@@ -31,7 +31,7 @@ export type FinishId =
 /** One entry in the player's armoury. */
 export interface GunBuild { id: string; name: string; tree: GunNode; finish: FinishId; stance: StanceId | 'auto'; custom?: boolean }
 
-export type ProjectileKind = 'bullet' | 'rocket' | 'grenade' | 'flame' | 'firework' /* fireworks props only */ | 'nuke' /* Davy Crockett: slow arc, ends in a mushroom cloud */;
+export type ProjectileKind = 'bullet' | 'rocket' | 'grenade' | 'flame' /* the flamethrower: liquid, flown by game/fuel.ts */ | 'tank' /* its empty one, thrown */ | 'firework' /* fireworks props only */ | 'nuke' /* Davy Crockett: slow arc, ends in a mushroom cloud */;
 export type ReloadType =
   | 'pistol_mag' | 'rifle_mag' | 'smg_mag' | 'bolt' | 'revolver' | 'shells' | 'break' | 'lever' | 'belt' | 'drum'
   | 'rocket' | 'grenade_cyl' | 'fuel';
@@ -195,7 +195,8 @@ export interface ViewModelApi {
    * Run a crazy reload over `weapons` (indices into gun.weapons that need ammo). In akimbo both guns reload together.
    * `loaded(i)` fires at the moment weapon i is full; `done()` at the end. Returns the style name to announce, e.g. "HEAT RELOAD".
    */
-  reload(weapons: number[], speed: number, loaded: (i: number) => void, done: () => void): string;
+  /** `tossed(i)`: he has just let go of weapon i's empty fuel tank, always before `loaded(i)`, never after a cancel. True means it is out in the world now, so the picture of it in the hands goes. */
+  reload(weapons: number[], speed: number, loaded: (i: number) => void, done: () => void, tossed?: (i: number) => boolean): string;
   /** Per-shot work such as racking a pump or bolt between shots is visual only. */
   rack(kind: 'pump' | 'bolt' | 'lever', duration: number): void;
   cancel(): void;
@@ -209,6 +210,8 @@ export type BurstKind =
   | 'sparks' | 'confetti' | 'candy' | 'feathers' | 'coins' | 'cash' | 'bubbles' | 'water' | 'foam' | 'popcorn' | 'gumballs' | 'juice' | 'paint'
   | 'cake' | 'paper' | 'dust' | 'steam' | 'embers' | 'toast' | 'soda' | 'spores' /* glowing dust that hangs about */ | 'goo' /* wet, violet and ochre */ | 'soil' /* clods coming up out of the ground */;
 export interface FxHandle { stop(): void; move?(p: THREE.Vector3): void }
+/** `r` metres, on fire or only wet, and how much time it has left: 1 fresh, 0 gone. */
+export interface PuddleFx { set(r: number, lit: boolean, left: number): void; stop(): void }
 export interface ShatterOpts {
   center: THREE.Vector3; size: THREE.Vector3; quat?: THREE.Quaternion;
   material: MaterialKind; colors: number[]; count?: number;
@@ -227,8 +230,14 @@ export interface FxApi {
   burst(p: THREE.Vector3, kind: BurstKind, count: number, power?: number, dir?: THREE.Vector3): void;
   flame(p: THREE.Vector3, vel: THREE.Vector3, size: number): void;        // one flamethrower/fire puff
   smoke(p: THREE.Vector3, vel: THREE.Vector3, size: number, color?: number, life?: number): void;
-  fire(p: THREE.Vector3, size: number): FxHandle;                          // looping fire
+  fire(p: THREE.Vector3, size: number, o?: { clean?: boolean /* no black smoke: burning fuel, in front of his nose */ }): FxHandle; // looping fire
   jet(p: THREE.Vector3, dir: THREE.Vector3, kind: 'water' | 'gas' | 'foam' | 'sparks', duration: number): FxHandle;
+  // The flamethrower. `lit` false is the same liquid without the fire: dark, glossy, never glowing.
+  /** One joint of the rope, from `a` (nearer the nozzle) to `b`, which has flown `out` metres. Call it for every joint every frame, before update; nothing is kept. `load`: 1 one gun, 2 as much as two. */
+  rope(a: THREE.Vector3, b: THREE.Vector3, out: number, lit: boolean, load: number): void;
+  /** The igniter and the light it throws. Every frame the trigger is held; `p` and `dir` in the viewmodel scene, as for muzzleFlash. */ nozzle(p: THREE.Vector3, dir: THREE.Vector3, lit: boolean): void;
+  /** A glob lands. */ splat(p: THREE.Vector3, n: THREE.Vector3, lit: boolean): void;
+  /** What it leaves on the floor. Not WorldApi.puddle, which is the fungus's and bites. */ puddle(p: THREE.Vector3, r: number, lit: boolean): PuddleFx;
   /** Persistent laser line; call every frame per slot. */
   laser(slot: number, from: THREE.Vector3, to: THREE.Vector3, color: number, on: boolean): void;
   /** Scene light flash (pooled). */
@@ -250,11 +259,13 @@ export type SfxName =
   | 'laser' /* a robot's pistol */ | 'laser_big' /* boss gun or shotgun spread */ | 'bot_talk' /* bleepy "there he is" */ | 'bot_step' /* small metal foot */ | 'bot_stomp' /* huge metal foot */ | 'bot_hurt' /* servo yelp */ | 'bot_die' /* powering down */ | 'bot_swipe' /* claws through air */ | 'bot_beep' /* roller about to go */ | 'bot_arm' /* charging up, telegraph for anything big */ | 'rocket_warn' /* lock-on tone */ | 'pod_fall' | 'pod_land' | 'invasion_siren' | 'player_hurt' | 'heartbeat' | 'scrapped'
   // fungus
   | 'fun_talk' /* wet gurgle: "there he is" */ | 'fun_hurt' | 'fun_die' /* deflating */ | 'fun_step' /* squelch */ | 'fun_swipe' /* wet whoosh, telegraph for a slap */ | 'fun_rise' /* ground cracking under something that is coming up, 1.5 s */ | 'fun_out' /* it is out: earth and a pop */ | 'fun_sink' | 'fun_swell' /* about to burst, 1 s, rising */ | 'fun_burst' | 'fun_spit' /* lobbed something */ | 'fun_splat' /* it landed */ | 'fun_heal' /* mycelium pumping */ | 'fun_roar' /* boss */ | 'fun_leap' /* wound up and gone: a wet spring */ | 'fun_rumble' /* the boss is about to do something, 2 s, rising */ | 'fun_bulb' /* the big glowing bulb gives out: pop, then a long wheeze */ | 'weak_hit' /* bullet in the soft spot */ | 'weak_kill' /* and that was that */
+  // flamethrower
+  | 'flame_start' /* igniter tick, fwoomp */ | 'flame_stop' /* gulp, drip */ | 'fuel_catch' /* something wet goes up: soft deep whump, pitch by size */ | 'tank_off' /* thread, gas sigh */ | 'short_out' /* a robot too hot to think */
   // gun foley
   | 'mag_out' | 'mag_in' | 'mag_drop' | 'slide_back' | 'slide_release' | 'bolt_open' | 'bolt_close' | 'bolt22_open' | 'bolt22_close' | 'pump' | 'shell_in' | 'cylinder_open' | 'cylinder_close' | 'cylinder_spin' | 'break_open' | 'break_close' | 'lever_cock' | 'belt_rattle' | 'cover_open' | 'cover_slam' | 'rocket_in' | 'charge_up' | 'dry_fire' | 'whoosh' | 'slap' | 'casing' | 'toast_pop' | 'twirl' | 'servo'
   // ui
   | 'ui_click' | 'ui_back' | 'ui_attach' | 'ui_detach' | 'ui_unlock' | 'ui_star' | 'ui_fanfare' | 'hitmarker' | 'cash' | 'combo_up' | 'tick' | 'footstep' | 'land';
-export type LoopName = 'fire' | 'flame' | 'minigun_spin' | 'chainsaw' | 'hum' | 'rocket_fly' | 'gas_leak' | 'saw' /* bot_saw's blade */ | 'fun_hum' /* the mother breathing through her mask */ | 'gau8' /* the BRRRT itself: ripping ~65 Hz growl. stop() releases into a long rolling echo tail */;
+export type LoopName = 'fire' | 'flame' | 'fuel_wet' /* the same hose, unlit: hiss, no roar */ | 'minigun_spin' | 'chainsaw' | 'hum' | 'rocket_fly' | 'gas_leak' | 'saw' /* bot_saw's blade */ | 'fun_hum' /* the mother breathing through her mask */ | 'gau8' /* the BRRRT itself: ripping ~65 Hz growl. stop() releases into a long rolling echo tail */;
 export interface PlayOpts { pos?: THREE.Vector3; gain?: number; pitch?: number; delay?: number }
 export interface LoopHandle { set(o: { gain?: number; pitch?: number; pos?: THREE.Vector3 }): void; stop(): void }
 export interface AudioApi {
@@ -293,6 +304,7 @@ export interface HitInfo {
   /** It was up in the air already when the shot came, and not because of him. Asked before the shot shoves it, see World.airborne. */ air?: boolean;
   /** Where the crosshair was when something that sprays fired this. A round that finds a plated thing's soft spot by luck counts as a hit on the plate. Left out: every hit counts for what it hit. `hose`: a minigun or worse, which also has to stay on it for a moment. */ aim?: { from: THREE.Vector3; dir: THREE.Vector3; hose?: boolean };
   /** One ordinary gun, one round per pull or small ones only: plate has no quarrel with it. Set by Gunner. */ plain?: boolean;
+  /** Out of the flamethrower: a glob arriving, or what has stuck (coat, puddle, a wet thing catching). Source stays 'fire'. Never with `plain`, which would get it past plate. */ fuel?: 'jet' | 'burn';
   /** The thing itself, and it is about to go off: plate leaves the sums to the blast. */ shell?: boolean;
   /** A blast of his that went off too far away to finish anything plated. Set by World.explode. */ far?: boolean;
 }
@@ -573,16 +585,18 @@ export interface SaveData {
 export interface InputState {
   moveX: number; moveY: number;          // -1..1, +y = forward
   lookX: number; lookY: number;          // radians since last consume
-  fire: boolean; alt: boolean /* under-barrel launcher */; aim: boolean; sprint: boolean;
+  fire: boolean; alt: boolean /* under-barrel launcher, or fuel without the fire: see AltKind */; aim: boolean; sprint: boolean;
   /** Edge-triggered actions, drained each frame. */
   queue: InputAction[];
   touch: boolean;                        // last used input was touch
 }
 export type InputAction = 'reload' | 'next' | 'prev' | 'stance' | 'flourish' | 'firegroup' | 'pause' | 'gunsmith' | 'guns' /* open the rack */ | 'last' /* back to the previous gun */ | { slot: number };
 
+/** What ALT does: the launcher under the barrel, or the flamethrower unlit. Who gets it: altOf in core/jet.ts. */
+export type AltKind = 'boom' | 'wet';
 export interface HudState {
   gunName: string; stanceName: string; mode: GameMode; levelName: string;
-  ammo: { name: string; cur: number; max: number; alt: boolean /* fires on ALT */ }[];  // one per mounted weapon (akimbo merged)
+  ammo: { name: string; cur: number; max: number; alt: boolean /* fires on ALT and on nothing else */; altKind?: AltKind /* what ALT does with it, if anything. 'wet' fires on the main trigger too, so `alt` stays false */ }[];  // one per mounted weapon (akimbo merged)
   reloading: boolean; fireGroup: FireGroup;
   score: number; combo: number; comboT: number;        // comboT 1..0 time left
   timeLeft: number | null;                              // seconds, null in free mode

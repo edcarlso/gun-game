@@ -1,16 +1,19 @@
 import * as THREE from 'three';
 import type { Engine } from '../core/engine';
-import type { AudioApi, BuiltGun, FireGroup, FxApi, HitInfo, LoopHandle, MountedWeapon, ViewModelApi } from '../core/types';
-import { clamp, DEG, rand } from '../core/math';
+import type { AltKind, AudioApi, BuiltGun, FireGroup, FxApi, HitInfo, LoopHandle, MountedWeapon, ViewModelApi } from '../core/types';
+import { altOf, JET } from '../core/jet';
+import { clamp, damp, DEG, rand } from '../core/math';
 import { carries, GLORY } from '../guns/perks';
 import type { Debris, PropImpl, RayHit, World } from './world';
 import type { Player } from './player';
 import type { Projectiles } from './projectiles';
 import { Beats, type Beat } from './tally';
 
-interface Slot { hand: 'right' | 'left'; gun: BuiltGun; i: number; mw: MountedWeapon; ammo: number; cd: number; spin: number; burst: number; dry: number; key: string; under: boolean; /** Old Glory is on it. */ usa: boolean }
+interface Slot { hand: 'right' | 'left'; gun: BuiltGun; i: number; mw: MountedWeapon; ammo: number; cd: number; spin: number; burst: number; dry: number; key: string; under: boolean; /** Old Glory is on it. */ usa: boolean; /** Flamethrower only. Rounds owed for globs that cost more than one, how far it is held above the crosshair, and whether it is running. */ owed: number; rise: number; on: '' | 'lit' | 'wet' }
+/** One glob: on fire or not, how many plain ones it stands for, how late in this frame it leaves, how many degrees off the crosshair this nozzle points. */
+interface Squirt { lit: boolean; load: number; wait: number; fan: number; noz: number }
 export interface GunnerHooks { hit(kill: boolean): void; shot(): void; style(name: string): void }
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 
 /** More rounds a minute than this, all barrels together, and it is spraying: soft spots then want the crosshair on them, not just a stray round. One gun with one shot per pull never is. */
 const SPRAY = 300;
@@ -18,6 +21,10 @@ const SPRAY = 300;
 const HOSE = 1200;
 /** One gun fired one pull at a time, and no more than this in the pull: plate lets it be. That is everything up to a hunting rifle; an elephant gun has to aim like the rest. */
 const PLAIN = 350, /** Nor with one gun whose rounds are no bigger than a pistol's, however many there are: an Uzi. */ SMALL = 20;
+/** The jet goes where he points up to here, and further out less and less: from the second one on he has to lob it. Metres. */
+const POINT = 12, LOB = 20, /** Between bolted-on nozzles, degrees: a wall, not a thicker rope. */ FAN = 4;
+/** The empty tank: thrown this fast, forward and up, with less than this in it, and so many at once. Anything fuller only gets put down. */
+const THROW = 11, LOFT = 4, EMPTY = 0.25, TANKS = 2;
 /** Something heavy stops climbing here, radians. */
 const CEILING = 0.12;
 
@@ -26,7 +33,7 @@ export class Gunner {
   slots: Slot[] = []; group: FireGroup = 'all'; heat = 0; reloading = false;
   private prev = false; private prevAlt = false; private spinLoop: LoopHandle | null = null; private flameLoop: LoopHandle | null = null; private brrtLoop: LoopHandle | null = null; private turn: 'right' | 'left' = 'right'; private reloadToken = 0; private idle = 0; private spent = 0;
   /** Rounds left in guns that are put away. Swapping is not a reload. */
-  private stash = new Map<string, number>(); private shotHit = 0; /** Shots under the flag, which decides whose turn it is. */ private stripe = 0;
+  private stash = new Map<string, number>(); /** What ALT does on this build. */ private alt: AltKind | undefined; private wetLoop: LoopHandle | null = null; private at: { w: World; pl: Player; proj: Projectiles } | null = null; private tanks = 0; /** Guns whose tank is gone and whose new one is not in yet: put away halfway, there is nothing left to throw. */ private readonly bare = new Set<string>(); private shotHit = 0; /** Shots under the flag, which decides whose turn it is. */ private stripe = 0;
   /** How well he is doing with it. */ readonly beats = new Beats(); /** Times the upward kick of the camera: core/heft.ts, set by Game with the gun. */ heft = 1; private spraying = false; private hosing = false; private plain = false;
   constructor(private e: Engine, private fx: FxApi, private audio: AudioApi, private vm: ViewModelApi, private hooks: GunnerHooks) {}
 
@@ -34,12 +41,13 @@ export class Gunner {
     this.stopLoops(); this.reloading = false; this.reloadToken++; this.idle = this.spent = 0; for (const s of this.slots) this.stash.set(s.key, s.ammo);
     this.slots = (left ? [['right', right], ['left', left]] as const : [['right', right]] as const).flatMap(([hand, gun]) => gun.weapons.map((mw, i): Slot => {
       const key = `${gun.build.id}|${hand}|${mw.path}|${mw.def.id}`, ammo = Math.min(this.stash.get(key) ?? mw.stats.magSize, mw.stats.magSize);
-      gun.setAmmo(i, ammo); gun.setSpin(i, 0); return { hand, gun, i, mw, ammo, cd: 0, spin: 0, burst: 0, dry: 0, key, under: i > 0 && !!mw.def.underslung, usa: carries(gun.build.tree, 'flag_usa') };
+      gun.setAmmo(i, ammo); gun.setSpin(i, 0); return { hand, gun, i, mw, ammo, cd: 0, spin: 0, burst: 0, dry: 0, key, under: i > 0 && !!mw.def.underslung, usa: carries(gun.build.tree, 'flag_usa'), owed: 0, rise: 0, on: '' };
     }));
-    if (!this.mounted) this.group = 'all';
+    this.alt = altOf(right.weapons.map((m) => m.def)); if (!this.mounted) this.group = 'all';
   }
+  /** The world is going: do not hold on to it. */ leave() { this.stopLoops(); this.at = null; }
   /** Full magazines everywhere, for the start of a run. Call before setGuns. */
-  refill() { this.slots = []; this.stash.clear(); this.turn = 'right'; }
+  refill() { this.slots = []; this.stash.clear(); this.bare.clear(); this.turn = 'right'; }
   /** Is there anything besides the main gun that the main trigger can fire? */
   private get mounted() { return this.slots.some((s) => s.i > 0 && !s.under); }
   private active(s: Slot) { return !s.under && (this.group === 'all' || (this.group === 'main' ? s.i === 0 : s.i > 0)); }
@@ -48,20 +56,33 @@ export class Gunner {
   reload(only?: number | ReadonlySet<number>) {
     if (this.reloading || !this.slots.length) return;
     const need = [...new Set(this.slots.filter((s) => (only === undefined || (typeof only === 'number' ? s.i === only : only.has(s.i))) && s.ammo < s.mw.stats.magSize).map((s) => s.i))].sort((a, b) => a - b); if (!need.length) return;
-    this.reloading = true; const token = ++this.reloadToken; this.stopLoops();
+    this.reloading = true; this.tanks = 0; const token = ++this.reloadToken; this.stopLoops();
     const name = this.vm.reload(need, 1, (i) => {
       if (token !== this.reloadToken) return;
-      for (const s of this.slots) if (s.i === i) { s.ammo = s.mw.stats.magSize; s.gun.setAmmo(i, s.ammo); s.dry = 0; }
-    }, () => { if (token === this.reloadToken) this.reloading = false; });
+      for (const s of this.slots) if (s.i === i) { s.ammo = s.mw.stats.magSize; s.gun.setAmmo(i, s.ammo); s.dry = 0; this.bare.delete(s.key); }
+    }, () => { if (token === this.reloadToken) this.reloading = false; }, (i) => token === this.reloadToken && this.toss(i));
     this.hooks.style(name);
   }
+  /** He has let go of an empty fuel tank. True: it is a bomb now, and out there. */
+  private toss(i: number) {
+    const a = this.at; let gone = false; if (!a) return false; const cam = this.e.camera, d = cam.getWorldDirection(new THREE.Vector3());
+    for (const s of this.slots) if (s.i === i && s.mw.stats.projectile === 'flame' && this.tanks < TANKS && s.ammo < s.mw.stats.magSize * EMPTY && !this.bare.has(s.key)) {
+      const side = _a.set(-d.z, 0, d.x).normalize().multiplyScalar(s.hand === 'left' ? -0.3 : 0.3), from = cam.position.clone().add(side).addScaledVector(d, 0.5); from.y -= 0.15; const way = _b.copy(from).sub(cam.position), l = way.length(); if (a.w.raycast(cam.position, way.divideScalar(l), l + 0.1)) from.copy(cam.position);
+      this.lend(a.w); a.proj.add('tank', from, d.clone().multiplyScalar(THROW).add(_a.set(0, LOFT, 0)), undefined, 0, true); this.tanks++; gone = true; this.bare.add(s.key); s.ammo = 0; s.owed = 0;
+    }
+    this.audio.play(gone ? 'whoosh' : 'clank', { gain: 0.5, pitch: gone ? 0.8 : 1.1 }); return gone;
+  }
+  /** Fuel does the hitting, Gunner keeps the books. */
+  private lend(w: World) { const f = w.fuel; f.quality = this.e.quality; f.beats = this.beats; f.onHit = this.hooks.hit; return f; }
 
   update(dt: number, fire: boolean, alt: boolean, autoFire: boolean, w: World, pl: Player, proj: Projectiles, aim01: number) {
-    const fireEdge = fire && !this.prev, altEdge = alt && !this.prevAlt; this.prev = fire; this.prevAlt = alt; this.heat = Math.max(0, this.heat - dt * 2.2); let anySpin = 0, flaming = false, brrt = false;
+    const fireEdge = fire && !this.prev, altEdge = alt && !this.prevAlt; this.prev = fire; this.prevAlt = alt; this.heat = Math.max(0, this.heat - dt * 2.2); let anySpin = 0, flaming = false, hissing = false, brrt = false; this.at = { w, pl, proj };
     const pair = this.slots.some((s) => s.hand === 'left'), empty = this.slots.every((s) => !this.active(s) || s.ammo <= 0);
     { let n = 0, rpm = 0, pull = 0, dps = 0, auto = false; for (const s of this.slots) if (this.active(s) && s.ammo > 0) { const x = s.mw.stats; n++; rpm += x.rpm; pull += x.damage * x.pellets; dps += (x.damage * x.pellets * x.rpm) / 60; auto ||= x.auto; } this.spraying = rpm > SPRAY && (n > 1 || auto); this.hosing = this.spraying && dps > HOSE; this.plain = n === 1 && pull <= (auto ? SMALL : PLAIN); }
+    // All jets share one supply of globs. Past two guns each glob stands for more than one, and costs as much.
+    const wetting = alt && this.alt === 'wet'; let jets = 0, share = 1, noz = 0; for (const s of this.slots) if (s.mw.stats.projectile === 'flame' && s.ammo > 0 && ((fire && this.active(s)) || wetting)) jets += s.mw.stats.rpm / 60; if (jets) share = Math.max(1, jets / this.lend(w).most);
     for (const s of this.slots) {
-      const st = s.mw.stats; s.cd -= dt; const under = s.under, edge = under ? altEdge : fireEdge, want = (under ? alt : fire && this.active(s)) && !this.reloading && !this.vm.busy;
+      const st = s.mw.stats; s.cd -= dt; const jet = st.projectile === 'flame', wet = jet && wetting && !(fire && this.active(s)), under = s.under || wet /* ALT is what fires it */, edge = under ? altEdge : fireEdge, want = (under ? alt : fire && this.active(s)) && !this.reloading && !this.vm.busy; if (jet && s.on && (!want || s.ammo <= 0)) { this.audio.play('flame_stop', { gain: s.on === 'lit' ? 0.7 : 0.45 }); s.on = ''; }
       if (st.spinup) { s.spin = clamp(s.spin + (want && s.ammo > 0 ? dt / st.spinup : -dt * 0.8)); s.gun.setSpin(s.i, s.spin); anySpin = Math.max(anySpin, s.spin); }
       if (!want) { s.burst = 0; s.dry = 0; continue; }
       if (s.ammo <= 0) {
@@ -71,7 +92,8 @@ export class Gunner {
       }
       const root = s.i === 0 || under;
       if (st.spinup && s.spin < 0.95) continue;
-      if (st.projectile === 'flame') flaming = true; if (st.sound === 'gau8') brrt = true;
+      if (jet) { const k = noz++, now = wet ? 'wet' : 'lit'; if (wet) hissing = true; else flaming = true; if (s.on !== now) { if (now === 'lit' && k < 2) this.audio.play('flame_start', { gain: 0.8, pitch: rand(0.95, 1.05) }); s.on = now; s.rise = -1; if (k) s.cd = Math.max(s.cd, ((60 / st.rpm) * share * (k % 4)) / 4); /* one after the other, not in volleys */ } this.pour(s, w, pl, proj, aim01, dt, { lit: !wet, load: share, wait: 0, fan: k ? (k % 2 ? 1 : -1) * Math.ceil(k / 2) * FAN : 0, noz: this.slots.indexOf(s) }); continue; }
+      if (st.sound === 'gau8') brrt = true;
       const holdFires = st.auto || !root || autoFire, trigger = holdFires || edge || s.burst > 0;
       if (!trigger || s.cd > 0) continue;
       // Dual wield alternates hands for semi-autos, tapped or held; full autos just run half a beat apart.
@@ -96,14 +118,20 @@ export class Gunner {
     if (anySpin > 0.03) { this.spinLoop ??= this.audio.loop('minigun_spin', { gain: 0.6 }); this.spinLoop.set({ pitch: 0.4 + anySpin * 0.8, gain: anySpin * 0.6 }); } else if (this.spinLoop) { this.spinLoop.stop(); this.spinLoop = null; }
     if (brrt) this.brrtLoop ??= this.audio.loop('gau8', { gain: 1 }); else if (this.brrtLoop) { this.brrtLoop.stop(); this.brrtLoop = null; }
     if (flaming) this.flameLoop ??= this.audio.loop('flame', { gain: 0.9 }); else if (this.flameLoop) { this.flameLoop.stop(); this.flameLoop = null; }
+    if (hissing) this.wetLoop ??= this.audio.loop('fuel_wet', { gain: 0.7 }); else if (this.wetLoop) { this.wetLoop.stop(); this.wetLoop = null; }
+  }
+  /** One frame of one nozzle. Its own clock, so that a slow phone gets the same rope. */
+  private pour(s: Slot, w: World, pl: Player, proj: Projectiles, aim01: number, dt: number, q: Squirt) {
+    const st = s.mw.stats, gap = (60 / st.rpm) * q.load, mz = s.mw.built.muzzles?.[0] ?? s.mw.group; mz.updateWorldMatrix(true, false); mz.getWorldPosition(_m); this.fx.nozzle(_m, _n.set(0, 0, -1).applyQuaternion(mz.getWorldQuaternion(_q)), q.lit); w.fuel.hold(q.noz, this.e.viewToWorld(_m));
+    s.cd = Math.max(s.cd, -dt); for (let n = 0; s.cd <= 0 && s.ammo > 0 && n < 4; n++) { q.wait = clamp(dt + s.cd, 0, dt); this.shoot(s, w, pl, proj, aim01, q); s.owed += q.load; const k = Math.floor(s.owed + 1e-6); s.owed -= k; s.ammo = Math.max(0, s.ammo - k); s.cd += gap; } s.gun.setAmmo(s.i, s.ammo);
   }
 
-  private shoot(s: Slot, w: World, pl: Player, proj: Projectiles, aim01: number) {
+  private shoot(s: Slot, w: World, pl: Player, proj: Projectiles, aim01: number, jet?: Squirt) {
     const st = s.mw.stats, cam = this.e.camera, muzzles = s.mw.built.muzzles ?? [], mz = muzzles.length ? muzzles[Math.abs(st.magSize - s.ammo) % muzzles.length]! : s.mw.group;
     mz.updateWorldMatrix(true, false);
     const mv = mz.getWorldPosition(new THREE.Vector3()), mdir = new THREE.Vector3(0, 0, -1).applyQuaternion(mz.getWorldQuaternion(_q)), from = this.e.viewToWorld(mv.clone());
-    this.audio.gun(st.sound, { suppressed: s.mw.suppressed, loudness: s.mw.loudness, pitch: rand(0.95, 1.05), gain: s.i ? 0.8 : 1 });
-    if (st.projectile !== 'flame') { const c = s.usa ? GLORY[++this.stripe % 3]! : 0; this.fx.muzzleFlash(mv, mdir, st.flash * this.vm.shrink * (st.auto ? 1 - 0.5 * aim01 : 1) /* what he is aiming at is behind it */, c || 0xffc46b, 'view', s.usa ? GLORY : undefined); this.fx.light(from, c || 0xffb060, 3 * st.flash, 9 + st.flash * 3, 0.06); }
+    if (!jet) this.audio.gun(st.sound, { suppressed: s.mw.suppressed, loudness: s.mw.loudness, pitch: rand(0.95, 1.05), gain: s.i ? 0.8 : 1 });
+    if (!jet) { const c = s.usa ? GLORY[++this.stripe % 3]! : 0; this.fx.muzzleFlash(mv, mdir, st.flash * this.vm.shrink * (st.auto ? 1 - 0.5 * aim01 : 1) /* what he is aiming at is behind it */, c || 0xffc46b, 'view', s.usa ? GLORY : undefined); this.fx.light(from, c || 0xffb060, 3 * st.flash, 9 + st.flash * 3, 0.06); }
     if (st.projectile === 'rocket' || st.projectile === 'nuke') { const back = from.clone().addScaledVector(cam.getWorldDirection(_a), -1.6); for (let k = 0; k < 6; k++) this.fx.smoke(back, _b.copy(_a).multiplyScalar(-rand(3, 8)).add({ x: rand(-1, 1), y: rand(-0.5, 1), z: rand(-1, 1) } as THREE.Vector3), rand(0.4, 0.9), 0xcccccc, 0.9); }
     if (st.casing !== 'none' && s.mw.built.ejector) {
       const ej = s.mw.built.ejector; ej.updateWorldMatrix(true, false); const p = this.e.viewToWorld(ej.getWorldPosition(new THREE.Vector3()));
@@ -122,7 +150,7 @@ export class Gunner {
     const spread = st.spread * (1 - aim01 * 0.65) * (1 + this.heat * 0.7) * DEG;
     this.shotHit = 0; const beat = this.beats.shot(w.time, s.mw.def.id, s.gun.weapons.length), aim = this.spraying && !s.under ? { from: cam.position.clone(), dir: this.magnet?.clone() ?? pl.aimed(new THREE.Vector3()), hose: this.hosing } : undefined;
     for (let k = 0; k < st.pellets; k++) {
-      const d = this.spreadDir(cam, spread);
+      const d = this.spreadDir(cam, spread); if (jet) { this.squirt(from, d, s, w, beat, aim, jet); continue; }
       if (st.projectile === 'bullet') this.hitscan(from, d, s, w, k, beat, aim);
       else {
         // Aim projectiles at whatever the crosshair is on, launched from the real muzzle.
@@ -134,6 +162,11 @@ export class Gunner {
       }
     }
     if (this.shotHit) this.hooks.hit(this.shotHit > 1);
+  }
+  private squirt(from: THREE.Vector3, d: THREE.Vector3, s: Slot, w: World, beat: Beat | null, aim: HitInfo['aim'], q: Squirt) {
+    const st = s.mw.stats, cam = this.e.camera.position; if (q.fan) d.applyAxisAngle(UP, q.fan * DEG); const h = w.raycast(cam, d, 120), far = h?.dist ?? 80, to = d.clone().multiplyScalar(far).add(cam), l = _b.copy(from).sub(cam).length(); if (w.raycast(cam, _b.divideScalar(l), l)) from.copy(cam).addScaledVector(d, 0.2);
+    const v = to.sub(from); if (v.dot(d) < 0.5) v.copy(d); const run = v.length(), speed = st.speed ?? JET.speed, t = (run / speed) * (1 + (JET.drag * run) / speed / 2), rise = (0.5 * JET.gravity * t * t * clamp((LOB - far) / (LOB - POINT))) / run; v.divideScalar(run);
+    s.rise = s.rise < 0 ? rise : damp(s.rise, rise, 18, (60 / st.rpm) * q.load); v.y += s.rise; v.normalize().multiplyScalar(speed); w.fuel.spray(from, v, q.lit, q.load, st.damage * q.load, q.noz, beat, aim, q.wait); // what the crosshair slides off does not make it jump
   }
   private spreadDir(cam: THREE.Camera, spread: number) {
     const d = new THREE.Vector3(0, 0, -1), r = Math.sqrt(Math.random()) * spread, a = rand(Math.PI * 2); d.x = Math.cos(a) * Math.tan(r); d.y = Math.sin(a) * Math.tan(r); d.normalize().applyQuaternion(cam.quaternion);
@@ -162,5 +195,5 @@ export class Gunner {
     if (st.pellets < 2 || Math.random() < 0.5) this.fx.tracer(from, to, s.usa ? GLORY[(this.stripe + n) % 3]! : st.tracer, clamp(st.damage / 60, s.usa ? 1.1 : 0.5, 2.5), s.usa);
     if (st.splash && st.projectile === 'bullet' && end) w.explode(end, { ...st.splash, gun: true, core: 0 });
   }
-  stopLoops() { this.spinLoop?.stop(); this.flameLoop?.stop(); this.brrtLoop?.stop(); this.spinLoop = this.flameLoop = this.brrtLoop = null; }
+  stopLoops() { this.spinLoop?.stop(); this.flameLoop?.stop(); this.brrtLoop?.stop(); this.wetLoop?.stop(); this.spinLoop = this.flameLoop = this.brrtLoop = this.wetLoop = null; for (const s of this.slots) s.on = ''; }
 }
