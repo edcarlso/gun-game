@@ -1,6 +1,11 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.7', title: 'LESS READING, MORE GUNS', items: [
+    ['The front page', 'Fewer words, bigger buttons. Press PLAY and it plays.'],
+    ['The bottom shelf', 'Knock a rack down and the china on the lowest board goes with it. It had it coming.'],
+    ['Reloading', 'Magazines and slides sound like steel now, not cutlery. And nobody shouts the name of the move.'],
+  ] },
   { v: '2.6', title: 'NOW HIT IT AGAIN', items: [
     ['Steel targets', 'Pick a small gun, pick a target, and do not stop. We are not saying anything else.'],
   ] },

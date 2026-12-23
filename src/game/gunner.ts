@@ -12,7 +12,7 @@ import { Beats, type Beat } from './tally';
 interface Slot { hand: 'right' | 'left'; gun: BuiltGun; i: number; mw: MountedWeapon; ammo: number; cd: number; spin: number; burst: number; dry: number; key: string; under: boolean; /** Old Glory is on it. */ usa: boolean; /** Flamethrower only. Rounds owed for globs that cost more than one, how far it is held above the crosshair, and whether it is running. */ owed: number; rise: number; on: '' | 'lit' | 'wet' }
 /** One glob: on fire or not, how many plain ones it stands for, how late in this frame it leaves, how many degrees off the crosshair this nozzle points. */
 interface Squirt { lit: boolean; load: number; wait: number; fan: number; noz: number }
-export interface GunnerHooks { hit(kill: boolean): void; shot(): void; style(name: string): void }
+export interface GunnerHooks { hit(kill: boolean): void; shot(): void }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 
 /** More rounds a minute than this, all barrels together, and it is spraying: soft spots then want the crosshair on them, not just a stray round. One gun with one shot per pull never is. */
@@ -57,11 +57,10 @@ export class Gunner {
     if (this.reloading || !this.slots.length) return;
     const need = [...new Set(this.slots.filter((s) => (only === undefined || (typeof only === 'number' ? s.i === only : only.has(s.i))) && s.ammo < s.mw.stats.magSize).map((s) => s.i))].sort((a, b) => a - b); if (!need.length) return;
     this.reloading = true; this.tanks = 0; const token = ++this.reloadToken; this.stopLoops();
-    const name = this.vm.reload(need, 1, (i) => {
+    this.vm.reload(need, 1, (i) => {
       if (token !== this.reloadToken) return;
       for (const s of this.slots) if (s.i === i) { s.ammo = s.mw.stats.magSize; s.gun.setAmmo(i, s.ammo); s.dry = 0; this.bare.delete(s.key); }
     }, () => { if (token === this.reloadToken) this.reloading = false; }, (i) => token === this.reloadToken && this.toss(i));
-    this.hooks.style(name);
   }
   /** He has let go of an empty fuel tank. True: it is a bomb now, and out there. */
   private toss(i: number) {

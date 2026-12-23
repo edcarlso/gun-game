@@ -86,7 +86,6 @@ export class Game implements GameApi {
     this.gunner = new Gunner(this.engine, this.fx, this.audio, this.vm, {
       hit: (k) => { if (this.mark(k)) return; this.audio.play('hitmarker', { gain: k ? 0.5 : 0.25, pitch: k ? 0.8 : 1.2 }); },
       shot: () => { this.shots++; this.save.shots++; },
-      style: (n) => n && this.ui.announce(n, undefined, 'style'),
     });
     this.syncBuilds(); this.build = this.save.builds.find((b) => b.id === this.save.equipped) ?? this.save.builds[0]!;
     this.ui = createUi(uiRoot, this); this.smith = createGunsmith(uiRoot, this); this.smith.scene.environment ??= this.engine.roomEnv;
@@ -186,7 +185,7 @@ export class Game implements GameApi {
   /** Only a run that can be lost has checkpoints. */
   private checkAt(id: LevelId, mode: GameMode, act: Act) { const c = this.checks(act).check; return c?.level === id && mode !== 'free' && this.robots(id, act)?.waves[c.wave]?.checkpoint ? c : null; }
   checkpoint(id: LevelId, mode: GameMode, act: Act = 2) { return !!this.checkAt(id, mode, actOf(id, act)); }
-  /** Free Fire has no clock and no death, so nothing to be proud of. */
+  /** 'free' has no clock and no death, so nothing to be proud of. */
   private medals() { return this.level && this.mode !== 'free' ? medalsFor(this.act, this.level.id, !!this.save.invasion.seen) : []; }
   private gongPay() { return medalPay(this.act, RUNG[this.level!.id]); }
   private standing(over: boolean) { return { stars: this.stars(), cleared: !!this.fight?.cleared, timeLeft: this.threeAt ?? this.timeLeft, over }; }
