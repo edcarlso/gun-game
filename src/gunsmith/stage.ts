@@ -21,7 +21,7 @@ export class Stage {
   private yaw = HOME_YAW - 1.6; private pitch = 0.4; private vy = 0; private vp = 0; private yawTo: number | null = HOME_YAW; private pitchTo: number | null = HOME_PITCH; private zoom = 1; private zoomTo = 1; private dist = 3.4; private distTo = 3; private look = new THREE.Vector3(); dragging = false;
   private punch = new Spring(260, 15); private kickZ = new Spring(330, 20); private kickR = new Spring(260, 15); private bump = new Spring(300, 12); private scale = 1; private scaleTo = 1; private center = new THREE.Vector3(); private centerTo = new THREE.Vector3();
   private fly: Fly[] = []; private shed: Shed[] = []; private sparks = new Sparks(); private flashes = new Flashes(); private flashLight = new THREE.PointLight(0xffa040, 0, 5, 1.6);
-  private shots: { left: number; cd: number; spin: number; empty: number }[] = []; private trigger = false; private firing = 0; private loops: Partial<Record<'gau8' | 'flame' | 'minigun_spin', LoopHandle>> = {}; private ray = new THREE.Raycaster();
+  private shots: { left: number; cd: number; spin: number; empty: number }[] = []; private trigger = false; /** The flamethrower is lit. */ private pilot = false; private firing = 0; private loops: Partial<Record<'gau8' | 'flame' | 'minigun_spin', LoopHandle>> = {}; private ray = new THREE.Raycaster();
   onLand: (() => void) | null = null;
 
   constructor(private audio: AudioApi) {
@@ -97,7 +97,8 @@ export class Stage {
     if (!on) { this.trigger = false; return; } const g = this.gun; if (!g || this.fly.length) return; this.trigger = true; this.firing = 1;
     g.weapons.forEach((w, i) => { const s = this.shots[i]!; s.left = w.stats.auto ? 2 : (w.stats.burst ?? 1); });
   }
-  private stopFire(hard = false) { this.trigger = false; this.firing = 0; for (const l of Object.values(this.loops)) l?.stop(); this.loops = {}; if (hard) for (const s of this.shots) s.left = s.empty = 0; }
+  private snuff() { if (this.pilot) { this.pilot = false; this.audio.play('flame_stop', { gain: 0.6 }); } }
+  private stopFire(hard = false) { this.snuff(); this.trigger = false; this.firing = 0; for (const l of Object.values(this.loops)) l?.stop(); this.loops = {}; if (hard) for (const s of this.shots) s.left = s.empty = 0; }
   private runFire(dt: number) {
     const g = this.gun!; let any = false, brrt = false, flame = false, spin = 0, sounds = 0;
     g.weapons.forEach((w, i) => {
@@ -106,15 +107,18 @@ export class Stage {
       if (s.empty > 0 && (s.empty -= dt) <= 0) g.setAmmo(i, st.magSize); if (s.empty > 0) any = true;
       if (!want) return; any = true; if (st.spinup && s.spin < 0.95) return; if (st.sound === 'gau8') brrt = true; if (st.projectile === 'flame') flame = true; if (s.cd > 0) return;
       s.cd = Math.max(60 / st.rpm, 0.034); if (s.left > 0) s.left--; g.cycle(i); const mz = w.built.muzzles ?? [], m = mz[s.left % Math.max(1, mz.length)] ?? w.group; m.getWorldPosition(_v); _n.set(0, 0, -1).applyQuaternion(m.getWorldQuaternion(_q));
-      if (st.projectile === 'flame') this.sparks.burst(_v, 5, 0.35, 0xff7a1a, _n.clone().multiplyScalar(2.4));
+      if (st.projectile === 'flame') { // no floor to ruin in here: it goes out in a long arc and is gone before it lands
+        if (!this.pilot) { this.pilot = true; this.audio.play('flame_start', { gain: 0.7 }); this.sparks.burst(_v, 14, 0.9, 0xffd890, _n.clone().multiplyScalar(1.5)); }
+        this.flashes.fire(m, 1, EMBERS, true); this.flashLight.position.copy(_v).addScaledVector(_n, 0.3); this.flashLight.intensity = 9 + Math.random() * 5; for (let k = 0; k < 4; k++) this.sparks.burst(_v.addScaledVector(_n, k ? 0.045 : 0.01), 1, 0.3, k & 1 ? 0xff7a1a : 0xffb030, _n.clone().multiplyScalar(1.3 + k * 0.8));
+      }
       else { const usa = carries(g.build.tree, 'flag_usa'); this.flashes.fire(m, st.flash * (w.suppressed ? 0.3 : 1), usa ? GLORY : undefined); this.flashLight.position.copy(_v); this.flashLight.intensity = Math.min(26, 4 + st.flash * 4); this.sparks.burst(_v, 3, 0.5, usa ? GLORY[s.left % 3]! : st.tracer, _n.clone().multiplyScalar(2)); }
       if (st.casing !== 'none' && w.built.ejector) { w.built.ejector.getWorldPosition(_v); this.sparks.burst(_v, 1, 0.5, 0xd9942a, _p.set(1, 1.2, 0).applyQuaternion(w.built.ejector.getWorldQuaternion(_q))); }
       if (st.magSize <= 4 || st.projectile === 'rocket') { g.setAmmo(i, 0); s.empty = 0.9; }
-      if (sounds++ < 5) this.audio.gun(st.sound, { suppressed: w.suppressed, loudness: w.loudness, gain: i ? 0.6 : 0.9, pitch: 0.96 + Math.random() * 0.08 });
+      if (st.projectile !== 'flame' && sounds++ < 5) this.audio.gun(st.sound, { suppressed: w.suppressed, loudness: w.loudness, gain: i ? 0.6 : 0.9, pitch: 0.96 + Math.random() * 0.08 });
       const k = Math.min(3.4, st.recoil) / (st.auto ? 2.6 : 1); this.kickZ.kick(k * 0.5); this.kickR.kick(k * 0.55); this.punch.kick(-Math.min(2, k) * 0.28);
     });
     const loop = (n: 'gau8' | 'flame' | 'minigun_spin', on: boolean, gain: number) => { const l = this.loops[n]; if (on && !l) this.loops[n] = this.audio.loop(n, { gain }); else if (!on && l) { l.stop(); delete this.loops[n]; } };
-    loop('gau8', brrt, 0.9); loop('flame', flame, 0.8); loop('minigun_spin', spin > 0.03, 0.5); this.loops.minigun_spin?.set({ pitch: 0.4 + spin * 0.8, gain: spin * 0.5 });
+    loop('gau8', brrt, 0.9); loop('flame', flame, 0.8); if (!flame) this.snuff(); loop('minigun_spin', spin > 0.03, 0.5); this.loops.minigun_spin?.set({ pitch: 0.4 + spin * 0.8, gain: spin * 0.5 });
     if (!any) this.firing = 0;
   }
 
@@ -151,4 +155,5 @@ export class Stage {
   /** Entrance spin. */
   intro() { this.yaw = HOME_YAW - 1.9; this.pitch = 0.5; this.dist = this.distTo * 1.25; this.home(); }
 }
+/** What a flame is made of, in shop light. */ const EMBERS = [0xff6a18, 0xff5210, 0xff7420, 0xff3c08];
 const _p = new THREE.Vector3(), _q2 = new THREE.Quaternion();

@@ -48,9 +48,12 @@ export class Mech {
   /** Copy the animated skeleton into the batch. Rockets are not on the list, so whoever moves them calls this. */
   draw(p: PropImpl) {
     const b = p.bot!, ba = b.batch; if (!ba) return; const o = p.object!; o.updateMatrixWorld(true); for (const m of ba.meshes) m.setMatrixAt(b.slot, ZERO);
-    const c = b.flash > 0 ? HOT : b.tint, walk = (n: THREE.Object3D) => { if (!n.visible) return; const m = n as THREE.Mesh; if (m.isMesh) { const im = ba.meshes[m.userData.slot as number]; if (im) { im.setMatrixAt(b.slot, m.matrixWorld); im.setColorAt(b.slot, c); } } for (const k of n.children) walk(k); }; walk(o);
+    const c = b.flash > 0 ? HOT : p.coat && b.tint.r === 1 && b.tint.g === 1 && b.tint.b === 1 ? this.stain(p) : b.tint, walk = (n: THREE.Object3D) => { if (!n.visible) return; const m = n as THREE.Mesh; if (m.isMesh) { const im = ba.meshes[m.userData.slot as number]; if (im) { im.setMatrixAt(b.slot, m.matrixWorld); im.setColorAt(b.slot, c); } } for (const k of n.children) walk(k); }; walk(o);
     for (const m of ba.meshes) { if (m.count <= b.slot) m.count = b.slot + 1; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
   }
+
+  /** Hot metal goes dull red, never amber: amber means shoot here. Hot mushroom goes crisp, wet anything goes dark. A wind-up or a hit is worth more than any of it. */
+  private stain(p: PropImpl) { const { heat: h, lit, fuel } = p.coat!, wet = lit ? 0 : Math.min(1, fuel); if (wet > h) return LOOK.setRGB(1 - wet * 0.42, 1 - wet * 0.48, 1 - wet * 0.54); return isFungus(p.def.id) ? LOOK.setRGB(1 - h * 0.55, 1 - h * 0.62, 1 - h * 0.66) : LOOK.setRGB(1, 1 - h * 0.4, 1 - h * 0.46); }
 
   // ── wishes ──
   walk(p: Prop, to = this.w.playerPos, o: Parameters<WorldApi['walk']>[2] = {}) { const b = (p as PropImpl).bot!; b.want = 1; b.goal.copy(to); b.speed = o.speed ?? b.d.speed; b.stop = o.stop ?? 0; b.looking = !!o.face; if (o.face) b.look.copy(o.face); return Math.hypot(to.x - p.pos.x, to.z - p.pos.z); }
@@ -69,8 +72,9 @@ export class Mech {
   }
   /** Thrown by a hit. `v` in m/s. */
   toss(p: PropImpl, v: THREE.Vector3) { const b = p.bot!, k = b.d.knock ?? (b.d.boss || b.d.still || b.d.rooted ? 0 : 1); if (!k) return; b.kick.x = clamp(b.kick.x + v.x * k, -8, 8); b.kick.z = clamp(b.kick.z + v.z * k, -8, 8); if (v.y * k > 1.2) { b.vy = Math.min(6, b.vy + v.y * k); b.grounded = false; } }
-  pain(p: PropImpl, dmg: number) {
-    const b = p.bot!; b.flash = 0.07; if (b.d.still) return; b.hurtSum += dmg; if (b.stun > 0 || b.hurtSum < (b.d.stagger ?? p.def.hp * 0.4) || !(p.hp > 0)) return; b.hurtSum = 0; b.stun = b.d.boss ? 1.1 : 0.55; b.ask.shoot = b.ask.melee = 0; this.w.audio.play(isFungus(p.def.id) ? 'fun_hurt' : 'bot_hurt', { pos: p.center, gain: 0.6, pitch: clamp(1.5 - b.d.h * 0.3, 0.5, 1.4) * rand(0.9, 1.1) });
+  /** `quiet`: something that goes on for seconds, so no flash. */
+  pain(p: PropImpl, dmg: number, quiet = false) {
+    const b = p.bot!; if (!quiet) b.flash = 0.07; if (b.d.still) return; b.hurtSum += dmg; if (b.stun > 0 || b.hurtSum < (b.d.stagger ?? p.def.hp * 0.4) || !(p.hp > 0)) return; b.hurtSum = 0; b.stun = b.d.boss ? 1.1 : 0.55; b.ask.shoot = b.ask.melee = 0; this.w.audio.play(isFungus(p.def.id) ? 'fun_hurt' : 'bot_hurt', { pos: p.center, gain: 0.6, pitch: clamp(1.5 - b.d.h * 0.3, 0.5, 1.4) * rand(0.9, 1.1) });
   }
   arrivals(n: number, minDist: number) { this.nav.update(9, this.w.playerPos); return this.nav.arrivals(n, minDist, this.w.props.values()); }
 

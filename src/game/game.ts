@@ -6,6 +6,7 @@ import { actOf, AKIMBO, costOf, forSale, isOpen, openInvasion, openLevels, openO
 import { ATTACHMENT_IDS, clockOf, INVASION_PAY, isFungus, LEVEL_IDS, LEVEL_PAY, OUTBREAK_PAY, PRICES, RANKS, WEAPON_IDS, type Act, type LevelId, type News, type PropId, type WeaponId } from '../core/catalog';
 import type { AudioApi, BuiltGun, Checkpoint, FightHud, FxApi, GameApi, GameMode, GameState, GunBuild, GunNode, GunsmithApi, HitInfo, HudState, InputAction, InvasionDef, LevelDef, MedalKey, MedalLine, PartZone, Quality, Results, SaveData, StanceId, UiApi, ViewModelApi } from '../core/types';
 import { heft } from '../core/heft';
+import { altOf } from '../core/jet';
 import { clamp, damp } from '../core/math';
 import { accuracyOf, judge, medalPay, medalsFor, placeOf } from '../core/medals';
 import { words } from '../core/words';
@@ -49,6 +50,8 @@ const UNTOUCHED = 0.5;
 const AIM_BONUS: readonly (readonly [aim: number, share: number])[] = [[0.85, 0.1], [0.65, 0.05]];
 /** Of what a heavy gun climbs extra, a thumb gets this much: nobody pulls a phone down. */
 const THUMB = 0.3;
+/** The phone does not pull the trigger on anything the jet will not reach. */
+const SQUIRT = 24;
 /** Guns kept built after being put away, so swapping back is instant. */
 const GUN_CACHE = 8;
 /** Guns that make no sense alone ship bolted to a host. */
@@ -199,7 +202,7 @@ export class Game implements GameApi {
     this.fight = this.health = null; this.died = false; this.fightHud.boss = null; this.fightHud.threatN = 0; if (!inv) return; const w = this.world!, [cap] = BOTS[this.engine.quality], ui = () => this.ui, say = words(this.act), keep = this.checks(this.act);
     this.health = new Health(this.mode === 'free', {
       hurt: (n) => { this.fight?.stir(); this.clean = false; this.gunner.beats.hurt += n; ui().hurt(n); this.audio.play('player_hurt', { gain: clamp(0.4 + n / 40, 0.4, 1) }); this.player!.trauma = Math.min(1.3, this.player!.trauma + 0.18 + n * 0.018); this.player!.recoilPitch.kick(-clamp(n * 0.03, 0.1, 1)); },
-      dead: () => { this.died = true; this.endT = 2.6; this.slow = { t: 2.6, k: 0.22 }; this.gunner.stopLoops(); ui().announce(say.dead, say.deadSub, 'end'); this.audio.play('scrapped'); },
+      dead: () => { const own = w.stoodIn; this.died = true; this.endT = 2.6; this.slow = { t: 2.6, k: 0.22 }; this.gunner.stopLoops(); ui().announce(say.dead, own ? 'Stood in it.' : say.deadSub, 'end'); this.audio.play('scrapped'); },
       beat: (k) => this.audio.play('heartbeat', { gain: 0.5 + k * 0.5 }),
     });
     this.fight = new Invasion(w, inv, { cap, indoor: this.level!.space === 'indoor', ...(this.act === 3 ? { how: 'sprout' as const } : {}), ...(from ? { from } : {}), hooks: {
@@ -234,7 +237,7 @@ export class Game implements GameApi {
     w.maxDebris = MAX_DEBRIS[this.engine.quality]; w.crowd = BOTS[this.engine.quality][0]; this.fresh = true;
     if (inv) w.arm(new Set<PropId>(inv.waves.flatMap((x) => x.groups.map((g) => g.bot))), BOTS[this.engine.quality][1]); this.warm();
   }
-  private unload() { this.fight = this.health = this.sky = null; this.proj?.clear(); this.fx.clear(); this.fxHost.removeFromParent(); this.world?.dispose(); this.world = null; this.player = null; this.proj = null; }
+  private unload() { this.gunner.leave(); this.fight = this.health = this.sky = null; this.proj?.clear(); this.fx.clear(); this.fxHost.removeFromParent(); this.world?.dispose(); this.world = null; this.player = null; this.proj = null; }
   /** Menu background: slow orbit around a level. */
   private showcase() { const { lastLevel: l, lastAct: a = 1 } = this.save, ok = !!l && isOpen(this.save, l, a); this.loadLevel(ok ? l : LEVEL_IDS[0], ok ? actOf(l, a) : 1); }
   pause() { if (this.state === 'playing') this.setState('paused'); }
@@ -312,14 +315,14 @@ export class Game implements GameApi {
   /** Which bit of it to lean towards: the middle, or its open soft spot once he is aiming nearer to that. The thumb still has to go and find it. */
   private focus(p: PropImpl, from: THREE.Vector3, f: THREE.Vector3, out: THREE.Vector3) { out.copy(p.center); let k = _u.copy(out).sub(from).normalize().dot(f); for (const z of p.zones) if (z.def.weak && z.alive && !z.shut && z.cols[0]) { const t = z.cols[0].col.translation(), q = _u.set(t.x, t.y, t.z).sub(from).normalize().dot(f); if (q > k) { k = q; out.set(t.x, t.y, t.z); } } return out; }
   /** Nearest visible target to the crosshair within a cone. `a` is degrees off, less the target's own apparent size. */
-  private assist(maxDeg: number): { d: THREE.Vector3; a: number } | null {
+  private assist(maxDeg: number): { d: THREE.Vector3; a: number; far: number } | null {
     const w = this.world!, cam = this.engine.camera, f = cam.getWorldDirection(_f), top: { p: PropImpl; a: number }[] = [];
     for (const p of w.props.values()) {
       if (!p.alive || p.def.counts === false) continue; this.focus(p, cam.position, f, _t).sub(cam.position); const dist = _t.length(); if (dist > 60 || dist < 0.05) continue;
       const a = Math.acos(clamp(f.dot(_t) / dist, -1, 1)) * 57.3 - Math.min(3, (p.size.length() * 14) / dist) - (p.bot && !(p.bot.d.still && p.state.open) ? 2.5 : 0); if (a >= maxDeg) continue; // robots before crockery and empty pods
       let k = top.length; while (k > 0 && top[k - 1]!.a > a) k--; if (k < 3) { top.splice(k, 0, { p, a }); top.length = Math.min(3, top.length); }
     }
-    for (const c of top) { const d = this.focus(c.p, cam.position, f, new THREE.Vector3()).sub(cam.position).normalize(), h = w.raycast(cam.position, d, 60); if (h?.surf.kind === 'prop' && h.surf.prop === c.p) return { d, a: c.a }; }
+    for (const c of top) { const d = this.focus(c.p, cam.position, f, new THREE.Vector3()).sub(cam.position).normalize(), h = w.raycast(cam.position, d, 60); if (h?.surf.kind === 'prop' && h.surf.prop === c.p) return { d, a: c.a, far: h.dist }; }
     return null;
   }
 
@@ -350,7 +353,7 @@ export class Game implements GameApi {
     const g = this.right!, opt = g.optics[0]; const aiming = i.aim && !this.gunner.reloading, want = aiming ? (this.vm.peek ? Math.max(1.6, opt?.zoom ?? 1) : opt?.zoom ?? 1) : 1; this.zoom = damp(this.zoom, want, 16 / this.load.aim, real); e.zoom = this.zoom; e.applyFov();
     p.pace = this.load.pace; this.gunner.heft = 1 + (this.load.kick - 1) * (i.touch ? THUMB : 1); p.update(dt, i, this.vm.aim01, e.camera, s.shake); w.playerPos.copy(p.pos); w.playerEye.copy(p.eye); w.playerVel.copy(p.vel); e.follow(p.pos, p.yaw); const cd = e.camera.getWorldDirection(_w); this.audio.setListener(p.eye, cd);
     const cr = w.raycast(p.eye, cd, 80), onT = cr?.surf.kind === 'prop' && (cr.surf.prop.def.counts !== false || !!cr.surf.prop.bot); this.onTarget = onT; this.gunner.magnet = !onT && near && near.a < 2.2 ? near.d : null;
-    const auto = i.touch && s.autoFire && !this.died && (onT || !!this.gunner.magnet), fire = i.fire || auto;
+    const wet = altOf(g.weapons.map((mw) => mw.def)) === 'wet', short = g.weapons[0]!.stats.projectile === 'flame' && (onT ? cr!.dist : near?.far ?? 0) > SQUIRT, auto = i.touch && s.autoFire && !this.died && !(wet && i.alt) /* he is laying it out, not lighting it */ && !short && (onT || !!this.gunner.magnet), fire = i.fire || auto;
     this.vm.update({ dt, time: this.time, aim: aiming, sprint: i.sprint && i.moveY > 0.3 && !fire, grounded: p.grounded, firing: fire, speed01: p.speed01, lookDX: lx, lookDY: ly, velY: p.vel.y, aspect: e.w / e.h }); e.vmScene.updateMatrixWorld();
     { const b = this.gunner.beats, f = this.fight; b.rule = !f ? 'all' : f.phase === 'fight' ? 'foes' : 'off'; b.auto = auto && !i.fire; }
     this.gunner.update(dt, fire, i.alt, auto || (i.touch && i.fire), w, p, this.proj!, this.vm.aim01); g.update(dt, this.time); this.left?.update(dt, this.time); this.lasers(w, p); this.proj!.update(dt); w.update(dt); this.sky?.update(dt); this.fx.update(dt, e.camera); if (this.fight) this.war(dt, p, w); if (this.state !== 'playing') return;
@@ -361,7 +364,7 @@ export class Game implements GameApi {
     if (this.timeLeft !== null && this.endT < 0) { this.timeLeft -= real; const sec = Math.ceil(this.timeLeft); if (sec <= 10 && sec !== this.lastTick && sec > 0) { this.lastTick = sec; this.audio.play('tick', { gain: 0.6, pitch: sec <= 3 ? 1.4 : 1 }); } if (this.timeLeft <= 0) { this.timeLeft = 0; this.endT = 1.6; this.slow = { t: 1.6, k: 0.25 }; this.ui.announce("TIME'S UP", undefined, 'warn'); this.audio.play('airhorn', { gain: 0.6 }); } }
     if (this.endT < 0 && !this.fight && w.total > 0 && w.destroyed >= w.total) { this.endT = 3; this.ui.announce('TOTAL DESTRUCTION', 'Nothing left. Beautiful.', 'star'); this.audio.play('ui_fanfare'); if (this.timeLeft) this.award(Math.round(this.timeLeft) * 25); }
     if (this.endT > 0) { this.endT -= real; if (this.endT <= 0) { this.finish(); return; } }
-    const h = this.hudState, merged = g.weapons.map((mw, k2) => { const sl = this.gunner.slots.filter((x) => x.i === k2); return { name: mw.def.name, cur: sl.reduce((a, x) => a + x.ammo, 0), max: sl.length * mw.stats.magSize, alt: k2 > 0 && !!mw.def.underslung }; });
+    const h = this.hudState, merged = g.weapons.map((mw, k2): HudState['ammo'][number] => { const sl = this.gunner.slots.filter((x) => x.i === k2); return { name: mw.def.name, cur: sl.reduce((a, x) => a + x.ammo, 0), max: sl.length * mw.stats.magSize, alt: k2 > 0 && !!mw.def.underslung, altKind: k2 > 0 && mw.def.underslung ? 'boom' : wet && mw.stats.projectile === 'flame' ? 'wet' : undefined }; });
     Object.assign(h, { gunName: this.build.name, stanceName: this.vm.stanceName(this.vm.stance), mode: this.mode, levelName: this.level!.name, ammo: merged, reloading: this.gunner.reloading, fireGroup: this.gunner.group, score: this.score, combo: this.combo, comboT: Math.max(0, this.comboT), timeLeft: this.timeLeft, destruction: this.fight?.calm || this.fight?.eve ? this.razed() : this.pct(), cash: this.save.cash, aim01: this.vm.peek ? 0 : this.vm.aim01, overlay: opt?.overlay && this.vm.aim01 > 0.85 ? opt.overlay : 'none', spread: (g.weapons[0]!.stats.spread * 5 + this.gunner.heat * 18 + p.speed01 * 8) * (1 - this.vm.aim01 * 0.6), onTarget: onT || !!this.gunner.magnet, fps: e.fps, fight: this.fight && !this.fight.calm && !this.fight.eve ? this.fightHud : null } satisfies HudState);
     this.ui.hud(h);
   }

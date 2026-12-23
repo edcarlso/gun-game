@@ -27,6 +27,7 @@ const P = {
   check: '<path d="M3 12l4-4 3.5 3.5L18 4l3.5 3.5L10.5 19z"/>',
   share: '<path d="M12 1l5 5-2 2-1.5-1.5V15h-3V6.5L9 8 7 6zM4 10h4v3H7v7h10v-7h-1v-3h4v13H4z"/>',
   restart: '<path d="M4 3h3.5v4A9 9 0 1 1 3 14h3.5A5.5 5.5 0 1 0 10 8.7V13L3.5 8z"/>',
+  drop: '<path fill-rule="evenodd" d="M12 1c4 5.5 7 9 7 13.2A7 7 0 0 1 5 14.2C5 10 8 6.5 12 1zM8 14a4.2 4.2 0 0 0 4 4.6v-2.2a2.2 2.2 0 0 1-1.8-2.4z"/>',
   flag: '<path d="M4 1h3v2h14l-4 5 4 5H7v10H4z"/>',
   sound: '<path d="M2 8.5h4.5L13 3v18l-6.5-5.5H2z"/><path fill="none" stroke="currentColor" stroke-width="2.4" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9.2 9.2 0 0 1 0 13"/>',
   bin: '<path d="M8 1h8v3h6v3H2V4h6zM4 8.5h16L18.5 23h-13z"/>',

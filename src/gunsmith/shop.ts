@@ -94,16 +94,16 @@ export const glowTex = () => (glow ??= canvasTex(64, 64, (c) => { const r = c.cr
 
 /** Pooled muzzle flashes that live under the muzzle they came from. */
 export class Flashes {
-  private pool: { g: THREE.Group; t: number; s: number }[] = []; private hot: THREE.Material[]; private tint = new Map<number, THREE.Material[]>();
+  private pool: { g: THREE.Group; t: number; s: number; /** How drawn out. */ l: number }[] = []; private hot: THREE.Material[]; private tint = new Map<number, THREE.Material[]>();
   constructor(n = 10) {
     const star = canvasTex(128, 128, (c) => { c.translate(64, 64); for (let i = 0; i < 9; i++) { c.rotate(TAU / 9); const g = c.createLinearGradient(0, 0, 60, 0); g.addColorStop(0, 'rgba(255,240,190,1)'); g.addColorStop(0.4, 'rgba(255,150,40,.8)'); g.addColorStop(1, 'rgba(255,60,0,0)'); c.fillStyle = g; const L = i % 2 ? 60 : 40; c.beginPath(); c.moveTo(0, -9); c.lineTo(L, 0); c.lineTo(0, 9); c.fill(); } });
     const m = new THREE.MeshBasicMaterial({ map: star, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), jet = m.clone(); jet.map = glowTex(); jet.color.setRGB(3.2, 1.5, 0.5); this.hot = [m, jet];
     const a = new THREE.PlaneGeometry(1, 1), b = new THREE.PlaneGeometry(0.6, 1.9); b.rotateX(-Math.PI / 2); b.translate(0, 0, -0.62);
-    for (let i = 0; i < n; i++) { const g = new THREE.Group(); g.add(new THREE.Mesh(a, m)); for (let k = 0; k < 3; k++) { const j = new THREE.Mesh(b, jet); j.rotation.z = (k * Math.PI) / 3; g.add(j); } g.traverse((o) => { o.renderOrder = 5; }); this.pool.push({ g, t: 0, s: 1 }); }
+    for (let i = 0; i < n; i++) { const g = new THREE.Group(); g.add(new THREE.Mesh(a, m)); for (let k = 0; k < 3; k++) { const j = new THREE.Mesh(b, jet); j.rotation.z = (k * Math.PI) / 3; g.add(j); } g.traverse((o) => { o.renderOrder = 5; }); this.pool.push({ g, t: 0, s: 1, l: 1 }); }
   }
   /** Star and jet in one plain colour. */
   private in_(c: number) { let q = this.tint.get(c); if (!q) { const mk = (map: THREE.Texture, k: number) => { const m = new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }); m.color.set(c).multiplyScalar(k); return m; }; this.tint.set(c, (q = [mk(glowTex(), 3), mk(glowTex(), 3)])); } return q; }
-  fire(muzzle: THREE.Object3D, size: number, kit?: readonly number[]) { const f = this.pool.reduce((a, b) => (b.t < a.t ? b : a)); f.t = 0.055; f.s = 0.075 + Math.sqrt(size) * 0.075; f.g.children.forEach((o, i) => { (o as THREE.Mesh).material = kit ? this.in_(kit[i % kit.length]!)[i ? 1 : 0]! : this.hot[i ? 1 : 0]!; }); muzzle.add(f.g); f.g.rotation.z = Math.random() * TAU; f.g.scale.setScalar(f.s); }
-  update(dt: number) { for (const f of this.pool) if (f.t > 0) { f.t -= dt; if (f.t <= 0) f.g.removeFromParent(); else f.g.scale.setScalar(f.s * (0.7 + f.t * 8)); } }
+  fire(muzzle: THREE.Object3D, size: number, kit?: readonly number[], hose = false) { const f = this.pool.reduce((a, b) => (b.t < a.t ? b : a)); f.t = hose ? 0.09 : 0.055; f.l = hose ? 2.6 + Math.random() : 1; f.s = hose ? 0.12 + Math.random() * 0.06 : 0.075 + Math.sqrt(size) * 0.075; f.g.children[0]!.visible = !hose; f.g.children.forEach((o, i) => { (o as THREE.Mesh).material = kit ? this.in_(kit[i % kit.length]!)[i ? 1 : 0]! : this.hot[i ? 1 : 0]!; }); muzzle.add(f.g); f.g.rotation.z = Math.random() * TAU; f.g.scale.set(f.s, f.s, f.s * f.l); }
+  update(dt: number) { for (const f of this.pool) if (f.t > 0) { f.t -= dt; if (f.t <= 0) f.g.removeFromParent(); else f.g.scale.setScalar(f.s * (0.7 + f.t * 8)).z *= f.l; } }
   clear() { for (const f of this.pool) { f.t = 0; f.g.removeFromParent(); } }
 }

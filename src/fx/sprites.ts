@@ -28,7 +28,8 @@ const DEF: Style = {
 export const style = (o: Partial<Style>): Style => ({ ...DEF, ...(o.c0 && !o.c1 ? { c1: o.c0 } : null), ...o });
 
 const S = 18, X = 0, VX = 3, AGE = 6, LIFE = 7, SIZE = 8, ROT = 9, SPIN = 10, ID = 11, R = 12, SEED = 15, TT = 16, FRESH = 17;
-const BUCKETS = 1024, EXTRA = 160;
+const BUCKETS = 1024;
+/** Lines and points drawn for one frame only: tracers, lasers, and the flamethrower's whole rope. */ export const EXTRA = 288;
 export const FLAT = 999, MAX_LIGHTS = 4;
 
 const VERT = /* glsl */ `
@@ -171,10 +172,12 @@ export class Sprites {
     this.written = B[BUCKETS - 1]!;
   }
   /** Immediate-mode extras, valid for this frame only. Call between build() and flush(). */
-  line(ax: number, ay: number, az: number, bx: number, by: number, bz: number, width: number, r: number, g: number, b: number, a: number, spr: number, pure = false) {
+  line(ax: number, ay: number, az: number, bx: number, by: number, bz: number, width: number, r: number, g: number, b: number, a: number, spr: number, pure = false) { this.seg(ax, ay, az, bx, by, bz, width, r, g, b, a, spr, pure ? 0.25 : 1, pure ? -1 : 0); }
+  /** The same with the last two words left to you: `add` and `heat` as in Style. A negative width mirrors the picture. */
+  seg(ax: number, ay: number, az: number, bx: number, by: number, bz: number, width: number, r: number, g: number, b: number, a: number, spr: number, add: number, heat: number) {
     if (this.written >= this.cap + EXTRA) return; const u = this.out, w = this.written++ * 16;
     u[w] = (ax + bx) / 2; u[w + 1] = (ay + by) / 2; u[w + 2] = (az + bz) / 2; u[w + 3] = width; u[w + 4] = r; u[w + 5] = g; u[w + 6] = b; u[w + 7] = a;
-    u[w + 8] = spr; u[w + 9] = 0; u[w + 10] = pure ? 0.25 : 1; u[w + 11] = 0; u[w + 12] = (bx - ax) / 2; u[w + 13] = (by - ay) / 2; u[w + 14] = (bz - az) / 2; u[w + 15] = pure ? -1 : 0;
+    u[w + 8] = spr; u[w + 9] = 0; u[w + 10] = add; u[w + 11] = 0; u[w + 12] = (bx - ax) / 2; u[w + 13] = (by - ay) / 2; u[w + 14] = (bz - az) / 2; u[w + 15] = heat;
   }
   point(x: number, y: number, z: number, size: number, r: number, g: number, b: number, a: number, spr: number, rot = 0) {
     if (this.written >= this.cap + EXTRA) return; const u = this.out, w = this.written++ * 16;

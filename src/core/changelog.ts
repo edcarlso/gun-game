@@ -1,6 +1,11 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.4', title: 'IT THROWS FLAME NOW', items: [
+    ['The flamethrower', 'Rebuilt. It throws a long stream of burning fuel that sticks to things and leaves burning puddles.'],
+    ['Wet it down first', 'The second trigger sprays the fuel unlit. Cover the place, then add a spark. On a phone it is the WET button.'],
+    ['Return your empties', 'Reload when the tank is nearly dry and the old one gets thrown. It goes off where it lands.'],
+  ] },
   { v: '2.3', title: 'AIM COUNTS NOW', items: [
     ['Medals', 'Three in every place, each worth money once. "9mm only" is a real one.'],
     ['Aim bonus', 'Hit what you shoot at and the bill comes with a tip.'],

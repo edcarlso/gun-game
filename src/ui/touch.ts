@@ -55,10 +55,10 @@ export function createTouch(game: GameApi) {
 
   function reset() { ptrs.clear(); fires = 0; clearTimeout(hold); hold = 0; endStick(); input.fire = input.alt = false; setAim(false); for (const e of Object.values(b)) e.classList.remove('dn'); }
 
-  let alt = false, dry = false, grp = false, low = false, aim = false, mode = '';
+  let alt = '', dry = false, grp = false, low = false, aim = false, mode = '';
   function update(s: HudState) {
-    let a = false, d = false, m = 0; for (const x of s.ammo) if (x.alt) { a = true; d = x.cur <= 0; } else m++; if (d !== dry) { dry = d; b.alt.classList.toggle('dry', d); }
-    if (a !== alt) { alt = a; b.alt.hidden = !a; if (!a) input.alt = false; } if (m > 1 !== grp) { grp = m > 1; b.group.hidden = !grp; } if (s.fireGroup !== mode) { mode = s.fireGroup; grpCap.textContent = mode === 'main' ? 'MAIN' : mode === 'mounted' ? 'REST' : 'ALL'; }
+    let a = '', d = true, m = 0; for (const x of s.ammo) { if (x.altKind) { a = x.altKind; if (x.cur > 0) d = false; } if (!x.alt) m++; } if (!a) d = false; if (d !== dry) { dry = d; b.alt.classList.toggle('dry', d); }
+    if (a !== alt) { alt = a; b.alt.hidden = !a; input.alt = false; if (a) { b.alt.replaceChildren(icon(a === 'wet' ? 'drop' : 'grenade'), h('small', '', a === 'wet' ? 'WET' : 'BOOM')); b.alt.setAttribute('aria-label', a === 'wet' ? 'Spray it unlit' : 'Launcher'); } } if (m > 1 !== grp) { grp = m > 1; b.group.hidden = !grp; } if (s.fireGroup !== mode) { mode = s.fireGroup; grpCap.textContent = mode === 'main' ? 'MAIN' : mode === 'mounted' ? 'REST' : 'ALL'; }
     const r = s.ammo[0], l = !!r && r.cur <= r.max * 0.25 && !s.reloading; if (l !== low) { low = l; b.reload.classList.toggle('need', l); } if (input.aim !== aim) { aim = input.aim; b.aim.classList.toggle('lit', aim); }
   }
   let buzzed = 0; const hit = (kill: boolean) => { const n = performance.now(); if (input.touch && kill && n - buzzed > 70) { buzzed = n; buzz(12); } }, boom = () => { if (input.touch) { buzzed = performance.now() + 120; buzz([28, 20, 40]); } };

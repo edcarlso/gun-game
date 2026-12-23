@@ -7,13 +7,14 @@ import { col, dir, type Ctx } from './ctx';
 import { Decals } from './decals';
 import { BOOM_FX } from './explosions';
 import { Nukes } from './nuke';
+import { Rope } from './rope';
 import { Solids } from './solids';
 import { MAX_LIGHTS, Sprites } from './sprites';
 import { ST, TRAIL } from './styles';
 
 const NT = 64, NB = 8, NL = 12, NF = 32, NJ = 12;
 interface Lite { l: THREE.PointLight; i: number; age: number; life: number; key: number }
-interface Fire { on: boolean; gen: number; p: THREE.Vector3; size: number; t: number; st: number; et: number }
+interface Fire { on: boolean; gen: number; p: THREE.Vector3; size: number; clean: boolean; t: number; st: number; et: number }
 interface Jet { on: boolean; gen: number; p: THREE.Vector3; d: THREE.Vector3; kind: 'water' | 'gas' | 'foam' | 'sparks'; left: number; t: number }
 /** diameter, length in metres; a touch oversized so they read at arm's length. */
 const CASE: Record<Exclude<CasingKind, 'none'>, [number, number]> = { pistol: [0.0125, 0.026], rifle: [0.0135, 0.058], shell: [0.025, 0.074], big: [0.027, 0.135] };
@@ -42,18 +43,20 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
     floor: (x, y, z) => (stand > 0.4 && y > stand - 0.1 && (x - c.cam.x) ** 2 + (z - c.cam.z) ** 2 < 64 ? stand : 0),
   };
 
+  const rope = new Rope(c, sp.uniforms.uAmb); host.add(rope.mesh);
+
   // Pooled long-lived things
   const tr = new Float32Array(NT * 13); let trI = 0;           // from3 dir3 len head speed width rgb
   const bm = new Float32Array(NB * 12); let bmI = 0;           // a3 b3 width age life rgb
   const ls = new Float32Array(NL * 10), lsOn = new Uint8Array(NL);
-  const fires: Fire[] = Array.from({ length: NF }, () => ({ on: false, gen: 0, p: new THREE.Vector3(), size: 1, t: 0, st: 0, et: 0 }));
+  const fires: Fire[] = Array.from({ length: NF }, () => ({ on: false, gen: 0, p: new THREE.Vector3(), size: 1, clean: false, t: 0, st: 0, et: 0 }));
   const jets: Jet[] = Array.from({ length: NJ }, () => ({ on: false, gen: 0, p: new THREE.Vector3(), d: new THREE.Vector3(), kind: 'water', left: 0, t: 0 }));
   const dead: FxHandle = { stop() {}, move() {} };
   const handle = (e: Fire | Jet): FxHandle => { const gen = ++e.gen; return { stop() { if (e.gen === gen) e.on = false; }, move(p) { if (e.gen === gen) e.p.copy(p); } }; };
 
   function updateFires(dt: number) {
-    let n = 0; for (const f of fires) if (f.on) n++; if (!n) { fireLight.i = 0; return; }
-    const crowd = clamp(9 / n, 0.4, 1) * (0.45 + c.q * 0.55); let bx = 0, by = 0, bz = 0, bw = 0, bs = 0;
+    let n = 0; for (const f of fires) if (f.on) n++; let m = n; for (const x of rope.pools) if (x.on && x.k > 0.1) m++; if (!m) { fireLight.i = 0; return; }
+    const crowd = clamp(9 / Math.max(1, n), 0.4, 1) * (0.45 + c.q * 0.55); let bx = 0, by = 0, bz = 0, bw = 0, bs = 0, tw = 0;
     for (const f of fires) {
       if (!f.on) continue;
       const d = f.p.distanceTo(c.cam), lod = crowd * clamp(22 / (d + 4), 0.35, 1), s = f.size, w = s / (1 + d * 0.1); if (w > bw) { bw = w; bs = s; } bx += f.p.x * w; by += f.p.y * w; bz += f.p.z * w;
@@ -63,12 +66,13 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
         if (big) sp.emit(ST.flamePuff, x, y, z, rand(-0.2, 0.2), s * (0.7 + hot), rand(-0.2, 0.2), rand(0.45, 0.8), s * rand(0.2, 0.34), 1, 1, 1);
         else sp.emit(ST.tongue, x, y + s * 0.25, z, -Math.cos(a) * r * 0.8, s * (0.8 + hot * 1.1), -Math.sin(a) * r * 0.8, rand(0.35, 0.65), s * rand(0.28, 0.5) * (0.65 + hot * 0.6), 1, 1, 1);
       }
-      if (f.st <= 0) { f.st = 0.17; sp.emit(ST.darkSmoke, f.p.x + rand(-s, s) * 0.2, f.p.y + s * 0.75, f.p.z + rand(-s, s) * 0.2, rand(-0.2, 0.2), s * 0.9 + 0.5, rand(-0.2, 0.2), rand(1.3, 2.3), s * rand(0.28, 0.42), 1, 1, 1); }
+      if (f.st <= 0 && !f.clean) { f.st = 0.17; sp.emit(ST.darkSmoke, f.p.x + rand(-s, s) * 0.2, f.p.y + s * 0.75, f.p.z + rand(-s, s) * 0.2, rand(-0.2, 0.2), s * 0.9 + 0.5, rand(-0.2, 0.2), rand(1.3, 2.3), s * rand(0.28, 0.42), 1, 1, 1); }
       if (f.et <= 0) { f.et = rand(0.1, 0.3); sp.emit(ST.ember, f.p.x + rand(-s, s) * 0.3, f.p.y, f.p.z + rand(-s, s) * 0.3, rand(-0.6, 0.6), rand(1, 2.6), rand(-0.6, 0.6), rand(0.8, 1.7), rand(0.01, 0.022), 1, 1, 1); }
     }
-    let tw = 0; for (const f of fires) if (f.on) tw += f.size / (1 + f.p.distanceTo(c.cam) * 0.1);
+    for (const f of fires) if (f.on) tw += f.size / (1 + f.p.distanceTo(c.cam) * 0.1);
+    for (const x of rope.pools) if (x.on && x.k > 0.1) { const s = x.r * 0.75 * x.k, w = s / (1 + x.p.distanceTo(c.cam) * 0.1); if (w > bw) { bw = w; bs = s; } bx += x.p.x * w; by += x.p.y * w; bz += x.p.z * w; tw += w; }
     // One shared flickering light at the weighted centre of all fires.
-    fireLight.l.position.set(bx / tw, by / tw + 0.5 + bs * 0.3, bz / tw); fireLight.l.color.setRGB(1, 0.42, 0.11); fireLight.l.distance = 7 + bs * 5; fireLight.i = (7 + bs * 12) * Math.min(2, Math.sqrt(n)) * (0.8 + 0.14 * Math.sin(time * 13) + 0.1 * Math.sin(time * 31 + 1)); fireLight.age = 0; fireLight.life = 1;
+    fireLight.l.position.set(bx / tw, by / tw + 0.5 + bs * 0.3, bz / tw); fireLight.l.color.setRGB(1, 0.42, 0.11); fireLight.l.distance = 7 + bs * 5; fireLight.i = (7 + bs * 12) * Math.min(2, Math.sqrt(m)) * (0.8 + 0.14 * Math.sin(time * 13) + 0.1 * Math.sin(time * 31 + 1)); fireLight.age = 0; fireLight.life = 1;
   }
   function updateJets(dt: number) {
     for (const j of jets) {
@@ -163,8 +167,12 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
       if (size > 0.45 && Math.random() < 0.12) light(p.x, p.y + 0.3, p.z, 1, 0.45, 0.12, 14 * Math.min(size, 2), 8, 0.12);
     },
     smoke(p, v, size, color = 0xcccccc, life = 1) { const h = col(color); if (sp.load > 0.9) return; sp.emit(ST.smoke, p.x, p.y, p.z, v.x, v.y, v.z, life * rand(0.8, 1.25), size * rand(0.75, 1.1), h.r, h.g, h.b); },
-    fire(p, size) { const f = fires.find((e) => !e.on); if (!f) return dead; f.on = true; f.p.copy(p); f.size = size; f.t = f.st = 0; f.et = 0.1; return handle(f); },
+    fire(p, size, o) { const f = fires.find((e) => !e.on); if (!f) return dead; f.on = true; f.p.copy(p); f.size = size; f.clean = !!o?.clean; f.t = f.st = 0; f.et = 0.1; return handle(f); },
     jet(p, d, kind, duration) { const j = jets.find((e) => !e.on); if (!j) return dead; j.on = true; j.p.copy(p); j.d.copy(d).normalize(); j.kind = kind; j.left = duration; j.t = 0; return handle(j); },
+    rope(a, b, out, lit, load) { rope.rope(a, b, out, lit, load); },
+    nozzle(p, d, lit) { rope.nozzle(p, d, lit); if (!lit) return; gunLight.position.set(p.x, p.y + 0.05, p.z - 0.06); gunLight.color.setRGB(1, 0.5, 0.16); gunI = rand(1.1, 1.7); gunT = 1; },
+    splat(p, n, lit) { rope.splat(p, n, lit); },
+    puddle: (p, r, lit) => rope.puddle(p, r, lit),
     laser(slot, a, b, color, on) {
       if (slot < 0 || slot >= NL) return; lsOn[slot] = on ? 1 : 0; if (!on) return; const o = slot * 10, h = col(color); ls[o] = a.x; ls[o + 1] = a.y; ls[o + 2] = a.z; ls[o + 3] = b.x; ls[o + 4] = b.y; ls[o + 5] = b.z; ls[o + 6] = h.r; ls[o + 7] = h.g; ls[o + 8] = h.b;
     },
@@ -173,15 +181,15 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
       dt = Math.min(dt, 0.1); time += dt; const e = camera.matrixWorld.elements; c.cam.set(e[12]!, e[13]!, e[14]!); c.right.set(e[0]!, e[1]!, e[2]!); c.up.set(e[4]!, e[5]!, e[6]!); fwd.set(-e[8]!, -e[9]!, -e[10]!).normalize();
       if (host.parent && host.parent !== litParent) readAmbient(host.parent);
       steady = Math.abs(c.cam.y - lastCamY) < 0.5 * dt + 0.002 ? steady + dt : 0; lastCamY = c.cam.y; if (steady > 0.25) stand = c.cam.y > 2.1 ? c.cam.y - 1.66 : 0;
-      nukes.update(c, dt, warm > 0); updateFires(dt); sp.update(dt); vs.update(dt); so.update(dt, warm > 0); de.update(dt, warm > 0);
+      nukes.update(c, dt, warm > 0); rope.update(dt); if (warm > 0) rope.warm(); updateFires(dt); sp.update(dt); vs.update(dt); so.update(dt, warm > 0); de.update(dt, warm > 0);
       const L = sp.uniforms.uL.value, C = sp.uniforms.uLC.value;
       for (let i = 0; i < MAX_LIGHTS; i++) { const l = lights[i]!; if (l.age < 0) l.age = 0; else if (l !== fireLight) l.age += dt; const v = l === fireLight ? l.i : energy(l); l.l.intensity = v; const q = l.l.position; L[i]!.set(q.x, q.y, q.z, l.l.distance * 0.7); const k = Math.min(1.6, v * 0.016); C[i]!.set(l.l.color.r * k, l.l.color.g * k, l.l.color.b * k); }
       gunLight.intensity = gunT > 0 ? gunI * gunT : 0; gunT = Math.max(0, gunT - dt * 16);
-      sp.build(c.cam, fwd); updateJets(dt); drawLines(dt); sp.flush(warm > 0); vs.build(O, F); vs.flush(warm > 0); if (warm > 0) warm--;
+      sp.build(c.cam, fwd); updateJets(dt); drawLines(dt); rope.draw(); sp.flush(warm > 0); vs.build(O, F); rope.drawView(vs); vs.flush(warm > 0); if (warm > 0) warm--;
     },
-    setQuality(q) { c.q = q === 'high' ? 1 : q === 'medium' ? 0.7 : 0.4; sp.puffScale = q === 'high' ? 1 : q === 'medium' ? 1.08 : 1.28; sp.setLimit(q === 'high' ? 2400 : q === 'medium' ? 1500 : 800); so.setScale(q === 'high' ? 1 : q === 'medium' ? 0.7 : 0.36); },
+    setQuality(q) { rope.setQuality(q); c.q = q === 'high' ? 1 : q === 'medium' ? 0.7 : 0.4; sp.puffScale = q === 'high' ? 1 : q === 'medium' ? 1.08 : 1.28; sp.setLimit(q === 'high' ? 2400 : q === 'medium' ? 1500 : 800); so.setScale(q === 'high' ? 1 : q === 'medium' ? 0.7 : 0.36); },
     clear() {
-      sp.clear(); vs.clear(); so.clear(); de.clear(); nukes.clear(); tr.fill(0); bm.fill(0); lsOn.fill(0); for (const f of fires) { f.on = false; f.gen++; } for (const j of jets) { j.on = false; j.gen++; }
+      sp.clear(); vs.clear(); so.clear(); de.clear(); nukes.clear(); rope.clear(); tr.fill(0); bm.fill(0); lsOn.fill(0); for (const f of fires) { f.on = false; f.gen++; } for (const j of jets) { j.on = false; j.gen++; }
       for (const l of lights) { l.i = 0; l.age = 1; l.life = 1; l.l.intensity = 0; } gunT = 0; gunLight.intensity = 0; litParent = null; stand = 0;
     },
   };

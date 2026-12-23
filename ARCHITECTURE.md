@@ -25,7 +25,10 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/game/spores.ts` | `Spores` | Act three's holes in the floor, spore clouds, puddles and lobbed blobs |
 | `src/core/words.ts` | `words(act)` | Every text that depends on the act (robots or fungus): use it, never write either in the UI |
 | `src/game/gunner.ts` | `Gunner` | Firing, ammo, hitscan |
-| `src/game/projectiles.ts` | `Projectiles` | Rockets, grenades, flame, fireworks, the nuke |
+| `src/game/projectiles.ts` | `Projectiles` | Rockets, grenades, thrown fuel tanks, fireworks, the nuke |
+| `src/core/jet.ts`, `spill.ts` | `JET`, `altOf`, `bite` | Numbers of the flamethrower that rules, picture and shop share; what ALT does on a build |
+| `src/game/fuel.ts` | `Fuel` | Liquid fire: globs in flight, puddles, what sticks to things. One per `World`, as `w.fuel` |
+| `src/fx/rope.ts` | `Rope` | Everything the flamethrower draws |
 | `src/game/game.ts` | `Game` | State machine, scoring, unlocks, implements `GameApi` |
 | `src/audio/index.ts` | `createAudio()` | Synthesised sound and music. How to write a song: `src/audio/score.ts`; one per level in `src/audio/scores/` |
 | `src/fx/index.ts` | `createFx(host, view)` | Particles, explosions, decals, tracers |
@@ -128,7 +131,17 @@ Downtown and mars carry `invasion` on their `LevelDef`; the other eleven have an
 - Dress a place with `Growth` in `extras`: `overrun()` does a decent job by itself, the rest is by hand. It adds about 10k to 25k triangles.
 - Music is each place's own song gone off: `rot()` in `audio/score.ts` puts every note in the phrygian mode, `Band` plays it lower, slower and out of true. `node dev/tunes.mjs lint rotten` checks them, `museum~` is one by name. A sound that means "move" needs its message above 300 Hz (phones) and an entry in `CARRY` (`audio/index.ts`).
 
+## The flamethrower
+One idea: fuel is seconds of burning, wherever it is. In the air it is a glob, on the floor a puddle, on a thing a coat (`prop.coat`), and each is lit or only wet. Fire lights what is wet, wet never puts fire out.
+- `Gunner` sends 20 globs a second into `w.fuel.spray`. Several guns share one supply (`JET.most`), so past two a glob stands for more (`load`), costs more and looks thicker. Pools are fixed: `GLOBS`, `PUDDLES`, `TORCHES` in `core/jet.ts`.
+- ALT is decided in `altOf` and nowhere else: a launcher under the barrel keeps the button, otherwise it sprays unlit. `ammo[].altKind` tells the HUD and the touch button which.
+- `Fuel` reports, `Rope` draws. `fx.rope` for every joint and `fx.nozzle` for every nozzle go out again each frame and are forgotten after it; `fx.puddle` gives a handle. Up to five metres out it stays a thin cord: he has to see what he is aiming at.
+- An almost empty tank is thrown when the hands let go of it (`Act.tossed` in a reload style, before `loaded`). A style that never calls it throws at `loaded`.
+- The tank he threw is gone (`Gunner.bare`): putting the gun away halfway does not grow another. In act one a thing has to be held in the jet for `SINGE` seconds before it catches, or one sweep from the door takes the shop.
+- Fire touches objects, robots and fungus. The shop says "everything".
+
 ## Testing
+- `tests/flame.mjs` covers the jet, puddles, wet and lit, the tank and how much of a shop one match may take. `jet`, `floor`, `wet`, `tank` or `town` runs one part.
 - `tests/skill.mjs` covers plate, the aim rule, blasts, beats and weight. Run it after touching any `plate`: it checks how many hits a cheap gun needs and prints what hosing takes.
 - `tests/medals.mjs` covers the table of medals, what each one is judged by and what is paid. Move its inputs along with a threshold.
 - `tests/fungus.mjs rules` covers act three's campaign, saves and mechanics, `places` wins all twelve. Without an argument it does both.

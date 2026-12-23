@@ -40,6 +40,16 @@ export const TWIN_MAG: TwinStyle[] = [
   } },
 ];
 
+/** Two flamethrowers. Both arms back, both arms forward, and the empties keep going. */
+export const TWIN_FUEL: TwinStyle[] = [{ name: 'RETURN YOUR EMPTIES', dur: 2.6, ok: magged, run(r, l) {
+  both(r, l, (a, i) => {
+    const z = -0.42 - far(a) * 0.6, p: P3 = [0.18 + far(a) * 0.3, -0.1 - far(a) * 0.4, z], rest = a.w.cargo!.rest, at = { space: a.g, x: rest }, T = 0.56, u = 1.3 + i * 0.12, old = a.prop(a.w.cloneCargo()!), nu = a.prop(a.w.cloneCargo()!);
+    a.gun(0.3, [p[0], p[1] - 0.03, z + 0.16], [0.75, 0.2, 0.15], { ease: 'outCubic' }); if (!i) a.sfx(0.18, 'tank_off').sfx(0.44, 'whoosh'); a.gun(T, [p[0], p[1] + 0.05, z - 0.1], [-0.35, 0.08, 0], { ease: 'inCubic' }); a.show('mag', T - 0.02, false); a.put(old, T - 0.02, at); a.fling(old, T, at, [0, 1.6, -3], [-8, 1, 2]); a.tossed(T, old); a.bump(T, [0, 0.02, -0.04], [-0.08, 0, 0]);
+    a.gun(0.86, p, [0.15, 0.1, 0]); a.gun(u - 0.16, p, [0.55, 0.3, 0.7], { ease: 'outBack' }); const from = new X().mul(a.camX(p, [0.55, 0.3, 0.7]), rest); from.p.y += 0.55; a.put(nu, u - 0.34, { space: 'cam', x: from }); a.put(nu, u, at, { ease: 'inQuad', turns: 1, axis: [0, 0, 1] }); a.hide(nu, u + 0.01); a.show('mag', u, true); a.loaded(u); a.sfx(u - 0.01, 'mag_in', { pitch: 0.7 }).sfx(u + 0.02, 'slap', { gain: 0.7, pitch: 0.8 }); a.bump(u, [0, -0.04, 0], [-0.05, 0, 0.05]);
+    a.gun(1.72, p, [0.3, 0.2, 0.2]); if (!i) a.sfx(1.8, 'charge_up', { gain: 0.3, pitch: 1.4 }); a.gunHome(2.3 + i * 0.08, { ease: 'outBack' });
+  });
+} }];
+
 const OPEN: RigNode[] = ['crane', 'break', 'cover', 'pump', 'lever'];
 /** A loose piece of whatever this weapon eats. */
 export function ammoFor(a: Act) {

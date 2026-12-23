@@ -17,10 +17,10 @@ const GUN: Record<GunSound, GunMix> = {
   rocket: { g: 1.05, send: 0.3, duck: 0.35, sup: null }, grenade: { g: 1, send: 0.2, duck: 0.6, sup: null }, mk19: { g: 1, send: 0.25, duck: 0.5, sup: null }, recoilless: { g: 1.2, send: 0.55, duck: 0.25, sup: null }, davy: { g: 1.2, send: 0.6, duck: 0.2, sup: null }, flame: { g: 0.7, send: 0.05, duck: 0.7, sup: null }, gau8: { g: 0.5, send: 0, duck: 1, sup: null },
 };
 /** If a take has not been rendered yet, the closest thing that has. */
-const NEAR: Partial<Record<BankId, [BankId, number]>> = { 'gun:tommy': ['gun:pistol', 0.8], 'gun:hmg': ['gun:pistol', 0.6], 'gun:recoilless': ['sfx:boom_small', 1], 'sfx:boom_huge': ['sfx:boom_big', 0.8], 'sfx:boom_nuke': ['sfx:boom_huge', 0.7], 'gun:mk19': ['gun:grenade', 0.9], 'gun:davy': ['sfx:boom_big', 0.9], 'sfx:hit_fungus': ['sfx:hit_dirt', 1.2], 'sfx:break_fungus': ['sfx:break_fruit', 0.8], 'sfx:weak_kill': ['sfx:pop', 1], 'sfx:weak_hit': ['sfx:hitmarker', 1.3] };
+const NEAR: Partial<Record<BankId, [BankId, number]>> = { 'gun:tommy': ['gun:pistol', 0.8], 'gun:hmg': ['gun:pistol', 0.6], 'gun:recoilless': ['sfx:boom_small', 1], 'sfx:boom_huge': ['sfx:boom_big', 0.8], 'sfx:boom_nuke': ['sfx:boom_huge', 0.7], 'gun:mk19': ['gun:grenade', 0.9], 'gun:davy': ['sfx:boom_big', 0.9], 'sfx:hit_fungus': ['sfx:hit_dirt', 1.2], 'sfx:break_fungus': ['sfx:break_fruit', 0.8], 'sfx:weak_kill': ['sfx:pop', 1], 'sfx:weak_hit': ['sfx:hitmarker', 1.3], 'sfx:fuel_catch': ['sfx:whoosh', 0.6], 'sfx:short_out': ['sfx:zap', 0.8] };
 const BOOM: Partial<Record<SfxName, { near: number; duck: number; stun: number }>> = { boom_small: { near: 10, duck: 0.45, stun: 0 }, boom_big: { near: 16, duck: 0.28, stun: 0 }, boom_huge: { near: 26, duck: 0.15, stun: 0.62 }, boom_nuke: { near: 80, duck: 0.04, stun: 1 }, fun_roar: { near: 24, duck: 0.4, stun: 0 }, fun_rumble: { near: 24, duck: 0.6, stun: 0 } };
 /** What tells you to get out of the way is heard further off than what does not. */
-const CARRY: Partial<Record<SfxName, number>> = { fun_rise: 9, fun_swell: 9, fun_leap: 8, fun_spit: 8, fun_bulb: 14 };
+const CARRY: Partial<Record<SfxName, number>> = { fun_rise: 9, fun_swell: 9, fun_leap: 8, fun_spit: 8, fun_bulb: 14, fuel_catch: 9 };
 const FOLEY = new Set<string>('mag_out mag_in mag_drop slide_back slide_release bolt_open bolt_close bolt22_open bolt22_close pump shell_in cylinder_open cylinder_close cylinder_spin break_open break_close lever_cock belt_rattle cover_open cover_slam rocket_in charge_up dry_fire whoosh slap casing toast_pop twirl servo hitmarker cash combo_up tick footstep land'.split(' '));
 const NOOP: LoopHandle = { set() {}, stop() {} };
 
@@ -98,7 +98,7 @@ export class Sound {
     let lastSet = -1;
     return {
       set: (x) => { if (done) return; if (x.gain !== undefined) gain = x.gain; if (x.pitch !== undefined) pitch = x.pitch; if (x.pos && pos) { pos.x = x.pos.x; pos.y = x.pos.y; pos.z = x.pos.z; } const t = this.mix.c.currentTime; if (t - lastSet > 0.03) { lastSet = t; self.refresh(); } },
-      stop: () => { if (done) return; done = true; this.live.delete(self); if (v) this.mix.fade(v, n === 'fire' ? 0.6 : n === 'flame' ? 0.22 : 0.12); },
+      stop: () => { if (done) return; done = true; this.live.delete(self); if (v) this.mix.fade(v, n === 'fire' ? 0.6 : n === 'flame' ? 0.22 : n === 'fuel_wet' ? 0.16 : 0.12); },
     };
   }
 

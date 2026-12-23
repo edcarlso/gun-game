@@ -2,7 +2,7 @@ import type { GunInfo, WInfo } from '../gunInfo';
 import { Timeline, type Track } from '../timeline';
 import { clamp } from '../../core/math';
 import { Act, type Stage } from './act';
-import { TWIN_ANY, TWIN_MAG, type TwinStyle } from './akimboStyles';
+import { TWIN_ANY, TWIN_FUEL, TWIN_MAG, type TwinStyle } from './akimboStyles';
 import { DAVY } from './davy';
 import { BELT, FUEL, GATLING, GRENADES, HMG, MK19, QUAD, RECOILLESS, ROCKET, TOMMY, TUBE_JOB } from './heavyStyles';
 import { BOLT_MAG, DRUM_SOLO, inGrip, PISTOL, RIFLE, type Style } from './magStyles';
@@ -22,7 +22,7 @@ export function stylesFor(a: Act): Style[] {
   }
   l = l.filter((s) => !s.ok || s.ok(a)); return l.length ? l : [PISTOL[0]!];
 }
-export const twinStylesFor = (a: Act): TwinStyle[] => [...TWIN_MAG, ...(a.w.has('mag') && a.w.type !== 'belt' ? [] : TWIN_ANY)].filter((s) => !s.ok || s.ok(a));
+export const twinStylesFor = (a: Act): TwinStyle[] => a.w.type === 'fuel' && a.w.has('mag') ? TWIN_FUEL : [...TWIN_MAG, ...(a.w.has('mag') && a.w.type !== 'belt' ? [] : TWIN_ANY)].filter((s) => !s.ok || s.ok(a));
 function choose<T extends { name: string }>(l: T[], key: string, st: Stage): T { const f = l.find((s) => s.name === debugStyle.force); if (f) return f; const o = l.length > 1 ? l.filter((s) => s.name !== st.last[key]) : l, s = o[Math.floor(Math.random() * o.length)]!; st.last[key] = s.name; return s; }
 
 export function buildReload(st: Stage, infos: [GunInfo | null, GunInfo | null], weapons: number[], speed: number, load: (i: number) => void): Timeline {
