@@ -11,14 +11,15 @@ import { FUEL } from './fuel';
 import { FUNGUS } from './fungus';
 import { PLACES, ROLLING } from './places';
 import { ROBOTS } from './robots';
+import { STEEL } from './steel';
 import { TOYS } from './toys';
 import { UI } from './uisounds';
 
 export type BankId = `gun:${GunBufferId}` | `sfx:${SfxName}` | `loop:${LoopName}` | `mus:${Inst}`;
 export interface Take { id: BankId; variant: number; data: Buf; rate: number }
 
-const SFX: Record<SfxName, Recipe> = { ...BOOMS, ...MATERIALS, ...TOYS, ...FOLEY, ...UI, ...ROBOTS, ...FUNGUS, ...FUEL, ...PLACES };
-/** Last in line, so that every sound that was there before keeps its seed. */ const LATE = new Set([...Object.keys(FUNGUS), 'fun_hum', ...Object.keys(FUEL), 'fuel_wet', ...Object.keys(PLACES), ...Object.keys(ROLLING)]);
+const SFX: Record<SfxName, Recipe> = { ...BOOMS, ...MATERIALS, ...TOYS, ...FOLEY, ...UI, ...ROBOTS, ...FUNGUS, ...FUEL, ...PLACES, ...STEEL };
+/** Last in line, so that every sound that was there before keeps its seed. */ const LATE = new Set([...Object.keys(FUNGUS), 'fun_hum', ...Object.keys(FUEL), 'fuel_wet', ...Object.keys(PLACES), ...Object.keys(ROLLING), ...Object.keys(STEEL)]);
 export const RECIPES = {} as Record<BankId, Recipe>;
 for (const [p, set] of [['gun', GUNS], ['sfx', SFX], ['loop', LOOPS], ['mus', INSTRUMENTS]] as const) for (const [n, r] of Object.entries(set)) if (!LATE.has(n)) RECIPES[`${p}:${n}` as BankId] = r;
 for (const n of LATE) if (n in SFX) RECIPES[`sfx:${n}` as BankId] = SFX[n as SfxName]; else RECIPES[`loop:${n}` as BankId] = LOOPS[n as LoopName];
@@ -26,7 +27,7 @@ for (const n of LATE) if (n in SFX) RECIPES[`sfx:${n}` as BankId] = SFX[n as Sfx
 /** Heard in the first minute of a new career; rendered before anything else. */
 const FIRST: BankId[] = [
   'sfx:ui_click', 'gun:pistol', 'sfx:hitmarker', 'sfx:break_glass', 'sfx:hit_dirt', 'sfx:hit_metal', 'sfx:casing', 'sfx:slide_back', 'sfx:slide_release', 'sfx:mag_out', 'sfx:mag_in', 'sfx:footstep', 'gun:plink22', 'sfx:bolt22_open', 'sfx:bolt22_close', 'sfx:hit_wood', 'sfx:hit_glass',
-  'sfx:break_wood', 'sfx:break_metal', 'sfx:break_fruit', 'sfx:break_ceramic', 'sfx:boom_small', 'sfx:boom_big', 'sfx:ui_back', 'sfx:ricochet', 'loop:fire', 'sfx:dry_fire', 'sfx:whoosh', 'sfx:ding', 'sfx:pop', 'sfx:land',
+  'sfx:break_wood', 'sfx:break_metal', 'sfx:break_fruit', 'sfx:break_ceramic', 'sfx:boom_small', 'sfx:boom_big', 'sfx:ui_back', 'sfx:ricochet', 'loop:fire', 'sfx:dry_fire', 'sfx:whoosh', 'sfx:ding', 'sfx:steel_hi', 'sfx:steel_lo', 'sfx:pop', 'sfx:land',
 ];
 /** [id, variant] in render order: one take of everything first, then the variations. Of the instruments, only those named in `band`. */
 export function renderOrder(maxTakes = 9, band: readonly Inst[] = []): [BankId, number][] {

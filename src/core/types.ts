@@ -255,6 +255,8 @@ export type SfxName =
   | 'ding' | 'bell' | 'ricochet' | 'pop' | 'splash' | 'zap' | 'piano_crash' | 'car_alarm' | 'jackpot' | 'glass_rain' | 'squeak' | 'party_horn' | 'arcade_death' | 'quack' | 'airhorn' | 'clank' | 'thud' | 'firework_whistle' | 'firework_crackle' | 'fuse' | 'hiss'
   // the places in between
   | 'gong_tin' /* a large thin sheet of metal comes off something */ | 'drum_far' /* one big drum, a long way off */ | 'wood_creak' /* timber about to have an opinion */
+  // steel targets, in tune: pitch 1 is STEEL_ROOT in core/tunes.ts
+  | 'steel_lo' | 'steel_hi'
   // explosions
   | 'boom_small' | 'boom_big' | 'boom_huge' | 'boom_nuke'
   // robots
@@ -433,6 +435,8 @@ export interface WorldApi {
   damage(p: Prop, h: Partial<HitInfo> & { damage: number }): void;
   /** Destroy regardless of hp. */
   destroy(p: Prop, h?: Partial<HitInfo>): void;
+  /** Pays for it and counts it now, once, though it stays up for a few more hits. Call it again on each of those with the seconds it took: he gets them back on the clock, and the combo waits. */
+  encore(p: Prop, h?: Partial<HitInfo>, spent?: number): void;
   ignite(p: Prop): void;
   /** Hurts/shoves props in radius, does fx + sound + camera shake. */
   explode(p: THREE.Vector3, o: BlastOpts): void;
@@ -451,7 +455,7 @@ export interface WorldApi {
   pose(p: Prop, part: string, m: THREE.Matrix4): void;
   shake(amount: number): void; // 0.1 tap .. 2 nuke
   slowmo(seconds: number, scale?: number): void;
-  bonus(p: THREE.Vector3, label: string, value: number): void; // extra $ with a floating label, e.g. "BULLSEYE"
+  bonus(p: THREE.Vector3, label: string, value: number, /** Pays and says nothing. */ quiet?: boolean): void; // extra $ with a floating label, e.g. "BULLSEYE"
 
   // ── robots ── (p must have def.bot)
   /** Living robots, pods included. Do not keep the array. */

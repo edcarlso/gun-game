@@ -8,6 +8,7 @@ import type { AudioApi, BuiltGun, Checkpoint, FightHud, FxApi, GameApi, GameMode
 import { heft } from '../core/heft';
 import { altOf } from '../core/jet';
 import { clamp, damp } from '../core/math';
+import { WINDOW } from '../core/tunes';
 import { accuracyOf, judge, medalPay, medalsFor } from '../core/medals';
 import { words } from '../core/words';
 import { mats } from '../core/mats';
@@ -29,6 +30,7 @@ import { OUTBREAKS } from '../levels/outbreak';
 import { createUi } from '../ui';
 import { createGunsmith } from '../gunsmith';
 
+/** An encore costs him the seconds and the rounds, and those have to be loaded again. */ const RELOAD = 1.35;
 const COMBO_SECONDS = 3, STARS = [0.35, 0.65, 0.9], MAX_DEBRIS: Record<Quality, number> = { high: 60, medium: 36, low: 20 };
 /** The combo counts how long you keep it up, not how many plates were on the shelf: a burst of kills adds at most this many, refilled per second. */
 const COMBO_BURST = 3, COMBO_RATE = 3.5;
@@ -173,7 +175,7 @@ export class Game implements GameApi {
   }
   play(id: LevelId, mode: GameMode, act: Act = 1, over = false) {
     act = actOf(id, act); const inv = this.robots(id, act); if (inv ? mode === 'rampage' : mode === 'invasion') mode = inv ? 'invasion' : 'rampage';
-    this.mode = mode; this.act = act; if (!this.world || !this.fresh || this.level?.id !== id || this.builtAct !== act) this.loadLevel(id, act); this.fresh = false; this.save.lastLevel = id; this.save.lastAct = act; if (over && mode === 'invasion') this.forget(id, act); const from = this.checkAt(id, mode, act); this.sharp = this.soft = 0; this.enlist(inv, from); this.bar = recordOf(this.save, id, act)?.best ?? 0; this.comboRoom = COMBO_BURST; this.bonusAt.clear(); this.score = this.combo = this.comboT = this.topCombo = this.shots = this.kills = 0; this.score = this.carried = from?.score ?? 0; this.gunner.beats.load(from?.tally); this.uncounted = !!from && !from.tally; this.gongs = []; this.settled = false; this.threeAt = null; this.hinted = false; this.clean = true; this.biggest = null; this.runNews = []; this.advert = null; this.endT = -1; this.timeLeft = mode === 'rampage' ? clockOf(id, act) : null; this.slow.t = 0; this.lastTick = 0;
+    this.mode = mode; this.act = act; if (!this.world || !this.fresh || this.level?.id !== id || this.builtAct !== act) this.loadLevel(id, act); this.fresh = false; this.owed = this.bow = 0; this.save.lastLevel = id; this.save.lastAct = act; if (over && mode === 'invasion') this.forget(id, act); const from = this.checkAt(id, mode, act); this.sharp = this.soft = 0; this.enlist(inv, from); this.bar = recordOf(this.save, id, act)?.best ?? 0; this.comboRoom = COMBO_BURST; this.bonusAt.clear(); this.score = this.combo = this.comboT = this.topCombo = this.shots = this.kills = 0; this.score = this.carried = from?.score ?? 0; this.gunner.beats.load(from?.tally); this.uncounted = !!from && !from.tally; this.gongs = []; this.settled = false; this.threeAt = null; this.hinted = false; this.clean = true; this.biggest = null; this.runNews = []; this.advert = null; this.endT = -1; this.timeLeft = mode === 'rampage' ? clockOf(id, act) : null; this.slow.t = 0; this.lastTick = 0;
     this.audio.setBoss(false); this.gunner.refill(); this.equipBuild(this.build); this.setState('playing'); this.desktop.lock(); this.prebuild();
     const hello = () => this.ui.announce(this.level!.name, from ? words(act).again : mode === 'rampage' ? `Wreck everything. ${Math.ceil(this.timeLeft!)} seconds.` : inv && !inv.calm ? inv.hello ?? (mode === 'free' ? words(act).helloFree : words(act).hello) : inv ? (act === 3 && inv.hello) || 'Wreck everything. Take your time.' : 'No clock. No rules.', 'star');
     if (this.warming) { this.ui.setState('loading'); this.ui.setLoading(0.8, 'LOADING AMMO'); this.onWarm = () => { if (this.state === 'playing') { this.ui.setState('playing'); hello(); } }; } else hello();
@@ -226,7 +228,8 @@ export class Game implements GameApi {
     this.unload(); const l = (this.level = LEVELS.find((x) => x.id === id) ?? LEVELS[0]!), inv = this.robots(l.id, act), indoor = l.space === 'indoor', sky = act === 3 && inv ? { ...l.sky, ...overgrownSky(l.sky, indoor), ...inv.sky } : act === 2 && inv && !l.invasion ? { ...l.sky, ...wrongSky(l.sky, indoor), ...inv.sky } : l.sky; this.builtAct = act;
     const w = (this.world = new World(this.fx, this.audio, {
       kill: (p, h) => this.onKill(p, h), armor: () => this.ui.hit('armor'), shake: (a) => { if (this.player && this.state === 'playing') this.player.trauma = Math.min(1.6, this.player.trauma + a * 0.75); },
-      slowmo: (t, k) => { if (this.slow.t <= 0) this.slow = { t, k }; }, bonus: (p, label, v) => this.onBonus(p, label, v),
+      slowmo: (t, k) => { if (this.slow.t <= 0) this.slow = { t, k }; }, bonus: (p, label, v, quiet) => this.onBonus(p, label, v, false, quiet),
+      encore: (s) => { if (this.state !== 'playing') return; this.bow = WINDOW; this.owed += Math.min(s, this.time - this.owedAt) * RELOAD; /* two at once are one while */ this.owedAt = this.time; if (s && this.combo) this.comboT = 1; },
       launch: (k, p, v, s) => this.proj?.add(k, p, v, s),
       hurt: (n, from, knock) => { const p = this.player, h = this.health; if (this.state !== 'playing' || !p || !h || this.endT >= 0) return false; h.guard = carries(this.build.tree, 'apple_pie') ? PIE : 1; if (!h.hurt(n, from)) return false; if (knock) { const x = p.pos.x - from.x, z = p.pos.z - from.z, q = Math.hypot(x, z) || 1; p.nudge((x / q) * knock, (z / q) * knock); } return true; },
       part: (p, z, at) => this.onPart(p, z, at), weak: (p, z, k) => this.onWeak(p, z, k), gone: (p) => this.fight?.gone(p), sky: (d, s) => this.sky?.shift(d, s),
@@ -289,6 +292,7 @@ export class Game implements GameApi {
   /** Things pay what the place pays. In acts two and three robots, and anything to do with them, pay better. */
   private pay(v: number, bots = false) { const id = this.level!.id; return Math.max(1, Math.round(v * (!bots || this.act === 1 ? LEVEL_PAY[id] : this.act === 3 ? OUTBREAK_PAY(id) : INVASION_PAY(id)))); }
   private lastChime = 0;
+  /** Seconds the clock waits for him: what it took to shoot at something that had been paid for. */ private owed = 0; private owedAt = 0; /** How long the last thing standing may still have an audience. */ private bow = 0;
   /** What the shot now being fired did to a soft spot: nothing, hit it, finished it off. */ private soft = 0; /** Soft kills in a row, and when the last one was. */ private sharp = 0; private sharpAt = -9;
   private onWeak(p: PropImpl, z: PartZone, kill: boolean) {
     if (this.state !== 'playing') return; this.soft = Math.max(this.soft, kill ? 2 : 1); if (!kill) return;
@@ -299,8 +303,8 @@ export class Game implements GameApi {
   /** Something came off a robot. */
   private onPart(p: PropImpl, z: PartZone, at = p.center) { if (this.state !== 'playing') return; this.ui.hit('kill'); if (z.value) this.onBonus(at, z.label ?? 'PART OFF', z.value, !!p.bot); }
   /** Trick bonus. Nine pellets in one bullseye are one bullseye. */
-  private onBonus(p: THREE.Vector3, label: string, v: number, bots = false) {
-    if (this.state !== 'playing' || !(v > 0)) return; let b = this.bonusAt.get(label); if (!b) this.bonusAt.set(label, (b = { paid: -9, shown: -9 })); if (this.time - b.paid < 0.35) return; b.paid = this.time; v = this.pay(v, bots); this.award(v);
+  private onBonus(p: THREE.Vector3, label: string, v: number, bots = false, quiet = false) {
+    if (this.state !== 'playing' || !(v > 0)) return; let b = this.bonusAt.get(label); if (!b) this.bonusAt.set(label, (b = { paid: -9, shown: -9 })); if (this.time - b.paid < 0.35) return; b.paid = this.time; v = this.pay(v, bots); this.award(v); if (quiet) return;
     if (this.time - this.bonusAny < 0.12 || this.time - b.shown < 0.7) return; this.bonusAny = b.shown = this.time; const s = this.screen(p); if (s) this.ui.pop(s.x, s.y, `${label} +$${v}`, 2);
   }
   private screen(p: THREE.Vector3) { const v = p.clone().project(this.engine.camera); return v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1 ? null : { x: ((v.x + 1) / 2) * this.engine.w, y: ((1 - v.y) / 2) * this.engine.h }; }
@@ -361,8 +365,9 @@ export class Game implements GameApi {
     this.comboRoom = Math.min(COMBO_BURST, this.comboRoom + dt * COMBO_RATE);
     if (this.combo) { this.comboT -= dt / COMBO_SECONDS; if (this.comboT <= 0) { this.combo = this.comboT = this.lastChime = 0; } } this.audio.setIntensity(clamp(this.combo / 25 + this.gunner.heat * 0.3));
     if (this.timeLeft !== null && this.threeAt === null && this.stars() > 2) this.threeAt = this.timeLeft;
-    if (this.timeLeft !== null && this.endT < 0) { this.timeLeft -= real; const sec = Math.ceil(this.timeLeft); if (sec <= 10 && sec !== this.lastTick && sec > 0) { this.lastTick = sec; this.audio.play('tick', { gain: 0.6, pitch: sec <= 3 ? 1.4 : 1 }); } if (this.timeLeft <= 0) { this.timeLeft = 0; this.endT = 1.6; this.slow = { t: 1.6, k: 0.25 }; this.ui.announce("TIME'S UP", undefined, 'warn'); this.audio.play('airhorn', { gain: 0.6 }); } }
-    if (this.endT < 0 && !this.fight && w.total > 0 && w.destroyed >= w.total) { this.endT = 3; this.ui.announce('TOTAL DESTRUCTION', 'Nothing left. Beautiful.', 'star'); this.audio.play('ui_fanfare'); if (this.timeLeft) this.award(Math.round(this.timeLeft) * 25); }
+    this.bow -= dt; const wait = Math.min(this.owed, real); this.owed -= wait;
+    if (this.timeLeft !== null && this.endT < 0) { this.timeLeft -= real - wait; const sec = Math.ceil(this.timeLeft); if (sec <= 10 && sec !== this.lastTick && sec > 0) { this.lastTick = sec; this.audio.play('tick', { gain: 0.6, pitch: sec <= 3 ? 1.4 : 1 }); } if (this.timeLeft <= 0) { this.timeLeft = 0; this.endT = 1.6; this.slow = { t: 1.6, k: 0.25 }; this.ui.announce("TIME'S UP", undefined, 'warn'); this.audio.play('airhorn', { gain: 0.6 }); } }
+    if (this.endT < 0 && !this.fight && w.total > 0 && w.destroyed >= w.total && this.bow <= 0) { this.endT = 3; this.ui.announce('TOTAL DESTRUCTION', 'Nothing left. Beautiful.', 'star'); this.audio.play('ui_fanfare'); if (this.timeLeft) this.award(Math.round(this.timeLeft) * 25); }
     if (this.endT > 0) { this.endT -= real; if (this.endT <= 0) { this.finish(); return; } }
     const h = this.hudState, merged = g.weapons.map((mw, k2): HudState['ammo'][number] => { const sl = this.gunner.slots.filter((x) => x.i === k2); return { name: mw.def.name, cur: sl.reduce((a, x) => a + x.ammo, 0), max: sl.length * mw.stats.magSize, alt: k2 > 0 && !!mw.def.underslung, altKind: k2 > 0 && mw.def.underslung ? 'boom' : wet && mw.stats.projectile === 'flame' ? 'wet' : undefined }; });
     Object.assign(h, { gunName: this.build.name, stanceName: this.vm.stanceName(this.vm.stance), mode: this.mode, levelName: this.level!.name, ammo: merged, reloading: this.gunner.reloading, fireGroup: this.gunner.group, score: this.score, combo: this.combo, comboT: Math.max(0, this.comboT), timeLeft: this.timeLeft, destruction: this.fight?.calm || this.fight?.eve ? this.razed() : this.pct(), cash: this.save.cash, aim01: this.vm.peek ? 0 : this.vm.aim01, overlay: opt?.overlay && this.vm.aim01 > 0.85 ? opt.overlay : 'none', spread: (g.weapons[0]!.stats.spread * 5 + this.gunner.heat * 18 + p.speed01 * 8) * (1 - this.vm.aim01 * 0.6), onTarget: onT || !!this.gunner.magnet, fps: e.fps, fight: this.fight && !this.fight.calm && !this.fight.eve ? this.fightHud : null } satisfies HudState);

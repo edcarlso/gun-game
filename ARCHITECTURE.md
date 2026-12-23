@@ -30,6 +30,7 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/game/fuel.ts` | `Fuel` | Liquid fire: globs in flight, puddles, what sticks to things. One per `World`, as `w.fuel` |
 | `src/fx/rope.ts` | `Rope` | Everything the flamethrower draws |
 | `src/game/game.ts` | `Game` | State machine, scoring, unlocks, implements `GameApi` |
+| `src/core/tunes.ts` | `TUNES`, `Song`, `deal`, `WINDOW` | What the steel targets play, one note a hit |
 | `src/audio/index.ts` | `createAudio()` | Synthesised sound and music. How to write a song: `src/audio/score.ts`; one per level in `src/audio/scores/` |
 | `src/fx/index.ts` | `createFx(host, view)` | Particles, explosions, decals, tracers |
 | `src/guns/builder.ts` | `buildGun(build)` | Turns a recursive `GunNode` tree into a `BuiltGun` |
@@ -75,6 +76,14 @@ What keeps an expensive gun from playing the game by itself. Cheap guns must nev
 - **Style pay.** In a fight plain kills stop feeding the combo at 14 (x3); soft spots and mid-air kills (`World.airborne`, asked before the shot shoves it) go on to x5. SKEET, UNTOUCHED and the aim bonus come on top. The aim bonus and medals are cash, never score.
 - **Accuracy** is counted in beats of a quarter second, so a minigun and a bolt action can be compared. In a wave only what fights back counts as a hit, between waves nobody counts. Always game time, or slow motion changes the number.
 - **Weight.** Nothing up to 8 kg, then slower walking, aiming and swapping and more climb. Pace never goes under 0.83: that is what it takes to walk out of the last boss's rings. Damage, spread and turning stay out of it.
+
+## Steel that plays
+Every hit on a steel target is the next note of a tune (`core/tunes.ts`, rules in `props/smash/targets.ts`). Never name one on screen, and no counting either.
+- A hit within `WINDOW` (1.4 s of game time) of the last is the next note, a later one the first note of the same tune. The .22 fires every 0.63 s: one miss is forgiven, a reload is not. So no tune is longer than its magazine, ten.
+- A plate is paid for and counted on the fifth hit, as before there were tunes. Then anything light (`LIGHT`) may play on: `w.encore(p, h, spent)` gives back the seconds on the clock, and a third more for the rounds (12 a plate at most, before the third) and keeps the combo. Heavy rounds, blasts and shotguns send it off as they always did; so does the next hit of somebody who never gets past three notes, or who starts again for the third time (`AGAIN`).
+- Hanging plates have a tune each, the rack and each tree share one between their plates. `deal` never gives neighbours the same.
+- `steel_lo` and `steel_hi` are the only sounds with an exact pitch: one take, no wobble, one note at a time (`Sound.play`). `strike(midi)` says which and how fast.
+- A new tune: public domain, known by its pitches alone in equal steps, ends where a phrase does. Type it into `tests/steel.mjs` as well.
 
 ## Medals
 Three per place and act, rows in `core/medals.ts`. Saved in `LevelRecord.medals` by key, never by number: move a threshold whenever it is wrong, never swap a key, and never use one twice at a place.
@@ -146,6 +155,7 @@ One idea: fuel is seconds of burning, wherever it is. In the air it is a glob, o
 ## Testing
 - `tests/flame.mjs` covers the jet, puddles, wet and lit, the tank and how much of a shop one match may take. `jet`, `floor`, `wet`, `tank` or `town` runs one part.
 - `tests/skill.mjs` covers plate, the aim rule, blasts, beats and weight. Run it after touching any `plate`: it checks how many hits a cheap gun needs and prints what hosing takes.
+- `tests/steel.mjs` covers the tunes, their pitch, the window and who gets paid when. `notes` needs no browser.
 - `tests/medals.mjs` covers the table of medals, what each one is judged by and what is paid. Move its inputs along with a threshold.
 - `tests/fungus.mjs rules` covers act three's campaign, saves and mechanics, `places` wins every place in it. Without an argument it does both.
 - `tests/robots.mjs` covers the invasion rules, `tests/smoke.mjs` every place in act one and five of them in act two.
