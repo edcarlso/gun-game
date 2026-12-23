@@ -13,7 +13,9 @@ import type { HitInfo, Prop, PropDef, WorldApi } from '../core/types';
 /** Paid for and left alone this long, a sign goes home by itself: nothing that has been counted stays about looking as if it had not. */ const TIRED = 6;
 
 /** The best noise in the game. Carries further than physics says it should, because hearing it is the point. */
-export function ring(at3: THREE.Vector3, w: WorldApi, midi: number, k = 1, delay = 0) { const t = strike(midi); w.audio.play(t.s, { pos: at3, gain: 1.15 * k * Math.min(2.4, Math.max(1, at3.distanceTo(w.playerPos) / 6)), pitch: t.pitch, delay }); }
+export function ring(at3: THREE.Vector3, w: WorldApi, midi: number, k = 1, delay = 0, /** A second one with it, just as loud. */ two?: number) {
+  const gain = 1.15 * k * (two === undefined ? 1 : 0.75) * Math.min(2.4, Math.max(1, at3.distanceTo(w.playerPos) / 6)), t = strike(midi); w.audio.play(t.s, { pos: at3, gain, pitch: t.pitch, delay }); if (two === undefined) return; const u = strike(two); w.audio.play(u.s, { pos: at3, gain, pitch: u.pitch, delay, under: true });
+}
 /** Oh well. */
 export const clunk = (at3: THREE.Vector3, w: WorldApi) => w.audio.play('clank', { pos: at3, gain: 0.4, pitch: 0.42 });
 /** Everything that has a tune in this level, for good, so that no two neighbours get the same. What shares a `key` shares a song; once that has been played there is another. */
@@ -24,6 +26,7 @@ export function songOf(w: WorldApi, key: string, at: THREE.Vector3, from: readon
 }
 /** The first note, if the tune is to sit in the middle of the octave above `low`. */
 const base = (low: number, s: Song) => low + Math.floor((12 - Math.max(...s.tune)) / 2);
+const sound = (at3: THREE.Vector3, w: WorldApi, low: number, s: Song, note: { n: number; under?: number; wait: number }) => { const b = base(low, s); ring(at3, w, b + note.n, s.done ? 1.25 : 1, note.wait, note.under === undefined ? undefined : b + note.under); };
 
 export interface Piece {
   song: Song; /** MIDI, the lowest it goes. An octave and it is through. */ low: number;
@@ -36,7 +39,7 @@ export interface Piece {
 /** Paid for when it is `due` whoever he is, and then something light may play the tune out: `encore`. It goes on the last note, or as soon as he is plainly not playing. */
 export function play(p: Prop, h: HitInfo, w: WorldApi, o: Piece): { /** Now is when it pays. */ first: boolean; /** And now is when it goes. */ goes: boolean; /** On the last note. */ bow: boolean } {
   const s = p.state, { song } = o, light = h.source === 'bullet' && h.damage <= LIGHT && !h.foe, volley = s.hit === w.time, since = w.time - (s.hit ?? w.time), note = song.hit(w.time, o.queue), end = song.done && (o.due || !o.long); s.hit = w.time;
-  if (note) ring(h.point, w, base(o.low, song) + note.n, song.done ? 1.25 : 1, note.wait);
+  if (note) sound(h.point, w, o.low, song, note);
   w.fx.burst(h.point, 'sparks', song.done ? 26 : 9, 1, h.normal); w.fx.light(h.point.clone().addScaledVector(h.normal, 0.3), 0xfff0c0, 3, 5, 0.09);
   const first = !s.paid && (o.due || o.big || end), back = song.i === 1 && !!note; if (back && s.paid) s.again = (s.again ?? 0) + 1; const lost = back && ((song.last > 0 && song.last < 4) || s.again > AGAIN); // at the first note again, and he never got far or never will
   const spent = s.paid && since < REST ? Math.min(since, TREAT - (s.spent ?? 0)) : 0; s.spent = (s.spent ?? 0) + spent; if (o.due && light && !o.short && (s.paid || !(end || volley || lost))) { w.encore(p, h, spent); s.paid = true; }
@@ -90,7 +93,7 @@ let made = 0;
 export const bell = (at: THREE.Vector3, area: number): Bell => ({ at, low: Math.round(Math.max(72, Math.min(84, 78.5 - 2 * Math.log2(area)))), key: `bell${++made}` });
 export function knell(b: Bell, h: Pick<HitInfo, 'point' | 'normal'>, w: WorldApi) {
   const song = songOf(w, b.key, b.at), fresh = b.song !== song || !song.i; b.song = song; const note = song.hit(w.time); if (!note) return;
-  ring(h.point, w, base(b.low, song) + note.n, song.done ? 1.25 : 1); w.fx.burst(h.point, 'sparks', song.done ? 40 : 9, song.done ? 1.6 : 1, h.normal); w.fx.light(h.point.clone().addScaledVector(h.normal, 0.3), 0xfff0c0, song.done ? 7 : 3, 5, song.done ? 0.2 : 0.09); if (song.done) w.fx.burst(b.at, 'dust', 14, 1.2);
+  sound(h.point, w, b.low, song, note); w.fx.burst(h.point, 'sparks', song.done ? 40 : 9, song.done ? 1.6 : 1, h.normal); w.fx.light(h.point.clone().addScaledVector(h.normal, 0.3), 0xfff0c0, song.done ? 7 : 3, 5, song.done ? 0.2 : 0.09); if (song.done) w.fx.burst(b.at, 'dust', 14, 1.2);
   if (fresh) { const wait = () => w.after(WINDOW * 0.25, () => { if (b.song !== song || song.done) return; if (!song.lapse(w.time)) wait(); else if (song.last > 1) clunk(b.at, w); }); wait(); }
 }
 /** Machines with a metal notice screwed on. Shot there, they play along with whatever else is happening to them. Paint on a tank is not a sign, and neither is a label. */

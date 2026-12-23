@@ -3,11 +3,14 @@
  * Never named on screen: he is to notice by himself. Ten notes at most, that is one magazine of the .22, and each stops where a phrase does.
  * Written in C (or A minor, or C minor) where that is easy to read; only the steps count, the plate decides how high. A wrong note kills the joke: tests/steel.mjs has every one typed out again.
  */
-export type Tune = /** Semitones above its lowest note. */ readonly number[];
+export type Tune = /** Semitones above its lowest note. */ readonly number[] & { /** The other finger, where it takes two: a lower note with each. */ readonly under?: readonly number[] };
 const STEP: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
 /** `a4`, `eb5`, `d#5`. */
 const midi = (s: string) => { const m = /^([a-g])([#b]?)(\d)$/.exec(s)!; return 12 * (+m[3]! + 1) + STEP[m[1]!]! + (m[2] === '#' ? 1 : m[2] ? -1 : 0); };
 const T = (score: string): Tune => { const n = score.split(' ').map(midi), low = Math.min(...n); return n.map((x) => x - low); };
+
+/** Two notes to a hit, the lower one first: `f4+g4`. */
+const TWO = (score: string): Tune => { const n = score.split(' ').map((x) => x.split('+').map(midi)), low = Math.min(...n.flat()); return Object.assign(n.map((x) => x[1]! - low), { under: n.map((x) => x[0]! - low) }); };
 
 /** For a plate or a sign on its own. */
 export const TUNES: readonly Tune[] = [
@@ -30,6 +33,8 @@ export const TUNES: readonly Tune[] = [
   T('g4 d4 g4 d4 g4 d4 g4 b4 d5'), // Eine kleine Nachtmusik: Mozart, 1787
   T('eb5 d5 d5 eb5 d5 d5 eb5 d5 d5 bb5'), // Symphony No. 40: Mozart, 1788
   T('c5 e5 d5 g4 c5 d5 e5 c5'), // Big Ben, half past: Cambridge, 1793
+  T('d4 d#4 e4 c5 e4 c5 e4 c5'), // The Entertainer: Joplin, 1902
+  TWO('f4+g4 f4+g4 f4+g4 e4+g4 e4+g4 e4+g4 d4+b4 d4+b4 d4+b4 c4+c5'), // Chopsticks: Euphemia Allen, 1877, aged sixteen
 ];
 /** For a rack: six plates, six notes, whichever he shoots first. Taps, 1862; Three Blind Mice, 1609; Happy Birthday, the second time round, 1893. */
 export const SIXES: readonly Tune[] = [T('g4 g4 c5 g4 c5 e5'), T('e4 d4 c4 e4 d4 c4'), T('g4 g4 a4 g4 d5 c5')];
@@ -63,7 +68,7 @@ export class Song {
   /** True once, when he has let it go: back to the beginning. */
   lapse(now: number) { if (!this.i || now - this.at <= WINDOW) return false; this.last = this.i; this.i = 0; return true; }
   /** The note for a hit at `now`: semitones, and how long to wait with it. Null when it comes too soon after the last. `queue`: then play it in its turn. */
-  hit(now: number, queue = false): { n: number; wait: number } | null {
-    this.lapse(now); this.at = now; const wait = Math.max(0, this.on + GAP - now); if (this.done || (wait > 0 && !queue)) return null; this.on = now + wait; return { n: this.tune[this.i++]!, wait };
+  hit(now: number, queue = false): { n: number; under?: number; wait: number } | null {
+    this.lapse(now); this.at = now; const wait = Math.max(0, this.on + GAP - now); if (this.done || (wait > 0 && !queue)) return null; this.on = now + wait; const i = this.i++; return { n: this.tune[i]!, under: this.tune.under?.[i], wait };
   }
 }
