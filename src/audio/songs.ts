@@ -3,7 +3,7 @@
  * and use a shorthand: riff tokens are two characters, semitones above low E (0-9, a=10, b=11, c=12 ...) and an articulation:
  * o = let it ring, m = palm mute. "--" sustains, ".." is silence. Drum rows: X accent, x normal, o ghost.
  */
-import { compile, type Kitline, type Score, type Tune } from './score';
+import { compile, type Kitline, rot, type Score, type Tune } from './score';
 import { A } from './scores/a';
 import { B } from './scores/b';
 import { C } from './scores/c';
@@ -52,6 +52,7 @@ const RAMPAGE: Score = {
 };
 export const SONGS: Record<string, Score> = { menu: MENU, play: PLAY, rampage: RAMPAGE, ...A, ...B, ...C };
 const tunes = new Map<string, Tune>();
-export function tune(name: string): Tune { let t = tunes.get(name); if (!t) { tunes.set(name, (t = compile(SONGS[name]!))); if (t.errors.length) console.warn(`song ${name}:`, t.errors); } return t; }
+/** "museum", or "museum~" for the one that has gone off (act three). */
+export function tune(name: string): Tune { let t = tunes.get(name); if (!t) { tunes.set(name, (t = compile(name.endsWith('~') ? rot(SONGS[name.slice(0, -1)]!) : SONGS[name]!))); if (t.errors.length) console.warn(`song ${name}:`, t.errors); } return t; }
 /** What to play, and whether to play it hot. A level without a song of its own gets the old pair. */
 export function pick(mode: 'menu' | 'play' | 'rampage', level?: string): [song: string, hot: boolean] { return mode === 'menu' ? ['menu', false] : level && level !== 'boss' && level in SONGS && !(level in { menu: 1, play: 1, rampage: 1 }) ? [level, mode === 'rampage'] : [mode, false]; }

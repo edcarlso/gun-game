@@ -41,7 +41,7 @@ export class Band {
 
   private open(name: string, hot: boolean, at = 0) {
     this.song = name; this.hot = hot; this.tune = tune(name); const s = (this.s = this.tune.score), c = this.mx.c; this.visits.clear(); this.on.clear();
-    this.out = c.createGain(); this.out.gain.value = s.level; this.out.connect(this.mx.input('music')); this.twangOut = c.createGain(); this.twangOut.connect(this.out);
+    this.out = c.createGain(); this.out.gain.value = s.level; if (s.rotten) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 3600; this.out.connect(f); f.connect(this.mx.input('music')); } else this.out.connect(this.mx.input('music')); this.twangOut = c.createGain(); this.twangOut.connect(this.out);
     const tr = s.tremolo; if (tr) { const depth = c.createGain(); depth.gain.value = 0.3; this.twangOut.gain.value = 0.7; this.lfo = c.createOscillator(); this.lfo.frequency.value = tr; this.lfo.connect(depth); depth.connect(this.twangOut.gain); this.lfo.start(); }
     if (s.echo) { const [st, fb, lv] = s.echo, d = c.createDelay(1.5), back = c.createGain(), dark = c.createBiquadFilter(), w = (this.wet = c.createGain()); d.delayTime.value = Math.min(1.5, st * this.len); back.gain.value = Math.min(0.7, fb); dark.type = 'lowpass'; dark.frequency.value = 2600; w.gain.value = lv; w.connect(d); d.connect(dark); dark.connect(back); back.connect(d); dark.connect(this.out); }
     this.step = this.bar = this.secBar = 0; this.secIdx = at; this.lead = this.fill = null; this.ready = false;
@@ -50,6 +50,8 @@ export class Band {
     if (!this.song) return; this.song = null; const o = this.out!, l = this.lfo, w = this.wet; o.gain.setTargetAtTime(0, t + 0.12, 0.22);
     l?.stop(t + 2); this.ringing = []; setTimeout(() => { o.disconnect(); w?.disconnect(); }, 2200 + (t - this.mx.c.currentTime) * 1000); this.out = this.twangOut = this.wet = this.lfo = null;
   }
+  /** A rotten song sits a tone low and never quite at the same speed: a gramophone somebody has to keep winding. */
+  private warp(t: number) { return this.s.rotten ? 0.891 * (1 + 0.006 * Math.sin(t * 3.3) + 0.003 * Math.sin(t * 19)) : 1; }
   private get len() { return 60 / (this.s.bpm * (this.hot ? this.s.run?.tempo ?? 1.15 : 1)) / 4; }
   private here(t: Tune) { let all = true; for (const i of t.core) if (!this.get(i, 0)) all = false; return all; }
 
@@ -95,9 +97,9 @@ export class Band {
     const { def, part } = p, g = (p.gain * lv * e.v * (e.i % 4 ? 0.92 : 1) * (0.95 + Math.random() * 0.08)) / Math.sqrt(e.n.length), dur = e.len * len + (def.tail ?? 0) * len * (e.len < 1 ? 0.3 : 1);
     e.n.forEach((n, k) => {
       if (p.voice === 'gtr') { this.guitar(gtrZone(n, !!e.mute), n, !!e.mute, t, g * TRIM.g_open_e!, p, dur); return; }
-      const id = zone(def, n), at = t + k * (def.strum ?? 0), b = this.get(id, this.n++), lv = g * (TRIM[id] ?? 1); if (!b || !this.out) return; const rate = 2 ** ((n - ROOT[id]!) / 12), pan = part.pan ?? def.pan ?? 0;
+      const id = zone(def, n), at = t + k * (def.strum ?? 0), b = this.get(id, this.n++), lv = g * (TRIM[id] ?? 1); if (!b || !this.out) return; const rate = 2 ** ((n - ROOT[id]!) / 12) * this.warp(at), pan = part.pan ?? def.pan ?? 0;
       const v = this.mx.start(b, 'music', { to: part.trem || p.voice === 'twang' ? this.twangOut! : this.out, when: at, gain: lv, rate, pan: this.lite || !pan ? undefined : pan }); if (!v) return; this.end(v, b, id, at, dur, lv, def.rel ?? 0.05); if (part.wet && this.wet) (v.pan ?? v.amp).connect(this.wet);
-      const r = v.src.playbackRate; if (e.scoop) { r.setValueAtTime(rate * 0.89, at); r.exponentialRampToValueAtTime(rate, at + Math.min(0.09, dur * 0.4)); } let from = rate;
+      const r = v.src.playbackRate; if (e.scoop) { r.setValueAtTime(rate * 0.89, at); r.exponentialRampToValueAtTime(rate, at + Math.min(0.09, dur * 0.4)); } if (this.s.rotten && dur > 0.45 && !e.bend) { r.setValueAtTime(rate, at + Math.max(0.1, dur * 0.55)); r.exponentialRampToValueAtTime(rate * 0.972, at + dur); } /* long notes sag before they let go */ let from = rate;
       for (const [st, m] of e.bend ?? []) { const x = at + st * len, to = rate * 2 ** ((m - n) / 12); r.setValueAtTime(from, x - 0.02); r.exponentialRampToValueAtTime(to, x + Math.min(0.1, len)); from = to; }
       this.tap?.note({ inst: id, voice: p.voice, n, t: at, dur, len: e.len * len, gain: g, bend: e.bend?.map(([st, m]) => [at + st * len, m]) });
     });
@@ -117,17 +119,17 @@ export class Band {
     for (const n in k) { const d = n as DrumName, ch = k[d]![i]; if (!ch || ch === '.' || ch === '-' || (under && under[d] && under[d]![i] !== '.')) continue; this.hit(d, t + (d === 'kick' ? 0 : Math.random() * 0.005), lv * (ch === 'X' ? 1 : ch === 'x' ? 0.78 : 0.35) * (0.93 + Math.random() * 0.1)); }
   }
   private hit(i: Inst, t: number, g: number) {
-    const b = this.get(i, this.n++); if (!b || !this.out) return; const v = this.mx.start(b, 'music', { to: this.out, when: t, gain: g * LEVEL[i]!, pan: this.lite ? undefined : PAN[i], rate: 0.985 + Math.random() * 0.03 }); if (v && i === 'kick') v.amp.gain.setTargetAtTime(0, t + (this.s.kick ?? 0.16), 0.03);
+    const b = this.get(i, this.n++); if (!b || !this.out) return; const v = this.mx.start(b, 'music', { to: this.out, when: t, gain: g * LEVEL[i]!, pan: this.lite ? undefined : PAN[i], rate: (0.985 + Math.random() * 0.03) * (this.s.rotten ? 0.9 : 1) }); if (v && i === 'kick') v.amp.gain.setTargetAtTime(0, t + (this.s.kick ?? 0.16), 0.03);
     this.tap?.note({ inst: i, voice: null, n: 0, t, dur: b.duration, len: 0, gain: g * LEVEL[i]! });
   }
   private guitar(id: Inst, n: number, mute: boolean, t: number, g: number, p: Player | null = null, dur = 0) {
     // Double-tracked: two different takes, hard left and right, a few ms apart.
-    const rate = 2 ** ((n - ROOT[id]!) / 12);
+    const rate = 2 ** ((n - ROOT[id]!) / 12) * this.warp(t);
     for (const [side, k] of this.lite ? ([[0, 1.25]] as const) : ([[-0.75, 1], [0.75, 1]] as const)) { const b = this.get(id, side > 0 ? this.n + 1 : this.n); if (!b) continue; const at = t + (side > 0 ? 0.007 : 0), gain = g * k * (mute ? 0.72 : 0.6), v = this.mx.start(b, 'music', { to: this.out!, when: at, gain, rate: rate * (side > 0 ? 1.002 : 0.999), pan: this.lite ? undefined : side }); if (v && !mute) { if (p) this.end(v, b, id, at, dur, gain, 0.02); else this.ringing.push(v); } } this.n++;
     this.tap?.note({ inst: id, voice: 'gtr', n, t, dur: mute ? 0.15 : dur || 0.3, len: mute ? 0.15 : dur || 0.3, gain: g });
   }
   private note(id: Inst, midi: number, t: number, g: number, pan: number, dur: number, choke: boolean) {
-    const b = this.get(id, this.n++); if (!b || !this.out) return; const v = this.mx.start(b, 'music', { to: id.startsWith('twang') ? this.twangOut! : this.out, when: t, gain: g, rate: 2 ** ((midi - ROOT[id]!) / 12), pan: this.lite ? undefined : pan });
+    const b = this.get(id, this.n++); if (!b || !this.out) return; const v = this.mx.start(b, 'music', { to: id.startsWith('twang') ? this.twangOut! : this.out, when: t, gain: g, rate: 2 ** ((midi - ROOT[id]!) / 12) * this.warp(t), pan: this.lite ? undefined : pan });
     this.tap?.note({ inst: id, voice: id.split('_')[0]!, n: midi, t, dur, len: dur, gain: g }); if (!v) return; if (choke) this.ringing.push(v); v.amp.gain.setValueAtTime(g, t + dur); v.amp.gain.setTargetAtTime(0, t + dur, 0.05); try { v.src.stop(t + dur + 0.35); } catch { /* shorter than its slot */ }
   }
   /** The hand comes down on the strings before the next chord. */

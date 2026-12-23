@@ -31,5 +31,10 @@ export const LOOPS: Recipes<LoopName> = {
   saw: R(1, 24000, function* (k) { const L = 1, b = steady(k, L, (s) => { const x = k.tone(s, 340, 340, 1, 'saw'); k.mix(x, k.tone(s, 347, 347, 1, 'saw'), 0, 0.7); k.mix(x, k.tone(s, 1190, 1190, 1, 'saw'), 0, 0.3); return k.bp(x, 1500, 0.5); }); yield; k.norm(b); k.mix(b, k.loopify(k.bp(k.noise(L + 0.2), 4200, 3), 0.2, 1), 0, 0.25); k.mod(b, (t) => 0.8 + 0.2 * Math.sin(TAU * 17 * t)); return k.norm(b, 0.45); }),
   hum: R(1, 24000, function* (k) { const L = 1, b = k.buf(L); for (const [f, g] of [[60, 0.7], [120, 1], [180, 0.35], [240, 0.5], [360, 0.3], [480, 0.16], [723, 0.06], [1440, 0.05]] as const) k.mix(b, k.tone(L, f), 0, g); yield; k.mod(b, (t) => 0.88 + 0.12 * Math.sin(TAU * 3 * t)); return k.norm(b, 0.42); }),
   rocket_fly: R(1, 32000, function* (k) { const L = 2, b = k.noise(L, 'pink'); k.sweep(b, 'bp', (t) => 1050 + 160 * Math.sin(t * 41), 0.6); k.norm(b); yield; const l = k.lp(k.noise(L, 'brown'), 260); k.mix(b, k.norm(l), 0, 0.8); k.grit(b, 62, 0.5, 1); yield; k.mix(b, k.hp(k.noise(L), 4000), 0, 0.12); return k.loopify(k.sat(b, 2.4), 0.3, 0.64); }),
+  // Lungs would be an exaggeration. Two notes a fifth apart that never agree, and air going in and out of a gas mask nobody is wearing. Four seconds, two breaths.
+  fun_hum: R(1, 24000, function* (k) {
+    const L = 4, b = k.buf(L); for (const [f, g] of [[110, 0.7], [110.5, 0.7], [165, 0.6], [165.75, 0.5], [220.5, 0.45], [330, 0.62], [331.5, 0.5], [495, 0.42], [660.5, 0.24]] as const) k.mix(b, k.tone(L, f), 0, g); yield; k.norm(b); k.mod(b, (t) => 0.62 + 0.24 * Math.sin(TAU * 0.5 * t) + 0.14 * Math.sin(TAU * 5 * t)); yield;
+    const a = k.loopify(k.sweep(k.noise(L + 0.3, 'pink'), 'bp', (t) => 760 + 420 * Math.sin(TAU * 0.5 * t), 2.2), 0.3, 1); k.mod(a, (t) => 0.12 + 0.88 * Math.sin(TAU * 0.5 * t) ** 4); k.mix(b, a, 0, 0.55); return k.norm(b, 0.5);
+  }),
   gas_leak: R(1, 32000, function* (k) { const L = 1.8, b = k.bp(k.noise(L), 5200, 0.6); k.mix(b, k.bp(k.noise(L), 2750, 14), 0, 1.1); yield; k.grit(b, 24, 0.22, 1); return k.loopify(b, 0.3, 0.45); }),
 };

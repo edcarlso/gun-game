@@ -42,6 +42,9 @@ export function impactFx(c: Ctx, p: THREE.Vector3, n: THREE.Vector3, m: Material
     case 'fruit': jet(ST.drop, 14, 1.5, 5.5, 0.4, 0.9, 0.009, 0.024, 1, 0.1, 0.07); s.emit(ST.splash, x, y, z, 0, 0, 0, 0.18, 0.2 * k, 1, 0.16, 0.1); jet(ST.mist, 2, 0.5, 1.5, 0.3, 0.6, 0.08, 0.14, 1, 0.35, 0.28); break;
     case 'electronics': s.emit(ST.glow, x, y, z, 0, 0, 0, 0.14, 0.32 * k, 0.4, 0.9, 1.8); jet(ST.sparkBlue, 9, 2, 7, 0.2, 0.6, 0.006, 0.012, 1, 1, 1); jet(ST.spark, 4, 2, 6, 0.2, 0.5, 0.006, 0.01, 1, 1, 1); bits('board', 1, 0.035, 0xffffff); jet(ST.pixel, 4, 1, 3, 0.3, 0.7, 0.008, 0.014, 0.3, 1.2, 0.5); break;
     case 'cake': jet(ST.crumb, 9, 1, 4, 0.4, 0.9, 0.01, 0.024, 0.7, 0.42, 0.2); jet(ST.foam, 5, 1, 3, 0.4, 0.8, 0.02, 0.045, 1, 0.75, 0.85); break;
+    case 'fungus': { // flesh of a mushroom, dust off its gills: no red anywhere
+      jet(ST.crumb, 8, 1.2, 4.6, 0.4, 0.9, 0.012, 0.028, 0.93, 0.85, 0.66); jet(ST.drop, 6, 1.5, 4.5, 0.4, 0.8, 0.009, 0.02, 0.62, 0.3, 0.86); jet(ST.dust, 2, 0.4, 1.3, 0.35, 0.65, 0.06, 0.11, 0.85, 0.74, 0.42);
+      for (let i = 0, q = c.n(4 * k); i < q; i++) { const d = cone(_n, 0.9), v = rand(0.5, 2); s.emit(ST.mote, x, y, z, d.x * v, d.y * v, d.z * v, rand(0.6, 1.3), rand(0.012, 0.022), 1, 0.85, 0.35); } break; }
     case 'water': jet(ST.drop, 13, 2, 5.5, 0.4, 0.9, 0.009, 0.022, 0.6, 0.85, 1.05, 0.4); s.emit(ST.splash, x, y, z, n.x * 0.4, n.y * 0.4, n.z * 0.4, 0.22, 0.2 * k, 0.8, 0.95, 1.05); break;
   }
 }
@@ -54,7 +57,7 @@ const SHARD: Record<MaterialKind, { id: SolidId; sh: [number, number, number]; n
   dirt: { id: 'chunk', sh: [1.1, 0.8, 1], n: 1, dust: [0.42, 0.3, 0.2] }, paper: { id: 'paper', sh: [1.3, 1.1, 1.1], n: 1.3, dust: null }, fabric: { id: 'paper', sh: [1.6, 1.8, 1.3], n: 1, dust: [0.75, 0.7, 0.65] },
   plastic: { id: 'gloss', sh: [1.3, 0.45, 1], n: 1, dust: null }, candy: { id: 'gloss', sh: [1.1, 0.9, 0.9], n: 1.1, dust: [1, 0.72, 0.88] }, rubber: { id: 'chunk', sh: [1.3, 0.5, 0.9], n: 0.9, dust: [0.13, 0.13, 0.14] },
   fruit: { id: 'gloss', sh: [1.2, 0.7, 1], n: 0.9, dust: null }, cake: { id: 'chunk', sh: [1.1, 0.8, 1], n: 1, dust: null }, electronics: { id: 'plate', sh: [1.2, 0.7, 1], n: 0.7, dust: [0.35, 0.36, 0.4] },
-  water: { id: 'glass', sh: [1, 0.3, 1], n: 0.2, dust: null },
+  water: { id: 'glass', sh: [1, 0.3, 1], n: 0.2, dust: null }, fungus: { id: 'chunk', sh: [1.3, 0.8, 1], n: 1.1, dust: [0.86, 0.76, 0.5] },
 };
 export function shatterFx(c: Ctx, o: ShatterOpts) {
   const m = SHARD[o.material], sx = o.size.x, sy = o.size.y, sz = o.size.z, big = Math.max(sx, sy, sz), vol = Math.cbrt(Math.max(1e-6, sx * sy * sz)), p = o.center, pw = o.power ?? 1, s = c.sp;
@@ -79,6 +82,7 @@ export function shatterFx(c: Ctx, o: ShatterOpts) {
     case 'fruit': { const h = col(o.colors[o.colors.length > 1 ? 1 : 0] ?? 0xff4030); spray(s, ST.drop, c.n(12 + big * 40), p.x, p.y, p.z, 1.5, 3 + sp0 * 1.5, 0.5, 1.2, 0.012, 0.032, h.r, h.g, h.b, 0.4); s.emit(ST.splash, p.x, p.y, p.z, 0, 0, 0, 0.22, big * 0.9 + 0.1, h.r, h.g, h.b); if (p.y - fl < 1.6 && fl === 0) splats(c, p, big * 1.2 + 0.2, 3, h.r, h.g, h.b); break; }
     case 'cake': for (let i = 0, k = c.n(10 + big * 20); i < k; i++) { const d = dir(0.5), v = sp0 * rand(0.5, 1.4), h = col(o.colors[i % o.colors.length] ?? 0xffc0d8); s.emit(i % 2 ? ST.foam : ST.crumb, p.x, p.y, p.z, d.x * v, d.y * v, d.z * v, rand(0.6, 1.3), i % 2 ? rand(0.03, 0.07) : rand(0.012, 0.025), h.r, h.g, h.b); } break;
     case 'water': burstFx(c, p, 'water', 30, 1); break;
+    case 'fungus': burstFx(c, p, 'goo', 10 + big * 18, 1); burstFx(c, p, 'spores', 12 + big * 16, 0.8 + big * 0.3); break;
   }
 }
 function splats(c: Ctx, p: { x: number; z: number }, r: number, n: number, cr: number, cg: number, cb: number, alpha = 0.95) { for (let i = 0; i < n; i++) c.de.add(p.x + rand(-r, r), 0, p.z + rand(-r, r), 0, 1, 0, r * rand(0.18, 0.42), rand(5, 9), SPR.splat + (i & 1), cr * 0.75, cg * 0.75, cb * 0.75, true, true, alpha, rand(0.25, 0.5)); }
@@ -111,6 +115,10 @@ export function burstFx(c: Ctx, p: { x: number; y: number; z: number }, kind: Bu
     case 'juice': { for (let i = 0; i < k * 1.5; i++) { go(1.4, 5.2, 0.6); const o = i % 4 === 0; sprite(ST.drop, 0.5, 1.2, 0.017, 0.046, 1, o ? 0.36 : 0.07, o ? 0.03 : 0.05); } s.emit(ST.splash, x, y, z, 0, 0, 0, 0.2, 0.35 * W, 0.8, 0.05, 0.03); if (count > 5 && y < 2 && fl === 0) splats(c, p, 0.5 * W, 3, 0.9, 0.07, 0.04); break; }
     case 'paint': { const h = col(pickHex(PAINT)); s.emit(ST.splash, x, y, z, 0, 0, 0, 0.24, 0.7 * W, h.r, h.g, h.b); for (let i = 0; i < k; i++) { go(1.6, 6.5, 0.7); sprite(ST.drop, 0.6, 1.3, 0.022, 0.062, h.r, h.g, h.b); } if (y < 2.4 && fl === 0) { splats(c, p, 1.0 * W, 6, h.r, h.g, h.b); c.de.add(x, 0, z, 0, 1, 0, 0.75 * W, 10, SPR.splat, h.r * 0.75, h.g * 0.75, h.b * 0.75, true, true, 0.95, 0.22); } break; }
     case 'foam': for (let i = 0; i < k; i++) { go(1, 4.4, 0.6, 0.35); sprite(ST.foam, 1, 2.4, 0.04, 0.1, 1.02, 1.02, 1.05); } break;
+    // Specks, never a cloud: whatever stands behind this has to stay in plain sight.
+    case 'spores': for (let i = 0; i < k; i++) { go(0.4, 2.4, 0.9); const v = i % 3; s.emit(ST.mote, x + rand(-0.15, 0.15) * W, y + rand(-0.1, 0.1), z + rand(-0.15, 0.15) * W, vx, vy, vz, rand(1.1, 2.6), rand(0.014, 0.032), v === 1 ? 0.75 : 1, v === 1 ? 1 : v ? 0.62 : 0.86, v === 1 ? 0.4 : v ? 0.95 : 0.32); } break;
+    case 'goo': for (let i = 0; i < k; i++) { go(1.4, 5, 0.7); const o = i % 5 < 2; if (i % 4 === 3) solid('chunk', rand(0.04, 0.09), rand(0.03, 0.06), rand(0.04, 0.08), 0.92, 0.82, 0.62); else sprite(ST.drop, 0.5, 1.1, 0.016, 0.04, o ? 0.58 : 0.86, o ? 0.27 : 0.62, o ? 0.82 : 0.2); } if (count > 7 && y < 2 && fl === 0) splats(c, p, 0.55 * W, 3, 0.5, 0.3, 0.6, 0.7); break;
+    case 'soil': for (let i = 0; i < k; i++) { go(1.5, 5.5, 1.5, 0.45); const t = rand(0.75, 1.15); if (i % 3) sprite(ST.chips, 0.5, 1.1, 0.014, 0.038, 0.3 * t, 0.21 * t, 0.13 * t); else solid('chunk', rand(0.05, 0.13), rand(0.04, 0.1), rand(0.05, 0.12), 0.36 * t, 0.26 * t, 0.17 * t); } break;
     case 'dust': for (let i = 0; i < k; i++) { go(0.6, 3, 0.4); const t = rand(0.85, 1.1); s.emit(ST.dust, x + rand(-0.1, 0.1), y, z + rand(-0.1, 0.1), vx, vy, vz, rand(0.7, 1.5), rand(0.17, 0.38) * W, 0.66 * t, 0.6 * t, 0.52 * t); } break;
     case 'steam': for (let i = 0; i < k; i++) { go(0.5, 2.4, 1.3, 0.35); s.emit(ST.steam, x, y, z, vx, vy, vz, rand(0.9, 1.9), rand(0.18, 0.36) * W, 1, 1, 1.02, rand(0.25)); } break;
   }

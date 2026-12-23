@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BotId } from '../core/catalog';
+import { isFungus, type BotId } from '../core/catalog';
 import type { Arrival, FightHud, InvasionDef, Wave } from '../core/types';
 import { clamp, rand } from '../core/math';
 import { getProp } from '../props';
@@ -17,7 +17,7 @@ export interface InvasionHooks { alarm(): void; wave(n: number, w: Wave): void; 
 export class Invasion {
   phase: 'calm' | 'break' | 'fight' | 'won' = 'calm'; n = 0; /** Weight killed and planned: this is what the stars count. */ done = 0; readonly total: number; kills = 0; beaten = 0;
   private t: number; private clock = 0; private jobs: Job[] = []; private crew = new Set<PropImpl>(); private pods: Pod[] = []; private falling = 0; private points: Arrival[]; private last = -1; private dir = new THREE.Vector3(0, 1, 0); private dull = 0; private fetched = 0; private sumT = 0; private sum = 0;
-  constructor(private w: World, private def: InvasionDef, private o: { cap: number; indoor: boolean; hooks: InvasionHooks; /** Go on from here: waves already beaten, robots already scrapped. */ from?: { wave: number; kills: number } }) {
+  constructor(private w: World, private def: InvasionDef, private o: { cap: number; indoor: boolean; hooks: InvasionHooks; /** How they come when a level does not say. Default pod outdoors, beam indoors. */ how?: Arrival['how']; /** Go on from here: waves already beaten, robots already scrapped. */ from?: { wave: number; kills: number } }) {
     this.total = def.waves.reduce((a, x) => a + weigh(x), 0); this.points = def.arrivals ?? []; this.t = def.calm ?? 0; if (!this.t) { this.phase = 'break'; this.t = 4.5; }
     if (o.from) { this.phase = 'break'; this.t = 4.5; this.n = this.beaten = o.from.wave; this.kills = o.from.kills; this.done = def.waves.slice(0, this.n).reduce((a, x) => a + weigh(x), 0); for (let i = 0; i < this.n; i++) def.onWave?.(i, w); /* the sky has been through all that */ }
   }
@@ -66,17 +66,19 @@ export class Invasion {
   }
 
   // ── getting here ──
-  private point(at?: number): Arrival {
-    // The place it was told to, unless he is standing in it.
-    const own = at === undefined ? undefined : this.points[at]; if (own && Math.hypot(own.p[0] - this.w.playerPos.x, own.p[2] - this.w.playerPos.z) > 6) return own; if (this.points.length) {
-      // Not on top of him, not twice running.
-      const me = this.w.playerPos, far = this.points.map((p, i) => ({ p, i, d: Math.hypot(p.p[0] - me.x, p.p[2] - me.z) })).filter((x) => x.i !== this.last || this.points.length < 2), ok = far.filter((x) => x.d > 7), c = (ok.length ? ok : far.sort((a, b) => b.d - a.d).slice(0, 1))[Math.floor(rand(ok.length || 1))]!; this.last = c.i; return c.p;
+  private point(at?: number, big = false): Arrival {
+    // The place it was told to, unless he is standing in it. A landlord does not care who is standing in it: he has a ring and 2.6 seconds to leave.
+    const own = at === undefined ? undefined : this.points[at]; if (own && (big || Math.hypot(own.p[0] - this.w.playerPos.x, own.p[2] - this.w.playerPos.z) > 6)) return own; if (this.points.length) {
+      // Not on top of him, not twice running, and whatever grows has to be able to get off it: the middle of the roundabout is for the landlord.
+      const me = this.w.playerPos, nav = this.w.mech.nav, all = this.points.map((p, i) => ({ p, i, d: Math.hypot(p.p[0] - me.x, p.p[2] - me.z) })), walk = this.o.how === 'sprout' ? all.filter((x) => nav.reachable(x.p.p[0], x.p.p[2])) : all, some = walk.length ? walk : all, fresh = some.filter((x) => x.i !== this.last), far = fresh.length ? fresh : some, ok = far.filter((x) => x.d > 7), c = (ok.length ? ok : far.sort((a, b) => b.d - a.d).slice(0, 1))[Math.floor(rand(ok.length || 1))]!; this.last = c.i; return c.p;
     }
     const p = this.w.arrivals(1, this.o.indoor ? 6 : 9)[0]!; return { p: [p.x, p.y, p.z] };
   }
   private arrive(load: BotId[], at?: number) {
-    const w = this.w, a = this.point(at), p = new THREE.Vector3(...(a.p as [number, number, number])), d = getProp(load[0]!).bot!, up = p.clone().setY(p.y + 0.5); let how = a.how ?? (this.o.indoor ? 'beam' : 'pod');
+    const w = this.w; if (this.o.how === 'sprout') w.mech.nav.update(9, w.playerPos); /* the first wave comes before anybody has walked anywhere, and without a map they all shared one hole */
+    const rooted = this.o.how === 'sprout' && !!getProp(load[0]!).bot!.boss, a = this.point(at, rooted), p = new THREE.Vector3(...(a.p as [number, number, number])), d = getProp(load[0]!).bot!, up = p.clone().setY(p.y + 0.5); let how = a.how ?? this.o.how ?? (this.o.indoor ? 'beam' : 'pod');
     if (how === 'pod' && w.raycast(up, this.dir, SKY - 2, undefined, GROUP.STATIC)) how = 'beam'; // there is a roof in the way
+    if (how === 'sprout') { load.forEach((id, i) => { const b = getProp(id).bot!, q = this.beside(p, i, Math.max(1.3, b.r * 2.6)); if (!rooted && Math.hypot(q.x - w.playerPos.x, q.z - w.playerPos.z) < b.r + 2.2) { const [o] = w.arrivals(1, 7); if (o) q.copy(o); } /* not between his feet */ w.mech.sprout(this.enter(id, q, 0, true), (b.boss ? 2.6 : WARN) + i * 0.3); }); return; }
     if (how === 'walk') { load.forEach((id, i) => { this.falling++; w.after(i * 0.5, () => { this.falling--; this.enter(id, this.beside(p, i)); }); }); return; }
     if (how === 'beam') { load.forEach((id, i) => { const q = this.beside(p, i); w.warn(q, d.r + 0.5, WARN, 0x7dff5a); this.falling++; w.after(WARN + i * 0.35, () => { this.falling--; if (Math.hypot(q.x - w.playerPos.x, q.z - w.playerPos.z) < 4.5) { const o = this.points.length ? this.point() : a; if (o.how !== 'walk') q.set(o.p[0], o.p[1], o.p[2]); } /* he walked into the light: somewhere else, then */ w.mech.beam(q, d.h); this.enter(id, q, 0.45); }); }); return; }
     w.warn(p, d.boss ? d.r + 1.6 : 1.9, WARN + 0.9); w.audio.play('pod_fall', { pos: p, gain: 0.9 }); this.falling += load.length;
@@ -85,8 +87,8 @@ export class Invasion {
       const pod = w.spawn('bot_pod', high, { ry: Math.atan2(w.playerPos.x - p.x, w.playerPos.z - p.z) }) as PropImpl; pod.bot!.grounded = false; pod.bot!.vy = -26; this.pods.push({ p: pod, crew: load, t: 0.7, open: false });
     });
   }
-  private enter(id: BotId, at: THREE.Vector3, stun = 0) { const me = this.w.playerPos, d = getProp(id).bot!, p = this.w.spawn(id, d.fly !== undefined ? at.clone().setY(at.y + d.fly) : at, { ry: Math.atan2(me.x - at.x, me.z - at.z) }) as PropImpl; p.bot!.stun = stun; this.crew.add(p); this.w.audio.play('bot_talk', { pos: p.center, gain: 0.6, pitch: clamp(1.7 - d.h * 0.35, 0.4, 1.6) * rand(0.9, 1.1) }); return p; }
-  private beside(p: THREE.Vector3, i: number) { if (!i) return p.clone(); const nav = this.w.mech.nav; for (let k = 0; k < 8; k++) { const a = i * 2.1 + k * 0.8, q = new THREE.Vector3(p.x + Math.sin(a) * 1.3, p.y, p.z + Math.cos(a) * 1.3); if (nav.reachable(q.x, q.z)) return q.setY(nav.floorAt(q.x, q.z) + p.y - nav.floorAt(p.x, p.z)); /* a hatch in the ceiling is as high for the second one */ } return p.clone(); }
+  private enter(id: BotId, at: THREE.Vector3, stun = 0, quiet = false) { const me = this.w.playerPos, d = getProp(id).bot!, p = this.w.spawn(id, d.fly !== undefined ? at.clone().setY(at.y + d.fly) : at, { ry: Math.atan2(me.x - at.x, me.z - at.z) }) as PropImpl; p.bot!.stun = stun; this.crew.add(p); if (!quiet) this.w.audio.play(isFungus(id) ? 'fun_talk' : 'bot_talk', { pos: p.center, gain: 0.6, pitch: clamp(1.7 - d.h * 0.35, 0.4, 1.6) * rand(0.9, 1.1) }); return p; }
+  private beside(p: THREE.Vector3, i: number, r = 1.3) { if (!i) return p.clone(); const nav = this.w.mech.nav; for (let k = 0; k < 8; k++) { const a = i * 2.1 + k * 0.8, q = new THREE.Vector3(p.x + Math.sin(a) * r, p.y, p.z + Math.cos(a) * r); if (nav.reachable(q.x, q.z)) return q.setY(nav.floorAt(q.x, q.z) + p.y - nav.floorAt(p.x, p.z)); /* a hatch in the ceiling is as high for the second one */ } return p.clone(); }
   private openPods(dt: number) {
     for (const x of this.pods) {
       if (!x.p.alive || !x.p.bot!.grounded || !x.crew.length || (x.t -= dt) > 0) continue; if (!x.open) { x.open = true; x.p.state.open = true; x.t = 0.45; this.w.audio.play('bot_arm', { pos: x.p.center, gain: 0.5 }); continue; }

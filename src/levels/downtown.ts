@@ -104,7 +104,7 @@ function build(b: LevelBuilder) {
   const road = [...b.scene.children].reverse().find((o) => ((o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)?.map && (o as THREE.Mesh).geometry?.type === 'PlaneGeometry') as THREE.Mesh, up = new THREE.BufferGeometry(), pos: number[] = [], uv: number[] = [], nor: number[] = [];
   for (const a of [-1, 1]) for (const c of [-1, 1]) { const x0 = a > 0 ? R : -32, x1 = a > 0 ? 32 : -R, z0 = c > 0 ? R : -32, z1 = c > 0 ? 32 : -R; for (const [X, Z] of [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]] as const) { pos.push(X, K + 0.004, Z); uv.push(X / S + 0.5, 0.5 - Z / S); nor.push(0, 1, 0); } }
   for (const [k, v, n] of [['position', pos, 3], ['uv', uv, 2], ['normal', nor, 3]] as const) up.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); const top = new THREE.Mesh(up, road.material); top.receiveShadow = true; b.statics(top, []);
-  shows.set(b, new Show(b, SKY, donut)); st.finish(); oneSided(b, fronts);
+  if (b.act !== 3) shows.set(b, new Show(b, SKY, donut)); /* they have been and gone */ st.finish(); oneSided(b, fronts);
 }
 
 /** Shops can only be seen into from their own side of the street, and a phone would rather not draw the backs of them. Only what is still where it was put. */

@@ -19,6 +19,8 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/game/bots.ts`, `nav.ts` | `Mech`, `Nav` | Robot movers: batches, steering, trampling, attack turns; the 0.5 m floor grid and flow field |
 | `src/game/hostile.ts`, `health.ts` | `Hostile`, `Health` | Bolts, rockets and floor warnings; the player's 100 points |
 | `src/game/waves.ts`, `sky.ts` | `Invasion`, `SkyShift` | Calm, alarm, waves, arrivals; sky changes |
+| `src/game/spores.ts` | `Spores` | Act three's holes in the floor, spore clouds, puddles and lobbed blobs |
+| `src/core/words.ts` | `words(act)` | Every text that depends on the act (robots or fungus): use it, never write either in the UI |
 | `src/game/gunner.ts` | `Gunner` | Firing, ammo, hitscan |
 | `src/game/projectiles.ts` | `Projectiles` | Rockets, grenades, flame, fireworks, the nuke |
 | `src/game/game.ts` | `Game` | State machine, scoring, unlocks, implements `GameApi` |
@@ -31,6 +33,8 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/props/{boom,smash}/` | `BOOM`, `SMASH` | Destructible props |
 | `src/props/robots/` | `SMALL`, `BOSSES`, `core.ts` helpers | Robots, bosses, drop pod |
 | `src/props/{city,mars}.ts`, `src/levels/invasion.ts` | `INVASIONS` | Props of the two new places; who turns up where in act two |
+| `src/props/fungus/` | `FUNGUS`, `kit.ts` helpers | The seven kinds of act three |
+| `src/levels/outbreak.ts`, `outbreak-kit.ts` | `OUTBREAKS`, `Growth` | Who grows where in act three; mushrooms, shelves, threads and motes to dress a place with |
 | `src/levels/index.ts` | `LEVELS` | Levels |
 | `src/ui/index.ts` | `createUi(root, game)` | Menus, HUD, touch controls |
 | `src/gunsmith/index.ts` | `createGunsmith(root, game)` | Gun customiser |
@@ -91,7 +95,19 @@ Downtown and mars carry `invasion` on their `LevelDef`; the other eleven have an
 - `bot_boss_big` is 5.6 m tall: not under a low ceiling. `sky` recolours a place for act two; fog only changes where the place has fog.
 - Music per place: `LEVEL_SONGS` in `src/audio/songs.ts`.
 
+## Act three
+`ACT_THREE` is the twelve places on Earth again, downtown last. It opens by winning mars (old saves too), and keeps its records and checkpoint in `save.outbreak`. Its levels are entries in `OUTBREAKS`, same shape as above; downtown's own `invasion` is not used. `b.act` tells a level which act it is built for.
+- Only objects and fungus. No people, no bodies, no animals, no blood: hits give spores, caps and goo. A soft arm is never debris (last argument of `splat`): on the floor it looks like a person's.
+- Everything arrives as `'sprout'`: 1.5 s of cracking floor under a ring (2.6 s for a boss), then it grows out. While `bot.sink` is above 0.2 it cannot attack, above 0.9 it cannot be hurt. `soil` on the `InvasionDef` is the colour of the floor that breaks.
+- A soft spot is a `PartZone` with `weak: 'SHOUT'` and a high `mult`. Hits there get their own marker and sound; kills there in a row (5 s) pay up to three times. `shut: true` keeps it closed until `w.open(p, name)`.
+- Tuning: `PACE` in `outbreak-kit.ts` is how fast every wave comes. `soak(p, h, most)` in `kit.ts` is what a soft body takes from one volley and `muffle(h)` what it takes from a shell: they are why a dear gun fired at the belly does not win, so call one of them in `onHit`.
+- `w.cloud` and `w.puddle` hurt inside their drawn edge only, and overlapping ones do not add up. `w.lob` shows a ring where it lands and can be shot down. `w.burrow(p, to)` goes under and comes up elsewhere with the full warning; `rooted: true` for what cannot walk. `w.heal(p, hp, by)` draws the thread.
+- What walks wears `rimmed` materials (an ink line that gets heavier with distance, `core/mats.ts`), what only grows does not: that is how you tell them apart in a balloon factory. Whoever calls for help checks `w.bots.length < w.crowd` first.
+- Dress a place with `Growth` in `extras`: `overrun()` does a decent job by itself, the rest is by hand. It adds about 10k to 25k triangles.
+- Music is each place's own song gone off: `rot()` in `audio/score.ts` puts every note in the phrygian mode, `Band` plays it lower, slower and out of true. `node dev/tunes.mjs lint rotten` checks them, `museum~` is one by name. A sound that means "move" needs its message above 300 Hz (phones) and an entry in `CARRY` (`audio/index.ts`).
+
 ## Testing
+- `tests/fungus.mjs rules` covers act three's campaign, saves and mechanics, `places` wins all twelve. Without an argument it does both.
 - `tests/robots.mjs` covers the invasion rules, `tests/smoke.mjs` every place in act one and two of them in act two.
 - Set `save.settings.quality` explicitly in tests: on `auto` a slow software renderer steps the tier down after 5 s.
 - `NO_HMR=1 npx vite --port <port> --strictPort` then `node tests/shot.mjs <url> .shots/x.png --eval "..."` (software GL: slow, keep viewports small).

@@ -78,7 +78,7 @@ export function createUi(root: HTMLElement, game: GameApi): UiApi {
     setLoading(p, label) { bar.style.transform = `scaleX(${p})`; lbl.textContent = label; },
     setState,
     hud(s: HudState) { hud.update(s); fight.update(s.fight); robots = !!s.fight; stance = s.stanceName; if (touchOn) touch.update(s); const n = performance.now(); if (n > nextCheck) { nextCheck = n + 200; showTouch(); hud.needClick(!touchOn && !clicked && !document.pointerLockElement); } },
-    hit(k) { hud.hit(k); touch.hit(k === 'kill'); },
+    hit(k) { hud.hit(k); touch.hit(k === 'kill' || k === 'weakkill'); },
     hurt(n) { fight.hurt(); touch.hurt(n); },
     pop(x, y, t, tier) { feed.pop(x, y, t, tier); if (tier === 3) touch.boom(); },
     announce: feed.announce, news: feed.news, rack() { touch.reset(); rack.show(); },

@@ -133,9 +133,10 @@ export class Gunner {
 
   private hitscan(from: THREE.Vector3, d: THREE.Vector3, s: Slot, w: World, n = 0) {
     const st = s.mw.stats, o = this.e.camera.position.clone(), skip = new Set<PropImpl | Debris>(); let left = st.range, pierce = st.pierce ?? 0, end: THREE.Vector3 | null = null, dmg = st.damage;
+    if (w.shoot(o, d, w.raycast(o, d, left)?.dist ?? left)) this.shotHit = Math.max(this.shotHit, 1); // spat at you, and now not
     for (let k = 0; k < 24; k++) {
       const h: RayHit | null = w.raycast(o, d, left, skip); if (!h) break; end = h.point;
-      const m = h.surf.kind === 'prop' ? h.surf.prop.def.material : h.surf.kind === 'static' ? h.surf.material : 'metal';
+      const m = h.surf.kind === 'prop' ? (h.surf.part && h.surf.prop.parts[h.surf.part]?.def.material) || h.surf.prop.def.material : h.surf.kind === 'static' ? h.surf.material : 'metal';
       this.fx.impact(h.point, h.normal, m, clamp(dmg / 40, 0.4, 3)); if (k < 2) this.audio.play(`hit_${m}` as 'hit_metal', { pos: h.point, gain: 0.55, pitch: rand(0.9, 1.15) });
       if (h.surf.kind === 'debris') { h.body?.applyImpulseAtPoint(_b.copy(d).multiplyScalar(st.impulse), h.point, true); skip.add(h.surf.d); if (pierce-- <= 0) break; }
       else if (h.surf.kind === 'prop') {
@@ -147,7 +148,7 @@ export class Gunner {
     }
     const to = end ?? o.clone().addScaledVector(d, Math.min(left, 120));
     if (st.pellets < 2 || Math.random() < 0.5) this.fx.tracer(from, to, s.usa ? GLORY[(this.stripe + n) % 3]! : st.tracer, clamp(st.damage / 60, s.usa ? 1.1 : 0.5, 2.5), s.usa);
-    if (st.splash && st.projectile === 'bullet' && end) w.explode(end, st.splash);
+    if (st.splash && st.projectile === 'bullet' && end) w.explode(end, { ...st.splash, gun: true });
   }
   stopLoops() { this.spinLoop?.stop(); this.flameLoop?.stop(); this.brrtLoop?.stop(); this.spinLoop = this.flameLoop = this.brrtLoop = null; }
 }

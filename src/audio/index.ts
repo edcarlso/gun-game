@@ -17,8 +17,10 @@ const GUN: Record<GunSound, GunMix> = {
   rocket: { g: 1.05, send: 0.3, duck: 0.35, sup: null }, grenade: { g: 1, send: 0.2, duck: 0.6, sup: null }, mk19: { g: 1, send: 0.25, duck: 0.5, sup: null }, recoilless: { g: 1.2, send: 0.55, duck: 0.25, sup: null }, davy: { g: 1.2, send: 0.6, duck: 0.2, sup: null }, flame: { g: 0.7, send: 0.05, duck: 0.7, sup: null }, gau8: { g: 0.5, send: 0, duck: 1, sup: null },
 };
 /** If a take has not been rendered yet, the closest thing that has. */
-const NEAR: Partial<Record<BankId, [BankId, number]>> = { 'gun:tommy': ['gun:pistol', 0.8], 'gun:hmg': ['gun:pistol', 0.6], 'gun:recoilless': ['sfx:boom_small', 1], 'sfx:boom_huge': ['sfx:boom_big', 0.8], 'sfx:boom_nuke': ['sfx:boom_huge', 0.7], 'gun:mk19': ['gun:grenade', 0.9], 'gun:davy': ['sfx:boom_big', 0.9] };
-const BOOM: Partial<Record<SfxName, { near: number; duck: number; stun: number }>> = { boom_small: { near: 10, duck: 0.45, stun: 0 }, boom_big: { near: 16, duck: 0.28, stun: 0 }, boom_huge: { near: 26, duck: 0.15, stun: 0.62 }, boom_nuke: { near: 80, duck: 0.04, stun: 1 } };
+const NEAR: Partial<Record<BankId, [BankId, number]>> = { 'gun:tommy': ['gun:pistol', 0.8], 'gun:hmg': ['gun:pistol', 0.6], 'gun:recoilless': ['sfx:boom_small', 1], 'sfx:boom_huge': ['sfx:boom_big', 0.8], 'sfx:boom_nuke': ['sfx:boom_huge', 0.7], 'gun:mk19': ['gun:grenade', 0.9], 'gun:davy': ['sfx:boom_big', 0.9], 'sfx:hit_fungus': ['sfx:hit_dirt', 1.2], 'sfx:break_fungus': ['sfx:break_fruit', 0.8], 'sfx:weak_kill': ['sfx:pop', 1], 'sfx:weak_hit': ['sfx:hitmarker', 1.3] };
+const BOOM: Partial<Record<SfxName, { near: number; duck: number; stun: number }>> = { boom_small: { near: 10, duck: 0.45, stun: 0 }, boom_big: { near: 16, duck: 0.28, stun: 0 }, boom_huge: { near: 26, duck: 0.15, stun: 0.62 }, boom_nuke: { near: 80, duck: 0.04, stun: 1 }, fun_roar: { near: 24, duck: 0.4, stun: 0 }, fun_rumble: { near: 24, duck: 0.6, stun: 0 } };
+/** What tells you to get out of the way is heard further off than what does not. */
+const CARRY: Partial<Record<SfxName, number>> = { fun_rise: 9, fun_swell: 9, fun_leap: 8, fun_spit: 8, fun_bulb: 14 };
 const FOLEY = new Set<string>('mag_out mag_in mag_drop slide_back slide_release bolt_open bolt_close bolt22_open bolt22_close pump shell_in cylinder_open cylinder_close cylinder_spin break_open break_close lever_cock belt_rattle cover_open cover_slam rocket_in charge_up dry_fire whoosh slap casing toast_pop twirl servo hitmarker cash combo_up tick footstep land'.split(' '));
 const NOOP: LoopHandle = { set() {}, stop() {} };
 
@@ -75,7 +77,7 @@ export class Sound {
     if (now + delay - k.t < 0.025 && now + delay >= k.t) { if (k.v && !k.v.dead && k.n++ < 4) k.v.amp.gain.value = k.v.level *= 1.1; return; }
     const t = this.take(`sfx:${n}`); if (!t) return; k.t = now + delay; k.n = 0;
     const v: VoiceOpts = { rate: t[1] * (o.pitch ?? 1) * (ui ? 1 : 0.98 + Math.random() * 0.04), when: now + delay, keep: n === 'boom_nuke' };
-    if (o.pos) { const p = this.place(o.pos, b?.near ?? 5); g *= p.gain; v.pan = p.pan; if (p.lowpass < 16000) v.lowpass = p.lowpass; v.send = g * (b ? 0.35 : 0.08 + Math.min(0.22, p.dist * 0.008)); if (b && p.dist > 15) v.when! += Math.min(0.25, p.dist / 343); } // sound is slower than light, and it is worth noticing
+    if (o.pos) { const p = this.place(o.pos, b?.near ?? CARRY[n] ?? 5); g *= p.gain; v.pan = p.pan; if (p.lowpass < 16000) v.lowpass = p.lowpass; v.send = g * (b ? 0.35 : 0.08 + Math.min(0.22, p.dist * 0.008)); if (b && p.dist > 15) v.when! += Math.min(0.25, p.dist / 343); } // sound is slower than light, and it is worth noticing
     else if (b) v.send = 0.35 * g;
     v.gain = g; k.v = this.mix.start(t[0], b ? 'boom' : ui || (foley && !o.pos) ? 'ui' : 'sfx', v);
     if (b && g > 0.12) { this.mix.pump(1 - (1 - b.duck) * Math.min(1, g * 1.2), 0.18 + (1 - b.duck) * 0.3, 0.5); if (b.stun) this.mix.concuss(b.stun * Math.min(1, g * 1.15)); } else if (n === 'jackpot' || n === 'ui_fanfare') this.mix.pump(0.35, 1.8, 0.6);
@@ -124,7 +126,7 @@ export class Sound {
 export function createAudio(): AudioApi {
   const Ctx: typeof AudioContext | undefined = typeof window === 'undefined' ? undefined : window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   const takes = new Map<BankId, AudioBuffer[]>(), lite = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  let ctx: AudioContext | null = null, snd: Sound | null = null, dead = false, vol: [number, number] = [0.8, 0.5], space: 'outdoor' | 'indoor' = 'outdoor', mode: 'menu' | 'play' | 'rampage' | 'off' = 'off', place: string | undefined, boss = false, heat = 0, paused = false, unlockedAt = -1e9;
+  let ctx: AudioContext | null = null, snd: Sound | null = null, dead = false, vol: [number, number] = [0.8, 0.5], space: 'outdoor' | 'indoor' = 'outdoor', mode: 'menu' | 'play' | 'rampage' | 'off' = 'off', place: string | undefined, boss = false, rotten = false, heat = 0, paused = false, unlockedAt = -1e9;
   /** Has this context ever played; when a real gesture first failed to start it; how many contexts in a row came to nothing. */
   let ran = false, triedAt = 0, builtAt = -1e9, fails = 0, clock = -1, clockAt = 0, frozen = 0;
   let early: Take[] = [];
@@ -140,9 +142,9 @@ export function createAudio(): AudioApi {
   // Rendering starts before the first tap, so the first shot is ready when it comes.
   const bank = !Ctx ? null : new BankRenderer((t) => { if (ctx) store(t); else early.push(t); }, (id) => { takes.delete(id); early = early.filter((t) => t.id !== id); }, typeof Worker === 'function' ? () => new Worker(new URL('./render.worker.ts', import.meta.url), { type: 'module' }) : null, tune('menu').uses, lite ? 3 : undefined);
   /** The song for right now, and whether to play it hot. */
-  const track = (): [string, boolean] | null => (mode === 'off' ? null : boss && mode !== 'menu' ? ['boss', mode === 'rampage'] : pick(mode, place));
+  const track = (): [string, boolean] | null => { if (mode === 'off') return null; const [s, hot]: [string, boolean] = boss && mode !== 'menu' ? ['boss', mode === 'rampage'] : pick(mode, place); return [rotten && mode !== 'menu' ? s + '~' : s, hot]; };
   /** Only the menu's instruments and this level's are kept. A pause or a visit to the gunsmith changes nothing. */
-  const cast = () => { const t = track(); if (t && mode !== 'menu') bank?.setBand([...new Set([...tune(t[0]).uses, ...tune(pick(mode as 'play', place)[0]).uses, ...tune('menu').uses])]); };
+  const cast = () => { const t = track(); if (t && mode !== 'menu') bank?.setBand([...new Set([...tune(t[0]).uses, ...tune(pick(mode as 'play', place)[0] + (rotten ? '~' : '')).uses, ...tune('menu').uses])]); };
   /** The first gesture both unlocks audio and makes a noise; let that noise through while the context wakes up. */
   const ok = () => !!snd && !dead && (ctx!.state === 'running' || performance.now() - unlockedAt < 300);
   const safe = <T,>(f: () => T, fallback: T): T => { try { return f(); } catch (e) { if (!dead) console.warn('audio', e); return fallback; } };
@@ -192,10 +194,11 @@ export function createAudio(): AudioApi {
     loop: (n, o) => (ok() ? safe(() => snd!.loop(n, o), NOOP) : NOOP),
     music: (want, level) => {
       // Act two plays a place's own song the hard way; a boss brings his own.
-      const m = want === 'invasion' || want === 'boss' ? 'rampage' : want;
-      const lv = m === 'play' || m === 'rampage' ? level : place; if (mode === m && place === lv) { if (m === 'play' || m === 'rampage') api.setBoss(want === 'boss'); return; } if (lv !== place) boss = false; mode = m; place = lv;
+      // Act three plays the same two after they have been left in a cellar.
+      const m = want === 'invasion' || want === 'boss' || want === 'outbreak' || want === 'rotboss' ? 'rampage' : want, bad = want === 'outbreak' || want === 'rotboss', big = want === 'boss' || want === 'rotboss';
+      const lv = m === 'play' || m === 'rampage' ? level : place; if (mode === m && place === lv && (rotten === bad || m === 'menu' || m === 'off')) { if (m === 'play' || m === 'rampage') api.setBoss(big); return; } if (lv !== place) boss = false; mode = m; place = lv; if (m !== 'off') rotten = bad;
       safe(() => { cast(); const t = track(); if (t) snd?.band.play(...t); else snd?.band.stop(); }, undefined);
-      if (m === 'play' || m === 'rampage') api.setBoss(want === 'boss');
+      if (m === 'play' || m === 'rampage') api.setBoss(big);
     },
     setBoss: (on) => { const now = mode === 'play' || mode === 'rampage'; if (!on && !now) snd?.band.fresh(); /* a new run is about to begin */ if (boss === on) return; boss = on; if (now) safe(() => { if (on) cast(); snd?.band.cue(...track()!); }, undefined); },
     setIntensity: (v) => { heat = v; snd?.band.setHeat(v); },

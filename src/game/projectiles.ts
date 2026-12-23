@@ -39,7 +39,7 @@ export class Projectiles {
     if (k === 'firework') this.w.audio.play('firework_whistle', { pos: p, gain: 0.5, pitch: rand(0.85, 1.25) });
   }
   private kill(x: P) { const i = this.list.indexOf(x); if (i >= 0) this.list.splice(i, 1); x.o?.removeFromParent(); x.loop?.stop(); }
-  private boom(x: P) { this.kill(x); if (x.s) this.w.explode(x.p, x.s); }
+  private boom(x: P) { this.kill(x); if (x.s) this.w.explode(x.p, x.mine ? { ...x.s, gun: true } : x.s); }
   update(dt: number) {
     const fx = this.w.fx;
     for (const x of [...this.list]) {

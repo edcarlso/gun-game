@@ -1,5 +1,5 @@
 /** Who owns what. Pure functions on the save, shared by the game, the menus and the gunsmith. */
-import { ACT_ONE, ACT_TWO, LEVEL_GOAL, PRICES, WEAPON_IDS, type Act, type LevelId, type PartId, type WeaponId } from './catalog';
+import { ACT_ONE, ACT_THREE, ACT_TWO, LEVEL_GOAL, PRICES, WEAPON_IDS, type Act, type LevelId, type PartId, type WeaponId } from './catalog';
 import type { GunNode, LevelRecord, SaveData, StanceId } from './types';
 
 /** Stances with a gun in each hand need two of everything. */
@@ -23,18 +23,27 @@ export const sizeOf = (n: Need) => { let c = 0; for (const k of n.values()) c +=
 // ── The campaign ──
 /** One stop on it. */
 export interface Step { id: LevelId; act: Act }
-/** Downtown is only ever act one and mars only act two, whatever the caller thinks. */
-export const actOf = (id: LevelId, act: Act = 1): Act => (id === 'mars' ? 2 : id === 'downtown' ? 1 : act);
-export const CAMPAIGN: readonly Step[] = [...ACT_ONE.map((id) => ({ id, act: 1 as Act })), ...ACT_TWO.map((id) => ({ id, act: 2 as Act }))];
+/** Mars is only ever act two and downtown never is, whatever the caller thinks. */
+export const actOf = (id: LevelId, act: Act = 1): Act => (id === 'mars' ? 2 : id === 'downtown' && act !== 3 ? 1 : act);
+export const CAMPAIGN: readonly Step[] = [...ACT_ONE.map((id) => ({ id, act: 1 as Act })), ...ACT_TWO.map((id) => ({ id, act: 2 as Act })), ...ACT_THREE.map((id) => ({ id, act: 3 as Act }))];
+/** The part of the save an act keeps its places and stars in. */
+export const sectionOf = (s: SaveData, act: Act): Pick<SaveData, 'opened' | 'levels'> => (act === 3 ? s.outbreak : act === 2 ? s.invasion : s);
 const at = (id: LevelId, act: Act) => { act = actOf(id, act); return CAMPAIGN.findIndex((x) => x.id === id && x.act === act); };
 export const stepBefore = (id: LevelId, act: Act = 1): Step | null => CAMPAIGN[at(id, act) - 1] ?? null;
 export const stepAfter = (id: LevelId, act: Act = 1): Step | null => CAMPAIGN[at(id, act) + 1] ?? null;
-export const isOpen = (s: SaveData, id: LevelId, act: Act = 1) => s.settings.unlockAll || (actOf(id, act) === 2 ? s.invasion.opened : s.opened).includes(id);
-export const recordOf = (s: SaveData, id: LevelId, act: Act = 1): LevelRecord | undefined => (actOf(id, act) === 2 ? s.invasion.levels : s.levels)[id];
+export const isOpen = (s: SaveData, id: LevelId, act: Act = 1) => s.settings.unlockAll || sectionOf(s, actOf(id, act)).opened.includes(id);
+export const recordOf = (s: SaveData, id: LevelId, act: Act = 1): LevelRecord | undefined => sectionOf(s, actOf(id, act)).levels[id];
 /** "Unlock everything" includes act two, but not the surprise: that has to be seen first. */
 export const actTwoOpen = (s: SaveData) => s.invasion.opened.length > 0 || (s.settings.unlockAll && !!s.invasion.seen);
-/** Done well enough to go on: three stars, or every wave seen off. The aliens let you leave downtown at two. */
-export const beaten = (s: SaveData, id: LevelId, act: Act = 1) => { const r = recordOf(s, id, act); return !!r && (r.stars >= (id === 'downtown' ? 2 : 3) || !!r.cleared); };
+/** Same for act three: nothing mentions it before mars is won, or before act two has been seen by someone who unlocks everything. */
+export const actThreeOpen = (s: SaveData) => s.outbreak.opened.length > 0 || (s.settings.unlockAll && !!s.invasion.seen);
+export const actIsOpen = (s: SaveData, act: Act) => (act === 3 ? actThreeOpen(s) : act === 2 ? actTwoOpen(s) : true);
+/** The last act there is something to say about. */
+export const lastActOpen = (s: SaveData): Act => (actThreeOpen(s) ? 3 : actTwoOpen(s) ? 2 : 1);
+/** Stars it takes to call a place done. The aliens let you leave downtown at two; whatever grows there afterwards does not. */
+export const starsToBeat = (id: LevelId, act: Act = 1) => (id === 'downtown' && actOf(id, act) === 1 ? 2 : 3);
+/** Done well enough to go on: three stars, or every wave seen off. Mars has to be won: at nine tenths its last boss is still standing there, and nobody goes home yet. */
+export const beaten = (s: SaveData, id: LevelId, act: Act = 1) => { const r = recordOf(s, id, act); return !!r && ((id !== 'mars' && r.stars >= starsToBeat(id, act)) || !!r.cleared); };
 /** Open every act one place that has been earned and return the new ones. `cleared`: just three-starred, not in the records yet. */
 export function openLevels(s: SaveData, cleared?: LevelId): LevelId[] {
   const got = ACT_ONE.filter((id) => { if (s.opened.includes(id)) return false; const b = stepBefore(id)?.id; return s.career >= LEVEL_GOAL[id] || (!!b && (b === cleared || (s.levels[b]?.stars ?? 0) >= 3)); });
@@ -42,12 +51,19 @@ export function openLevels(s: SaveData, cleared?: LevelId): LevelId[] {
 }
 /** Same for act two, which money cannot open. `beat`: the step just beaten, not in the records yet. */
 export function openInvasion(s: SaveData, beat?: Step): LevelId[] {
-  const got = ACT_TWO.filter((id) => { if (s.invasion.opened.includes(id)) return false; const b = stepBefore(id, 2)!; return (beat?.id === b.id && beat.act === b.act) || beaten(s, b.id, b.act); });
-  s.invasion.opened.push(...got); return got;
+  return earned(s, ACT_TWO, 2, beat);
+}
+/** And act three, from the moment mars is won. */
+export function openOutbreak(s: SaveData, beat?: Step): LevelId[] {
+  return earned(s, ACT_THREE, 3, beat);
+}
+function earned(s: SaveData, all: readonly LevelId[], act: Act, beat?: Step) {
+  const { opened } = sectionOf(s, act), got = all.filter((id) => { if (opened.includes(id)) return false; const b = stepBefore(id, act)!; return (beat?.id === b.id && beat.act === b.act) || beaten(s, b.id, b.act); });
+  opened.push(...got); return got;
 }
 /** Where PLAY goes: the first open place never tried, else the furthest one not beaten yet. Null when there is nothing left to prove. */
 export function nextUp(s: SaveData): Step | null {
-  const open = CAMPAIGN.filter((x) => isOpen(s, x.id, x.act) && (x.act === 1 || actTwoOpen(s))); return open.find((x) => !recordOf(s, x.id, x.act)) ?? open.filter((x) => !beaten(s, x.id, x.act)).pop() ?? null;
+  const open = CAMPAIGN.filter((x) => isOpen(s, x.id, x.act) && actIsOpen(s, x.act)); return open.find((x) => !recordOf(s, x.id, x.act)) ?? open.filter((x) => !beaten(s, x.id, x.act)).pop() ?? null;
 }
 
 const LADDER_OF_GUNS: readonly WeaponId[] = [...WEAPON_IDS].sort((a, b) => PRICES[a] - PRICES[b]);

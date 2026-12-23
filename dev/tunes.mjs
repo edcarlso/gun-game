@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const args = process.argv.slice(2), flags = new Set(['lite', 'brief']), names = [], opt = {}; for (let i = 0; i < args.length; i++) if (args[i].startsWith('--')) { const k = args[i].slice(2); opt[k] = flags.has(k) ? true : args[++i]; } else names.push(args[i]);
 const lint = names[0] === 'lint' && names.shift(), root = fileURLToPath(new URL('..', import.meta.url)), modes = opt.mode === 'both' ? [false, true] : [opt.mode === 'rampage'];
 registerHooks({ resolve(s, c, next) { return next(/\/(src|dev)\//.test(c.parentURL ?? '') && !c.parentURL.includes('node_modules') && s.startsWith('.') && !/\.(ts|mjs|js)$/.test(s) ? s + '.ts' : s, c); } });
-const { SONGS, tune } = await import('../src/audio/songs.ts'), all = Object.keys(SONGS), want = !names.length || names[0] === 'all' ? all : names; for (const n of want) if (!SONGS[n]) { console.log(`no song "${n}". There are: ${all.join(' ')}`); process.exit(1); }
+const { SONGS, tune } = await import('../src/audio/songs.ts'), all = Object.keys(SONGS), want = !names.length || names[0] === 'all' ? all : names[0] === 'rotten' /* act three's */ ? all.filter((n) => !/^(menu|play|rampage)$/.test(n)).map((n) => n + '~') : names; for (const n of want) if (!SONGS[n.replace('~', '')]) { console.log(`no song "${n}". There are: ${all.join(' ')}`); process.exit(1); }
 const list = (t, a, n = 8) => { if (a.length) console.log(`    ${t}: ${a.slice(0, n).join(' | ')}${a.length > n ? ` | and ${a.length - n} more` : ''}`); };
 
 if (lint) {

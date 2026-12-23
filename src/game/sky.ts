@@ -1,11 +1,16 @@
 import * as THREE from 'three';
 import type { SkyDef } from '../core/types';
-import { smooth } from '../core/math';
+import { clamp, smooth } from '../core/math';
 
 const mix = (a: number, b: number, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
 /** Any sky, after the aliens have been at it: bruised purple overhead, sickly green at the edges. Indoors keeps enough light to shop by. */
 export function wrongSky(d: SkyDef, indoor: boolean): Partial<SkyDef> {
   const horizon = mix(d.horizon, 0x86d957, 0.55); return { top: mix(d.top, 0x2a1450, 0.75), horizon, sunColor: mix(d.sunColor, 0xc6ff9a, 0.45), sunIntensity: d.sunIntensity * (indoor ? 0.9 : 0.75), ambient: mix(d.ambient, 0xb09cff, 0.4), ambientIntensity: d.ambientIntensity * (indoor ? 1 : 1.05), ...(d.fog ? { fog: { ...d.fog, color: mix(d.fog.color, horizon, 0.7) } } : {}) };
+}
+/** Any sky with something growing under it: late, warm and thick, violet overhead, ochre and moss at the edges. The colours change; how light it is stays close to what the place was tuned to. */
+export function overgrownSky(d: SkyDef, indoor: boolean): Partial<SkyDef> {
+  const horizon = mix(d.horizon, 0xd8b45a, 0.7), amb = d.ambientIntensity * 1.06; return {
+    top: mix(d.top, 0x5a3f78, 0.72), horizon, ground: mix(d.ground, 0x6d6a3a, 0.5), sunColor: mix(d.sunColor, 0xffc56a, 0.6), sunIntensity: indoor ? d.sunIntensity * 0.95 : clamp(d.sunIntensity * 0.9, 1.6, 3.8), ambient: mix(d.ambient, 0xd9cfa8, 0.5), ambientIntensity: amb, ...(d.fog ? { fog: { ...d.fog, color: mix(d.fog.color, 0xc2a85c, 0.6) } } : {}) };
 }
 /** Changes the weather of a running level. Nothing here needs a new shader, so it never stalls; a level without fog cannot gain any. */
 export class SkyShift {

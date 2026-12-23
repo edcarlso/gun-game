@@ -94,7 +94,7 @@ export function createHud(game: GameApi) {
     if (ret === 'ticks') { const d = (5 + g).toFixed(1); ticks[0]!.style.transform = `translateY(-${d}px)`; ticks[1]!.style.transform = `translateX(${d}px)`; ticks[2]!.style.transform = `translateY(${d}px)`; ticks[3]!.style.transform = `translateX(-${d}px)`; }
     else if (ret === 'shot') ring.style.transform = `scale(${((18 + g) / 50).toFixed(3)})`;
   }
-  function hit(kind: 'hit' | 'kill' | 'armor') { if (kind !== hitKind) { hitKind = kind; hm.className = `hm ${kind}`; } if (kind === 'kill') hmKill(); else hmHit(); if (kind === 'armor') clankA(); }
+  function hit(kind: 'hit' | 'kill' | 'armor' | 'weak' | 'weakkill') { if (kind !== hitKind) { hitKind = kind; hm.className = `hm ${kind}`; } if (kind === 'kill' || kind === 'weakkill') hmKill(); else hmHit(); if (kind === 'armor') clankA(); }
 
   // ── first-run key hints (desktop) ──
   const seen = (k: string) => game.save.seen.includes(`hint:${k}`), learnt = (k: string) => { if (!seen(k)) { game.save.seen.push(`hint:${k}`); } if (showing === k && k === 'reload') clearHint(); };
