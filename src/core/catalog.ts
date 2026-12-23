@@ -28,11 +28,13 @@ export const ATTACHMENT_IDS = [
 export type AttachmentId = (typeof ATTACHMENT_IDS)[number];
 export type PartId = WeaponId | AttachmentId;
 
-export const LEVEL_IDS = ['backyard', 'china_shop', 'gas_station', 'pinata_shop', 'museum', 'army_depot', 'aquarium', 'fireworks_factory', 'balloon_factory', 'everything_store', 'oil_refinery', 'downtown', 'mars'] as const;
+export const LEVEL_IDS = ['backyard', 'china_shop', 'gas_station', 'pinata_shop', 'museum', 'army_depot', 'aquarium', 'mayan_ruins', 'fireworks_factory', 'balloon_factory', 'great_wall', 'everything_store', 'amusement_park', 'oil_refinery', 'downtown', 'mars'] as const;
 export type LevelId = (typeof LEVEL_IDS)[number];
+/** Put in between after people had been past. Old saves get them opened where they have been further on: openAdded in shop.ts. */
+export const ADDED: readonly LevelId[] = ['mayan_ruins', 'great_wall', 'amusement_park'];
 /**
  * The campaign. Act one is every place in order with nobody in it; the last one is downtown, where the aliens turn up halfway through.
- * Act two is the same places again with robots in them, then mars. Act three is home again, all twelve places, with something growing in them; downtown last.
+ * Act two is the same places again with robots in them, then mars. Act three is home again, every place on Earth, with something growing in them; downtown last.
  * Mars only exists in act two, and downtown never does.
  */
 export type Act = 1 | 2 | 3;
@@ -77,6 +79,12 @@ export const VENUE_PROP_IDS = [
 ] as const;
 /** props/landmarks.ts owns these: stands, signs and tyres that used to be scenery */
 export const LANDMARK_PROP_IDS = ['boot_sign', 'tyre_stack', 'tyre', 'stall_awning', 'stall_counter', 'plank_rail', 'pinata_frame', 'pinata_post', 'fireworks_sign'] as const;
+/** props/venues/ruins*.ts owns these */
+export const RUINS_PROP_IDS = ['ruin_ball', 'ruin_ball_big', 'ruin_casing', 'ruin_comb', 'ruin_stela', 'ruin_calendar', 'ruin_ring', 'ruin_rubber', 'ruin_plug', 'ruin_pot', 'ruin_panel', 'ruin_tent', 'ruin_lights', 'ruin_sieve', 'ruin_turnstile', 'ruin_photo', 'ruin_awning'] as const;
+/** props/venues/wall*.ts owns these */
+export const WALL_PROP_IDS = ['wall_merlon', 'wall_lantern', 'wall_beacon', 'wall_cover', 'wall_rockets', 'wall_treb', 'wall_cannon', 'wall_cabin', 'wall_wheel', 'wall_kites', 'wall_chunks', 'wall_scope', 'wall_turnstile', 'wall_awning', 'wall_balloon'] as const;
+/** props/venues/park*.ts owns these */
+export const PARK_PROP_IDS = ['ferris_wheel', 'coaster_span', 'coaster_train', 'coaster_station', 'carousel', 'swing_ride', 'bumper_roof', 'bumper_car', 'high_striker', 'spook_house', 'firework_shed', 'park_gondola', 'swing_chair', 'carousel_mount', 'park_stall', 'park_awning'] as const;
 /** props/city.ts owns these */
 export const CITY_PROP_IDS = ['taxi', 'city_bus', 'hotdog_cart', 'newsstand', 'city_hydrant', 'traffic_light', 'mail_dropbox', 'phone_booth', 'city_lamp', 'billboard', 'cafe_table', 'roof_tank', 'parking_meter', 'trash_can', 'food_truck', 'shop_sign', 'blade_sign', 'shop_awning', 'city_window', 'street_tree', 'city_bench', 'barricade', 'dumpster', 'donut', 'planter', 'traffic_cone', 'street_sign', 'window_ac', 'city_banner', 'roof_unit'] as const;
 /** props/mars.ts owns these */
@@ -89,17 +97,19 @@ export type FungusId = (typeof FUNGUS_PROP_IDS)[number];
 export const isFungus = (id: string) => id.startsWith('fun_');
 /** Anything that can be in a wave. */
 export type BotId = Exclude<(typeof ROBOT_PROP_IDS)[number], 'bot_pod' | 'bot_rocket'> | FungusId;
-export type PropId = (typeof CITY_PROP_IDS)[number] | (typeof MARS_PROP_IDS)[number] | (typeof ROBOT_PROP_IDS)[number] | FungusId | (typeof LANDMARK_PROP_IDS)[number] | (typeof BOOM_PROP_IDS)[number] | (typeof VENUE_PROP_IDS)[number] | (typeof SMASH_PROP_IDS)[number];
+export type PropId = (typeof CITY_PROP_IDS)[number] | (typeof MARS_PROP_IDS)[number] | (typeof ROBOT_PROP_IDS)[number] | FungusId | (typeof LANDMARK_PROP_IDS)[number] | (typeof RUINS_PROP_IDS)[number] | (typeof WALL_PROP_IDS)[number] | (typeof PARK_PROP_IDS)[number] | (typeof BOOM_PROP_IDS)[number] | (typeof VENUE_PROP_IDS)[number] | (typeof SMASH_PROP_IDS)[number];
 
 /**
  * What each level pays per dollar of damage. Evens out how much there is to break, so a round pays about $3k in the backyard, then
  * 12k, 20k, 22k, 31k, 40k and up to 100k. Without this the china shop pays nine backyards and the early ladder falls over at once.
  */
-export const LEVEL_PAY: Record<LevelId, number> = { backyard: 1, china_shop: 0.45, gas_station: 0.75, pinata_shop: 1.3, army_depot: 0.75, fireworks_factory: 0.85, everything_store: 1, museum: 0.65, aquarium: 0.48, balloon_factory: 0.6, oil_refinery: 0.55, downtown: 0.7, mars: 1 };
+export const LEVEL_PAY: Record<LevelId, number> = { backyard: 1, china_shop: 0.45, gas_station: 0.75, pinata_shop: 1.3, army_depot: 0.75, fireworks_factory: 0.85, everything_store: 1, museum: 0.65, aquarium: 0.48, balloon_factory: 0.6, oil_refinery: 0.55, downtown: 0.7, mars: 1, mayan_ruins: 0.68, great_wall: 0.6, amusement_park: 0.78 };
+/** How far along a place is, for acts two and three and for medals. The old ones have the number they always had: a place put in between gets a half, and nobody's pay moves. */
+export const RUNG: Record<LevelId, number> = { backyard: 1, china_shop: 2, gas_station: 3, pinata_shop: 4, museum: 5, army_depot: 6, aquarium: 7, mayan_ruins: 7.5, fireworks_factory: 8, balloon_factory: 9, great_wall: 9.5, everything_store: 10, amusement_park: 10.5, oil_refinery: 11, downtown: 12, mars: 12 };
 /** Act two pays by how far along it is: robots are worth more than teacups, and by now you are shopping for the expensive end of the rack. */
-export const INVASION_PAY = (id: LevelId) => (id === 'downtown' ? LEVEL_PAY.downtown : 1.5 + Math.max(0, ACT_TWO.indexOf(id)) * 0.18);
+export const INVASION_PAY = (id: LevelId) => (id === 'downtown' ? LEVEL_PAY.downtown : 1.5 + (RUNG[id] - 1) * 0.18);
 /** Act three goes on from where mars left off. */
-export const OUTBREAK_PAY = (id: LevelId) => 3.6 + Math.max(0, ACT_THREE.indexOf(id)) * 0.12;
+export const OUTBREAK_PAY = (id: LevelId) => 3.6 + (RUNG[id] - 1) * 0.12;
 
 /**
  * What one copy costs. You start with a 9mm and every other gun is bought, one copy at a time: two Uzis on one gun means paying for two Uzis.
@@ -116,7 +126,7 @@ export const PRICES: Record<PartId, number> = {
 };
 /** Places are never bought. The next one opens the moment you three-star the one before it, or once you have earned this much in all, spent or not. */
 export const LEVEL_GOAL: Record<LevelId, number> = {
-  backyard: 0, china_shop: 6000, gas_station: 28000, pinata_shop: 65000, museum: 110000, army_depot: 160000, aquarium: 220000, fireworks_factory: 290000, balloon_factory: 380000, everything_store: 490000, oil_refinery: 680000, downtown: 900000,
+  backyard: 0, china_shop: 6000, gas_station: 28000, pinata_shop: 65000, museum: 110000, army_depot: 160000, aquarium: 220000, mayan_ruins: 250000, fireworks_factory: 290000, balloon_factory: 380000, great_wall: 430000, everything_store: 490000, amusement_park: 580000, oil_refinery: 680000, downtown: 900000,
   mars: Infinity, // act two is never bought, see openInvasion in shop.ts
 };
 /** Seconds to wreck a place in. The first two are for learning; after that he owns something faster than a pistol, and the clock knows. */

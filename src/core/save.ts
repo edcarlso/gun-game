@@ -1,6 +1,6 @@
 import { ACT_ONE, ACT_THREE, ACT_TWO, LADDER_V1, LADDER_V2, LEVEL_IDS, PRICES, type LevelId, type PartId } from './catalog';
 import { soundMedals, soundTally } from './medals';
-import { AKIMBO, countParts, openInvasion, openLevels, openOutbreak } from './shop';
+import { AKIMBO, countParts, openAdded, openInvasion, openLevels, openOutbreak } from './shop';
 import type { GunNode, SaveData, Settings } from './types';
 
 const KEY = 'gun-game-save-v1';
@@ -44,7 +44,7 @@ export function loadSave(): SaveData {
         if (!s.levels || typeof s.levels !== 'object' || Array.isArray(s.levels)) s.levels = {}; if (!Array.isArray(s.seen)) s.seen = []; if (s.recent && !Array.isArray(s.recent)) delete s.recent;
         for (const k of ['career', 'cash', 'shots', 'destroyed', 'biggestCombo'] as const) if (!Number.isFinite(s[k]) || s[k] < 0) s[k] = 0;
         if (d.ladder !== 3) toShop(s, d.ladder === 2 ? LADDER_V2 : LADDER_V1);
-        repair(s); openLevels(s); openInvasion(s); openOutbreak(s);
+        repair(s); openAdded(s); openLevels(s); openInvasion(s); openOutbreak(s);
         return s;
       }
     }

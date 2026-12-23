@@ -1,7 +1,7 @@
 // Act two: robots arrive, hunt, hurt and fall apart; waves advance; dying costs nothing; the campaign moves on. SHOTS=dir also saves pictures.
 import { browser, finish, ok, serve } from './lib.mjs';
 const t0 = Date.now(), srv = await serve(), b = await browser(), errors = [], dir = process.env.SHOTS;
-const watchdog = setTimeout(() => { console.log('FAIL took longer than 160 s'); process.exit(1); }, 160000);
+const watchdog = setTimeout(() => { console.log('FAIL took longer than 220 s'); process.exit(1); }, 220000);
 const js = (x) => JSON.stringify(x);
 try {
   const c = await b.newContext({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(e.stack || e.message)); await p.goto(srv.url); await p.waitForFunction('window.__gg', null, { timeout: 30000 });

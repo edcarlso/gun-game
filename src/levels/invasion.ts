@@ -3,9 +3,12 @@ import type { BotId, LevelId } from '../core/catalog';
 import type { Arrival, InvasionDef, LevelBuilder, V3, Wave, WaveGroup } from '../core/types';
 import { getProp } from '../props';
 import { Site } from './invasion-kit';
+import { INVASION as park } from './park-fights';
+import { INVASION as ruins } from './ruins-fights';
+import { INVASION as wall } from './wall-fights';
 
 /**
- * Act two: who turns up in each of the eleven old places, how, and what they did to the roof. Downtown and mars carry their own `invasion`.
+ * Act two: who turns up in each of the places at home, how, and what they did to the roof. Downtown and mars carry their own `invasion`; the ruins, the wall and the fair have a file each, *-fights.ts.
  * Weights for scale: claw 1, saw 0.7, roller 1.2, laser 1.4, shield 3, fat boss 14. Eight at once on a phone, so a bigger wave is a longer one.
  */
 const g = (kind: string, count: number, delay = 0, gap = 1.1, at?: number): WaveGroup => ({ bot: `bot_${kind}` as BotId, count, delay, gap, at });
@@ -215,4 +218,5 @@ export const INVASIONS: Partial<Record<LevelId, InvasionDef>> = {
       s.relic('bot_pod', [-6.8, -0.2, 13.4], [0.14, 0.6, 0.26]).cable([[-6.6, 0.8, 13], [-5, 0.07, 11.8], [-4.8, 0.07, 9.6], [-6.8, 0.5, 9.8]], 0.06).post('VISITORS\nPLEASE EXPLODE HERE', 1.8, 0.56, 4.9, 12.4, -0.35, { bg: '#1f8a4a', fg: '#fff', border: '#fff' }).lamps(0.42).done(); stroll = passerby(b);
     },
   },
+  mayan_ruins: ruins, great_wall: wall, amusement_park: park,
 };

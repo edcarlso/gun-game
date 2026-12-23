@@ -1,5 +1,6 @@
 import type { Act, LevelId } from '../core/catalog';
-import { medalPay, medalsFor, placeOf } from '../core/medals';
+import { RUNG } from '../core/catalog';
+import { medalPay, medalsFor } from '../core/medals';
 import { recordOf } from '../core/shop';
 import type { GameApi, MedalLine } from '../core/types';
 import { h, money } from './dom';
@@ -8,7 +9,7 @@ import './medals.css';
 
 /** What there is to win at a place, outside a run. */
 export function medalsAt(game: GameApi, act: Act, id: LevelId): MedalLine[] {
-  const got = recordOf(game.save, id, act)?.medals, pay = medalPay(act, placeOf(act, id)); return medalsFor(act, id, !!game.save.invasion.seen).map((d) => ({ key: d.key, text: d.text, now: '', state: got?.includes(d.key) ? 'won' : 'open', pay }));
+  const got = recordOf(game.save, id, act)?.medals, pay = medalPay(act, RUNG[id]); return medalsFor(act, id, !!game.save.invasion.seen).map((d) => ({ key: d.key, text: d.text, now: '', state: got?.includes(d.key) ? 'won' : 'open', pay }));
 }
 const SAYS: Record<MedalLine['state'], string> = { won: 'won', new: 'just won', lost: 'not this time', open: 'not yet' };
 /** One line each. `where` decides what stands on the right: the price on a card, the state of affairs in a pause, what happened in the results. */

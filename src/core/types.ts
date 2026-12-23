@@ -237,7 +237,7 @@ export interface FxApi {
   rope(a: THREE.Vector3, b: THREE.Vector3, out: number, lit: boolean, load: number): void;
   /** The igniter and the light it throws. Every frame the trigger is held; `p` and `dir` in the viewmodel scene, as for muzzleFlash. */ nozzle(p: THREE.Vector3, dir: THREE.Vector3, lit: boolean): void;
   /** A glob lands. */ splat(p: THREE.Vector3, n: THREE.Vector3, lit: boolean): void;
-  /** What it leaves on the floor. Not WorldApi.puddle, which is the fungus's and bites. */ puddle(p: THREE.Vector3, r: number, lit: boolean): PuddleFx;
+  /** What it leaves on the floor. Not WorldApi.puddle, which is the fungus's and bites. */ puddle(p: THREE.Vector3, r: number, lit: boolean, /** Which way the floor faces, if not straight up. */ up?: THREE.Vector3): PuddleFx;
   /** Persistent laser line; call every frame per slot. */
   laser(slot: number, from: THREE.Vector3, to: THREE.Vector3, color: number, on: boolean): void;
   /** Scene light flash (pooled). */
@@ -253,6 +253,8 @@ export type SfxName =
   | 'hit_metal' | 'hit_glass' | 'hit_ceramic' | 'hit_wood' | 'hit_concrete' | 'hit_paper' | 'hit_plastic' | 'hit_rubber' | 'hit_candy' | 'hit_fruit' | 'hit_dirt' | 'hit_fabric' | 'hit_electronics' | 'hit_cake' | 'hit_gold' | 'hit_water' | 'hit_fungus'
   | 'break_metal' | 'break_glass' | 'break_ceramic' | 'break_wood' | 'break_concrete' | 'break_paper' | 'break_plastic' | 'break_rubber' | 'break_candy' | 'break_fruit' | 'break_dirt' | 'break_fabric' | 'break_electronics' | 'break_cake' | 'break_gold' | 'break_water' | 'break_fungus'
   | 'ding' | 'bell' | 'ricochet' | 'pop' | 'splash' | 'zap' | 'piano_crash' | 'car_alarm' | 'jackpot' | 'glass_rain' | 'squeak' | 'party_horn' | 'arcade_death' | 'quack' | 'airhorn' | 'clank' | 'thud' | 'firework_whistle' | 'firework_crackle' | 'fuse' | 'hiss'
+  // the places in between
+  | 'gong_tin' /* a large thin sheet of metal comes off something */ | 'drum_far' /* one big drum, a long way off */ | 'wood_creak' /* timber about to have an opinion */
   // explosions
   | 'boom_small' | 'boom_big' | 'boom_huge' | 'boom_nuke'
   // robots
@@ -265,7 +267,7 @@ export type SfxName =
   | 'mag_out' | 'mag_in' | 'mag_drop' | 'slide_back' | 'slide_release' | 'bolt_open' | 'bolt_close' | 'bolt22_open' | 'bolt22_close' | 'pump' | 'shell_in' | 'cylinder_open' | 'cylinder_close' | 'cylinder_spin' | 'break_open' | 'break_close' | 'lever_cock' | 'belt_rattle' | 'cover_open' | 'cover_slam' | 'rocket_in' | 'charge_up' | 'dry_fire' | 'whoosh' | 'slap' | 'casing' | 'toast_pop' | 'twirl' | 'servo'
   // ui
   | 'ui_click' | 'ui_back' | 'ui_attach' | 'ui_detach' | 'ui_unlock' | 'ui_star' | 'ui_fanfare' | 'hitmarker' | 'cash' | 'combo_up' | 'tick' | 'footstep' | 'land';
-export type LoopName = 'fire' | 'flame' | 'fuel_wet' /* the same hose, unlit: hiss, no roar */ | 'minigun_spin' | 'chainsaw' | 'hum' | 'rocket_fly' | 'gas_leak' | 'saw' /* bot_saw's blade */ | 'fun_hum' /* the mother breathing through her mask */ | 'gau8' /* the BRRRT itself: ripping ~65 Hz growl. stop() releases into a long rolling echo tail */;
+export type LoopName = 'fire' | 'flame' | 'fuel_wet' /* the same hose, unlit: hiss, no roar */ | 'minigun_spin' | 'chainsaw' | 'hum' | 'rocket_fly' | 'gas_leak' | 'saw' /* bot_saw's blade */ | 'stone_roll' /* a boulder on its way: pitch by speed */ | 'ride_clatter' /* wheels over rail joints: pitch by speed */ | 'fun_hum' /* the mother breathing through her mask */ | 'gau8' /* the BRRRT itself: ripping ~65 Hz growl. stop() releases into a long rolling echo tail */;
 export interface PlayOpts { pos?: THREE.Vector3; gain?: number; pitch?: number; delay?: number }
 export interface LoopHandle { set(o: { gain?: number; pitch?: number; pos?: THREE.Vector3 }): void; stop(): void }
 export interface AudioApi {
@@ -356,6 +358,9 @@ export interface PartZone {
    * The soft spot, and what to shout when the killing shot goes through it: "CAPPED". Hits here look and sound different, and a kill through it pays half the thing's value again,
    * more for several in a row. Put the pain in `mult` (3 to 6). */ weak?: string;
   /** Starts closed: everything bounces off until w.open(p, name). For soft spots that only show at certain moments. */ shut?: boolean;
+  /**
+   * Can be shot and blown up, but not touched: the player and everything loose go through it. For what moves on a ride (`w.pose`), so that it never carries or crushes anybody.
+   * A blast counts by the distance to this zone and not to the prop, so one rocket takes the nearest gondola and not all ten. Robots' own bolts pass through it. */ ghost?: boolean;
 }
 export interface PropDef {
   id: PropId; name: string;
@@ -400,7 +405,7 @@ export interface PropDef {
 export interface Prop {
   readonly uid: number; readonly def: PropDef; readonly variant: number;
   hp: number; alive: boolean; burning: boolean;
-  /** Live transform (base centre). Read-only; move props with body impulses or w.move for fixed ones. */
+  /** Live transform (base centre). Read-only; move props with body impulses. A fixed one stays where it is: move its nodes, and its zones with w.pose. */
   readonly pos: THREE.Vector3; readonly quat: THREE.Quaternion;
   readonly center: THREE.Vector3;         // world centre of bounds
   readonly size: THREE.Vector3;           // unrotated bounds size, scale included
@@ -414,6 +419,7 @@ export interface DebrisOpts {
   vel?: THREE.Vector3; spin?: THREE.Vector3; mass?: number; life?: number; // life seconds, default 12
   collider?: ColliderSpec; material?: MaterialKind;
   burning?: boolean; trail?: 'smoke' | 'fire';
+  /** The show depends on it: goes only when there is nothing else left to clear away. At most 6 at once, the oldest becomes ordinary. */ keep?: boolean;
   onUpdate?(o: THREE.Object3D, dt: number): void;
 }
 export interface SpawnOpts { ry?: number; variant?: number; scale?: number; asleep?: boolean; state?: Record<string, any> }
@@ -439,6 +445,10 @@ export interface WorldApi {
   /** Hand over anything that must not outlive the level (audio loops, private geometry). Stopped/disposed on unload. Returns it. */
   own<T extends { dispose(): void } | { stop(): void }>(h: T): T;
   near(p: THREE.Vector3, r: number): Prop[];
+  /**
+   * Moves the colliders of one hit zone (PropDef.parts) of a prop that is no robot. `m`: where the zone is now compared with where it was built, in the prop's own space and before its scale;
+   * identity puts it back. Draw the thing yourself. Twenty times a second is plenty. Nothing happens once the zone has been shot off. */
+  pose(p: Prop, part: string, m: THREE.Matrix4): void;
   shake(amount: number): void; // 0.1 tap .. 2 nuke
   slowmo(seconds: number, scale?: number): void;
   bonus(p: THREE.Vector3, label: string, value: number): void; // extra $ with a floating label, e.g. "BULLSEYE"
@@ -552,6 +562,10 @@ export interface LevelDef {
   sky: SkyDef;
   spawn: { p: V3; yaw: number };         // yaw 0 looks down -Z
   bounds: { min: V3; max: V3 };          // player is kept inside
+  /**
+   * Highest floor robots may use, metres above bounds.min.y. A function: at that point; -Infinity = nobody walks here. Default 2.2. One floor per half metre: nothing walkable under anything walkable.
+   * With it, rings, holes and puddles also lie along the ramps. */ climb?: number | ((x: number, z: number) => number);
+  /** Where the player may be, if that is less than the bounds: rectangles seen from above, and he keeps his whole width on them. Ones that touch are one floor. */ decks?: readonly { x: readonly [number, number]; z: readonly [number, number] }[];
   /** CSS background for the menu card. */
   poster: string; accent: string;
   build(b: LevelBuilder): void;

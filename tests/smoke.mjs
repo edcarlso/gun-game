@@ -2,7 +2,7 @@
 // Fails on any page error. Needs "npm run build" first, and Playwright (local or global).
 import { browser, finish, ok, serve } from './lib.mjs';
 const t0 = Date.now(), srv = await serve(), b = await browser(), errors = [];
-const watchdog = setTimeout(() => { console.log('FAIL took longer than 160 s'); process.exit(1); }, 160000);
+const watchdog = setTimeout(() => { console.log('FAIL took longer than 240 s'); process.exit(1); }, 240000);
 try {
   const c = await b.newContext({ viewport: { width: 480, height: 270 }, hasTouch: true, isMobile: true }), p = await c.newPage();
   p.on('pageerror', (e) => errors.push(e.stack || e.message)); await p.goto(srv.url); await p.waitForFunction('window.__gg', null, { timeout: 30000 });
@@ -10,8 +10,8 @@ try {
   await p.locator('.play-b').tap(); ok('PLAY goes to the first level with a 9mm', await p.evaluate(() => __gg.state === 'playing' && __gg.level.id === 'backyard' && __gg.build.tree.part === 'pistol_9mm'));
   await p.waitForFunction(() => __gg.audio.running === true, null, { timeout: 5000 }).catch(() => {}); ok('sound is on after one tap', await p.evaluate(() => __gg.audio.running === true));
   await p.evaluate(() => { __gg.save.settings.unlockAll = true; __gg.applySettings(); });
-  // Every place in act one, then two of them again with robots in. Mars only has robots.
-  for (const [i, id, act] of [...(await p.evaluate(() => __gg.levels.map((l) => l.id))).map((id, i) => [i, id, 1]), [0, 'china_shop', 2], [3, 'army_depot', 2]]) {
+  // Every place in act one, then a few of them again with robots in. Mars only has robots.
+  for (const [i, id, act] of [...(await p.evaluate(() => __gg.levels.map((l) => l.id))).map((id, i) => [i, id, 1]), [0, 'china_shop', 2], [3, 'army_depot', 2], [1, 'mayan_ruins', 2], [2, 'great_wall', 2], [0, 'amusement_park', 2]]) {
     const before = errors.length, r = await p.evaluate(([id, i, act]) => {
       const g = __gg, out = {}, run = (n) => { for (let k = 0; k < n && g.state === 'playing'; k++) g.step(1 / 60, false); }, s = g.save.builds;
       g.equip(s[(i * 4) % s.length].id); g.input.touch = true; g.play(id, i % 2 || act === 2 ? 'free' : 'rampage', act); run(10); if (g.fight) { if (g.fight.calm) g.fight.alarm(); g.fight.t = Math.min(g.fight.t, 0.5); run(420); out.robots = g.world.bots.length; } else out.robots = -1; out.finite = true; g.world.scene.traverse((o) => { for (const k in o.geometry?.attributes ?? {}) for (const v of o.geometry.attributes[k].array ?? []) if (!Number.isFinite(v)) { out.finite = false; return; } }); out.playing = g.state === 'playing';

@@ -1,5 +1,5 @@
 /** Who owns what. Pure functions on the save, shared by the game, the menus and the gunsmith. */
-import { ACT_ONE, ACT_THREE, ACT_TWO, LEVEL_GOAL, PRICES, WEAPON_IDS, type Act, type LevelId, type PartId, type WeaponId } from './catalog';
+import { ACT_ONE, ACT_THREE, ACT_TWO, ADDED, LEVEL_GOAL, PRICES, WEAPON_IDS, type Act, type LevelId, type PartId, type WeaponId } from './catalog';
 import type { GunNode, LevelRecord, SaveData, StanceId } from './types';
 
 /** Stances with a gun in each hand need two of everything. */
@@ -61,9 +61,21 @@ function earned(s: SaveData, all: readonly LevelId[], act: Act, beat?: Step) {
   const { opened } = sectionOf(s, act), got = all.filter((id) => { if (opened.includes(id)) return false; const b = stepBefore(id, act)!; return (beat?.id === b.id && beat.act === b.act) || beaten(s, b.id, b.act); });
   opened.push(...got); return got;
 }
-/** Where PLAY goes: the first open place never tried, else the furthest one not beaten yet. Null when there is nothing left to prove. */
+const LISTS: Record<Act, readonly LevelId[]> = { 1: ACT_ONE, 2: ACT_TWO, 3: ACT_THREE };
+/** A place that was put in between is open to whoever has been further on, tried or not. Only for `ADDED`: a hole anywhere else in a save is somebody's own. */
+export function openAdded(s: SaveData) {
+  for (const act of [1, 2, 3] as const) {
+    const { opened, levels } = sectionOf(s, act), all = LISTS[act];
+    for (const id of ADDED) if (!opened.includes(id) && all.slice(all.indexOf(id) + 1).some((x) => opened.includes(x) || !!levels[x])) opened.push(id);
+  }
+}
+/** Turned up behind him: this act is over, or as good as, and he has never been here. An invitation, not the way on. */
+export const isLate = (s: SaveData, x: Step) => ADDED.includes(x.id) && !recordOf(s, x.id, x.act) && (x.act === 1 ? !!s.levels.downtown || s.invasion.opened.length > 0 : sectionOf(s, x.act).opened.includes(LISTS[x.act].at(-1)!));
+/** Where PLAY goes: the first open place never tried, else the furthest one not beaten yet in the act he has got to, else whatever turned up behind him. Null when there is nothing left to prove. */
 export function nextUp(s: SaveData): Step | null {
-  const open = CAMPAIGN.filter((x) => isOpen(s, x.id, x.act) && actIsOpen(s, x.act)); return open.find((x) => !recordOf(s, x.id, x.act)) ?? open.filter((x) => !beaten(s, x.id, x.act)).pop() ?? null;
+  const open = CAMPAIGN.filter((x) => isOpen(s, x.id, x.act) && actIsOpen(s, x.act)), fresh = open.filter((x) => !recordOf(s, x.id, x.act));
+  const top = open.reduce<number>((a, x) => (recordOf(s, x.id, x.act) ? Math.max(a, x.act) : a), 1), undone = open.filter((x) => !beaten(s, x.id, x.act) && !isLate(s, x));
+  return fresh.find((x) => !isLate(s, x)) ?? undone.filter((x) => x.act === top).pop() ?? fresh[0] ?? undone.pop() ?? null;
 }
 
 const LADDER_OF_GUNS: readonly WeaponId[] = [...WEAPON_IDS].sort((a, b) => PRICES[a] - PRICES[b]);

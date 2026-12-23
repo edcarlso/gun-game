@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { LoopHandle, Prop, WorldApi } from '../core/types';
 import { rand } from '../core/math';
+import { lay, type Slope } from './nav';
 import { GROUP, SOLID, type PropImpl, type World } from './world';
 
 const BOLTS = 40, RINGS = 16, REACH = 0.36;
@@ -16,7 +17,7 @@ for (const x of [shell, rim, disc]) x.userData.shared = true; for (const x of [g
 /** Everything robots throw at the player. */
 export class Hostile {
   private bolts: Bolt[] = Array.from({ length: BOLTS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, dmg: 0, size: 1, color: new THREE.Color(), on: false })); private im: THREE.InstancedMesh;
-  private rings = Array.from({ length: RINGS }, () => ({ p: new THREE.Vector3(), r: 1, t: 0, max: 1, color: new THREE.Color() })); private rims: THREE.InstancedMesh; private discs: THREE.InstancedMesh; private ringing = false;
+  private rings = Array.from({ length: RINGS }, () => ({ p: new THREE.Vector3(), r: 1, t: 0, max: 1, color: new THREE.Color(), slope: null as Slope | null })); private rims: THREE.InstancedMesh; private discs: THREE.InstancedMesh; private ringing = false;
   missiles: Missile[] = []; private live = 0;
   constructor(private w: World) {
     const make = (g: THREE.BufferGeometry, m: THREE.Material, n: number, order = 0) => { const im = new THREE.InstancedMesh(g, m, n); im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.renderOrder = order; for (let i = 0; i < n; i++) { im.setMatrixAt(i, ZERO); im.setColorAt(i, new THREE.Color(1, 1, 1)); } im.count = 0; w.scene.add(im); return w.own(im); };
@@ -26,7 +27,7 @@ export class Hostile {
     const b = this.bolts.find((x) => !x.on) ?? this.bolts.reduce((a, x) => (x.life < a.life ? x : a)); b.on = true; b.p.copy(from); b.v.copy(dir).normalize().multiplyScalar(o.speed ?? 15); b.life = 4; b.dmg = o.damage ?? 8; b.size = o.size ?? 1; b.color.set(o.color ?? 0x7dff5a).multiplyScalar(2.2);
     this.w.fx.light(from, o.color ?? 0x7dff5a, 3 * b.size, 7, 0.07);
   }
-  warn(at: THREE.Vector3, r: number, sec: number, color = 0xff3a1c) { const x = this.rings.find((q) => q.t <= 0) ?? this.rings[0]!; x.p.copy(at); x.p.y += 0.06; x.r = r; x.t = x.max = sec; x.color.set(color).multiplyScalar(1.5); this.ringing = true; }
+  warn(at: THREE.Vector3, r: number, sec: number, color = 0xff3a1c) { const x = this.rings.find((q) => q.t <= 0) ?? this.rings[0]!; x.p.copy(at); if ((x.slope = this.w.slope(at))) x.p.y = x.slope.y; x.p.y += 0.06; x.r = r; x.t = x.max = sec; x.color.set(color).multiplyScalar(1.5); this.ringing = true; }
   missile(from: THREE.Vector3, dir: THREE.Vector3, o: Parameters<WorldApi['missile']>[2] = {}): Prop {
     const p = this.w.spawn('bot_rocket', from) as PropImpl, speed = o.speed ?? 9; this.w.fx.smoke(from, _t.copy(dir).multiplyScalar(-2), 0.7, 0xdddddd, 1);
     this.missiles.push({ prop: p, v: dir.clone().normalize().multiplyScalar(speed * 0.55), speed, life: 7, dmg: o.damage ?? 26, radius: o.radius ?? 3.6, homing: o.homing ?? 0.7, by: o.by, puff: 0, loop: this.w.audio.loop('rocket_fly', { pos: from, gain: 0.5 }) }); return p;
@@ -49,7 +50,7 @@ export class Hostile {
     }
     if (top || this.live) { this.im.count = Math.max(top, this.live); this.im.instanceMatrix.needsUpdate = true; this.im.instanceColor!.needsUpdate = true; this.im.visible = top > 0; this.live = top; }
     if (this.ringing) {
-      this.ringing = false; let top = 1; this.rings.forEach((x, i) => { x.t -= dt; const on = x.t > 0; if (on) { this.ringing = true; top = i + 1; } const k = 1 - x.t / x.max, blink = k > 0.7 && Math.sin(x.t * 40) > 0 ? 0.5 : 1; this.rims.setMatrixAt(i, on ? _m.makeScale(x.r, 1, x.r).setPosition(x.p) : ZERO); this.discs.setMatrixAt(i, on ? _m.makeScale(x.r * k, 1, x.r * k).setPosition(x.p) : ZERO); this.rims.setColorAt(i, x.color); this.discs.setColorAt(i, glowing.copy(x.color).multiplyScalar(blink)); });
+      this.ringing = false; let top = 1; this.rings.forEach((x, i) => { x.t -= dt; const on = x.t > 0; if (on) { this.ringing = true; top = i + 1; } const k = 1 - x.t / x.max, blink = k > 0.7 && Math.sin(x.t * 40) > 0 ? 0.5 : 1; this.rims.setMatrixAt(i, on ? lay(_m.makeScale(x.r, 1, x.r).setPosition(x.p), x.p, x.slope) : ZERO); this.discs.setMatrixAt(i, on ? lay(_m.makeScale(x.r * k, 1, x.r * k).setPosition(x.p), x.p, x.slope) : ZERO); this.rims.setColorAt(i, x.color); this.discs.setColorAt(i, glowing.copy(x.color).multiplyScalar(blink)); });
       for (const m of [this.rims, this.discs]) { m.count = top; m.visible = this.ringing; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
     }
     for (const m of [...this.missiles]) {

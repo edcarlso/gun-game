@@ -1,6 +1,12 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.5', title: 'WE BOOKED YOU A HOLIDAY', items: [
+    ['Mayan Ruins', 'The temple is old. The gift shop is not. Opens after the aquarium.'],
+    ['The Great Wall', 'Miles of it, and one cable car. Opens after the balloon factory. Bring something with range.'],
+    ['Last Chance Fair', 'Every ride goes. The big wheel goes furthest. Opens after the everything store.'],
+    ['Already further than that?', 'They are open for you now. Nothing you had is gone.'],
+  ] },
   { v: '2.4', title: 'IT THROWS FLAME NOW', items: [
     ['The flamethrower', 'Rebuilt. It throws a long stream of burning fuel that sticks to things and leaves burning puddles.'],
     ['Wet it down first', 'The second trigger sprays the fuel unlit. Cover the place, then add a spark. On a phone it is the WET button.'],

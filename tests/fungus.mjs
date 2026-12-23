@@ -1,7 +1,7 @@
-// Act three. Two parts with nothing in common, each on its own clock: `node tests/fungus.mjs rules` (campaign, saves, spoilers, the ways of the fungus) or `places` (all twelve start and can be won). SHOTS=dir also saves pictures.
+// Act three. Two parts with nothing in common, each on its own clock: `node tests/fungus.mjs rules` (campaign, saves, spoilers, the ways of the fungus) or `places` (all of them start and can be won). SHOTS=dir also saves pictures.
 import { browser, finish, ok, serve } from './lib.mjs';
 const srv = await serve(), b = await browser(), errors = [], dir = process.env.SHOTS, js = (x) => JSON.stringify(x);
-const part = async (name, f) => { if (process.argv[2] && process.argv[2] !== name) return; const t0 = Date.now(), dog = setTimeout(() => { console.log(`FAIL ${name} took longer than 110 s`); process.exit(1); }, 110000); try { await f(); } catch (e) { ok(`${name} ran to the end`, false, `${e.message}\n${errors.join('\n')}`); } clearTimeout(dog); console.log(`${name}: ${((Date.now() - t0) / 1000).toFixed(0)} s`); };
+const part = async (name, f, limit = 110) => { if (process.argv[2] && process.argv[2] !== name) return; const t0 = Date.now(), dog = setTimeout(() => { console.log(`FAIL ${name} took longer than ${limit} s`); process.exit(1); }, limit * 1000); try { await f(); } catch (e) { ok(`${name} ran to the end`, false, `${e.message}\n${errors.join('\n')}`); } clearTimeout(dog); console.log(`${name}: ${((Date.now() - t0) / 1000).toFixed(0)} s`); };
 const nine = { id: 'stock:pistol_9mm', name: '9mm', tree: { part: 'pistol_9mm' }, finish: 'stock', stance: 'auto' }, base = { v: 1, ladder: 3, cash: 900, career: 5000, shots: 1, destroyed: 1, owned: { pistol_9mm: 1 }, builds: [nine], equipped: nine.id, settings: { quality: 'low' }, opened: ['backyard'], levels: {}, seen: [], biggestCombo: 0 };
 const page = async (save = base) => {
   const c = await b.newContext({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(e.stack || e.message)); await p.addInitScript((s) => { if (!sessionStorage.getItem('done')) { sessionStorage.setItem('done', '1'); localStorage.setItem('gun-game-save-v1', s); } }, js(save)); await p.goto(srv.url); await p.waitForFunction('window.__gg', null, { timeout: 40000 });
@@ -13,7 +13,7 @@ const page = async (save = base) => {
     window.btns = (s) => [...document.querySelectorAll(`${s} .btn`)].filter((x) => !x.hidden).map((x) => x.querySelector('.btn-l')?.firstChild?.textContent);
   }); const news = p.locator('dialog.wn[open] button').last(); await p.waitForTimeout(300); if (await news.isVisible()) await news.tap(); /* he has played before, so he gets told what is new */ return { p, c };
 };
-const EARTH = ['backyard', 'china_shop', 'gas_station', 'pinata_shop', 'museum', 'army_depot', 'aquarium', 'fireworks_factory', 'balloon_factory', 'everything_store', 'oil_refinery', 'downtown'];
+const EARTH = ['backyard', 'china_shop', 'gas_station', 'pinata_shop', 'museum', 'army_depot', 'aquarium', 'mayan_ruins', 'fireworks_factory', 'balloon_factory', 'great_wall', 'everything_store', 'amusement_park', 'oil_refinery', 'downtown'];
 
 await part('rules', async () => {
   const marsDone = { ...base, invasion: { opened: ['backyard', 'mars'], met: true, seen: true, levels: { mars: { best: 90000, stars: 3, bestPct: 1, cleared: true } } } };
@@ -75,8 +75,8 @@ await part('places', async () => {
       out.stuck = [...at].filter(([x, q]) => x.alive && !x.def.bot.rooted && q.age > 6 && q.far < 0.6 && Math.hypot(x.pos.x - g.player.pos.x, x.pos.z - g.player.pos.z) > 4).map(([x]) => `${x.def.id} ${x.pos.x.toFixed(1)},${x.pos.z.toFixed(1)}`);
       const n = f.hudWaves; win(); out.waves = f.beaten === n && n > 2; run(14); out.state = g.state; out.rec = g.save.outbreak.levels[id]; return out;
     }, id);
-    ok(`${id}: open in turn, fungus only, nobody stuck, every wave can be won`, r.open && r.act && r.fungus && !r.stuck.length && r.cap <= 8 && r.waves && r.state === 'results' && r.rec?.cleared && r.rec.stars === 3, js(r)); if (i === EARTH.length - 1) ok('and after downtown there is nothing left to weed', await p.evaluate(() => __gg.save.outbreak.opened.length === 12 && !btns('.rs-acts').includes('NEXT LEVEL')));
+    ok(`${id}: open in turn, fungus only, nobody stuck, every wave can be won`, r.open && r.act && r.fungus && !r.stuck.length && r.cap <= 8 && r.waves && r.state === 'results' && r.rec?.cleared && r.rec.stars === 3, js(r)); if (i === EARTH.length - 1) ok('and after downtown there is nothing left to weed', await p.evaluate(() => __gg.save.outbreak.opened.length === 15 && !btns('.rs-acts').includes('NEXT LEVEL')));
   }
   ok('nothing went NaN (places)', await p.evaluate(() => window.bad === 0)); await c.close();
-});
+}, 150); // three more places than when this was 110
 ok('no page errors', !errors.length, errors.slice(0, 3).join('\n')); await b.close(); await srv.stop(); finish(); process.exit();

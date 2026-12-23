@@ -8,9 +8,9 @@ const M = await vite.ssrLoadModule('/src/core/medals.ts'), C = await vite.ssrLoa
 const ACTS = { 1: C.ACT_ONE, 2: C.ACT_TWO, 3: C.ACT_THREE }, all = [1, 2, 3].flatMap((act) => ACTS[act].map((id, i) => ({ act, id, n: i + 1, at: `${id} ${act}`, m: M.medalsFor(act, id, true), hid: M.medalsFor(act, id) }))), none = { beats: 0, good: 0, soft: 0, air: 0, hurt: 0, combo: 0, fired: [], fewest: 0 }, tally = (x) => ({ ...none, ...x });
 const bad = (f) => all.filter((p) => !f(p)).map((p) => p.at), check = (name, f) => { const b = bad(f); ok(name, !b.length, b.join(', ')); };
 
-ok('36 places, three each', all.length === 36 && all.every((p) => p.m.length === 3)); check('never the same key twice in one place', (p) => new Set(p.m.map((m) => m.key)).size === 3);
-ok('nothing where nothing is', !M.medalsFor(2, 'downtown').length && !M.medalsFor(1, 'mars').length && M.placeOf(2, 'mars') === 12);
-{ const sum = (a) => all.filter((p) => p.act === a).reduce((s, p) => s + 3 * M.medalPay(p.act, p.n), 0); ok('$301,500 in all, a fifth of the gun shop', sum(1) === 58500 && sum(2) === 103500 && sum(3) === 139500, js([1, 2, 3].map(sum))); }
+ok('45 places, three each', all.length === 45 && all.every((p) => p.m.length === 3)); check('never the same key twice in one place', (p) => new Set(p.m.map((m) => m.key)).size === 3);
+ok('nothing where nothing is', !M.medalsFor(2, 'downtown').length && !M.medalsFor(1, 'mars').length && M.placeOf(2, 'mars') === 15);
+{ const sum = (a) => all.filter((p) => p.act === a).reduce((s, p) => s + 3 * M.medalPay(p.act, C.RUNG[p.id]), 0); ok('$394,875 in all, a quarter of the gun shop', sum(1) === 79125 && sum(2) === 135375 && sum(3) === 180375, js([1, 2, 3].map(sum))); }
 const texts = (p, l) => l.map((m) => m.text).join(' | ');
 ok('no text says who it is about', !all.some((p) => /robot|alien|mars|fung|mushroom|spore|invasion|outbreak/i.test(texts(p, p.m)))); check('act one asks for no weak spots and mentions no damage before the time comes', (p) => p.act !== 1 || (!/weak|damage|wave/i.test(texts(p, p.hid)) && !p.m.some((m) => m.key === 'soft')));
 { const [open, shut] = [true, false].map((met) => M.medalsFor(1, 'downtown', met).find((m) => m.key === 'hurt')); ok('downtown keeps one to itself until he has seen why', shut.text === '??? Ask again later.' && /DAMAGE/.test(open.text) && M.judge(shut, tally({ hurt: 400 }), { stars: 0, cleared: false, timeLeft: null, over: false }).now === '' && M.judge(shut, tally({ hurt: 3 }), { stars: 2, cleared: true, timeLeft: null, over: true }).won, js([open, shut])); }

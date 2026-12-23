@@ -9,7 +9,7 @@ import { AMBER_GLOW, BARK, FLESH, FLESH2, GILL, GILL_GLOW, MOSS, SPOT } from '..
 import { FUSED, fuse } from '../props/smash/fuse';
 import type { World } from '../game/world';
 import { downtown } from './downtown';
-import { at, byHand, g, Growth, SKIN, wave, type Skin } from './outbreak-kit';
+import { at, byHand, g, Growth, SKIN, sooner, wave, type Skin } from './outbreak-kit';
 
 /**
  * Act three, second half: the aquarium to downtown. The first six are in outbreak.ts, the words for writing waves with in outbreak-kit.ts.
@@ -241,5 +241,4 @@ export const OUTBREAKS_B: Partial<Record<LevelId, InvasionDef>> = {
     }, { climb: 8, about: 14, clusters: 6, motes: 220 }),
   },
 };
-/** The later the wave, the less anybody waits for anybody. On a phone the ninth still queues. */
-for (const d of Object.values(OUTBREAKS_B)) d.waves.forEach((w, i, all) => { if (!w.boss) for (const q of w.groups) q.delay = (q.delay ?? 0) * (0.9 - (0.22 * i) / all.length); });
+for (const d of Object.values(OUTBREAKS_B)) sooner(d);

@@ -2,8 +2,10 @@
 import type { LevelId } from '../core/catalog';
 import { h } from './dom';
 
-/** The same twelve places, after rain. */
+/** The same places, after rain. */
 export const DAMP: Partial<Record<LevelId, string>> = {
+  mayan_ruins: 'The jungle has been trying this for centuries. It got help.', great_wall: 'It goes on for miles. So does what is growing on it.',
+  amusement_park: 'Closed for the season. The season disagreed. Please keep hands, feet and spores inside the ride.',
   backyard: 'Home. Quiet. The lawn has never looked healthier, which is new.', china_shop: 'You break it, you bought it. It grew it, it can keep it.', gas_station: 'Unleaded, diesel, and something that came up through pump three.', pinata_shop: 'Stuffed again. Not with sweets, and not by anyone.',
   museum: 'Free admission. The permanent collection has become more permanent.', army_depot: 'Sold as seen. Then it was not seen for a while, and now this.', aquarium: 'The filters gave up. Whatever is in the tanks did not.', fireworks_factory: '0 days since the last accident. Keep your powder dry. Theirs is damp.',
   balloon_factory: 'Some of these are inflating by themselves. Do not hold the string.', everything_store: 'Fresh produce, all aisles. It has started doing its own shopping.', oil_refinery: 'It drinks crude. It is in a crude mood. Please sign out at the gate.', downtown: 'Prime location. The new landlord has already put down roots.',
