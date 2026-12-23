@@ -1,6 +1,9 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.6', title: 'NOW HIT IT AGAIN', items: [
+    ['Steel targets', 'Pick a small gun, pick a target, and do not stop. We are not saying anything else.'],
+  ] },
   { v: '2.5', title: 'WE BOOKED YOU A HOLIDAY', items: [
     ['Mayan Ruins', 'The temple is old. The gift shop is not. Opens after the aquarium.'],
     ['The Great Wall', 'Miles of it, and one cable car. Opens after the balloon factory. Bring something with range.'],

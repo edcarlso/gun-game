@@ -70,7 +70,7 @@ function model(def: PropDef, variant: number): Model {
 export class PropImpl implements Prop {
   alive = true; burning = false; state: Record<string, any> = {}; object: THREE.Object3D | null = null;
   pos = new THREE.Vector3(); quat = new THREE.Quaternion(); center = new THREE.Vector3(); size = new THREE.Vector3();
-  body!: Body; scale = 1; lively = false; slot = -1; pool: Pool | null = null; fire: FxHandle | null = null; counted = false; localCenter = new THREE.Vector3(); spreadT = 0; pv = new THREE.Vector3(); /** Until when a fall is a robot's fault, not the player's. */ mess = 0; /** When he last hit it, and whether it was in the air just before. */ hitAt = -9; up = false; bot: Bot | null = null; /** What the flamethrower left on it: Fuel's. */ coat: Coat | null = null; /** Lit by fuel, and how many things away from it. Other fire has none. */ hops?: number; zones: Zone[] = []; solids: ColliderSpec[] = []; parts: Record<string, Zone> = {};
+  body!: Body; scale = 1; lively = false; slot = -1; pool: Pool | null = null; fire: FxHandle | null = null; counted = false; /** Counted and paid already, by `encore`. */ paid = false; localCenter = new THREE.Vector3(); spreadT = 0; pv = new THREE.Vector3(); /** Until when a fall is a robot's fault, not the player's. */ mess = 0; /** When he last hit it, and whether it was in the air just before. */ hitAt = -9; up = false; bot: Bot | null = null; /** What the flamethrower left on it: Fuel's. */ coat: Coat | null = null; /** Lit by fuel, and how many things away from it. Other fire has none. */ hops?: number; zones: Zone[] = []; solids: ColliderSpec[] = []; parts: Record<string, Zone> = {};
   constructor(readonly uid: number, readonly def: PropDef, readonly variant: number, public hp: number) {}
   get mass() { return this.def.mass * this.scale ** 3; }
   /** Metres below where it says it is: things that come out of the floor. */ get under() { return this.bot ? this.bot.sink * (this.size.y + 0.25) : 0; }
@@ -86,8 +86,9 @@ export class PropImpl implements Prop {
 const _m2 = new THREE.Matrix4();
 
 export interface WorldHooks {
+  /** A hit on something that has been paid for and still stands, and the seconds it took. */ encore?(spent: number): void;
   kill(p: PropImpl, h: HitInfo): void; armor(p: PropImpl): void; shake(a: number): void; slowmo(s: number, k: number): void;
-  bonus(p: THREE.Vector3, label: string, v: number): void; launch(k: ProjectileKind, p: THREE.Vector3, v: THREE.Vector3, s?: WeaponStats['splash']): void;
+  bonus(p: THREE.Vector3, label: string, v: number, quiet?: boolean): void; launch(k: ProjectileKind, p: THREE.Vector3, v: THREE.Vector3, s?: WeaponStats['splash']): void;
   /** Only where there are robots. */ hurt?(amount: number, from: THREE.Vector3, knock: number): boolean; part?(p: PropImpl, z: PartZone, /** Where, if that is not where the prop is. */ at?: THREE.Vector3): void; /** A bullet in an open soft spot; `kill` once more when that finished it. */ weak?(p: PropImpl, z: PartZone, kill: boolean): void; gone?(p: PropImpl): void; sky?(d: Partial<SkyDef>, seconds: number): void;
 }
 
@@ -330,12 +331,15 @@ export class World implements LevelBuilder {
   /** A robot did this: whatever falls over next to it in the coming seconds is its fault too, and pays nobody. */
   blame(p: PropImpl) { if (p.alive && p.mess > this.time + 3) return; p.mess = this.time + 4; const r = Math.max(p.size.x, p.size.z) * 0.5 + 0.7; for (const q of this.near(p.center, r)) if (q !== p && !q.def.bot) (q as PropImpl).mess = this.time + 4; }
   destroy(prop: Prop, hit: Partial<HitInfo> = {}) { if (hit.foe && !this.theirs) this.asTheirs(true, () => this.wreck(prop, hit)); else this.wreck(prop, hit); }
+  encore(prop: Prop, hit: Partial<HitInfo> = {}, spent = 0) {
+    const p = prop as PropImpl; if (!p.alive || this.theirs) return; if (!p.paid) { p.paid = true; if (p.counted) this.destroyed++; this.hooks.kill(p, this.fill(p, hit)); } this.hooks.encore?.(spent);
+  }
   private wreck(prop: Prop, hit: Partial<HitInfo>) {
     const p = prop as PropImpl; if (!p.alive) return;
     const h = this.fill(p, hit), d = p.def; p.alive = false; p.hp = 0;
-    if (p.counted) this.destroyed++;
+    if (p.counted && !p.paid) this.destroyed++;
     if (h.foe && !p.bot) this.blame(p);
-    this.hooks.kill(p, h); if (h.weak && h.part && p.parts[h.part]) this.hooks.weak?.(p, p.parts[h.part]!.def, true);
+    if (!p.paid) this.hooks.kill(p, h); if (h.weak && h.part && p.parts[h.part]) this.hooks.weak?.(p, p.parts[h.part]!.def, true);
     if (!d.onDestroy?.(p, h, this)) {
       if (d.explosive) this.explode(p.center, d.explosive);
       const sm = clamp(Math.cbrt(p.size.x * p.size.y * p.size.z), 0.05, 2);
@@ -417,7 +421,7 @@ export class World implements LevelBuilder {
   after(s: number, fn: () => void) { this.timers.push({ t: this.time + s, fn: this.theirs ? () => this.asTheirs(true, fn) : fn }); }
   shake(a: number) { this.hooks.shake(a); }
   slowmo(s: number, k = 0.3) { this.hooks.slowmo(s, k); }
-  bonus(p: THREE.Vector3, label: string, v: number) { if (!this.theirs) this.hooks.bonus(p, label, v); }
+  bonus(p: THREE.Vector3, label: string, v: number, quiet = false) { if (!this.theirs) this.hooks.bonus(p, label, v, quiet); }
   /** Inside something a robot did, delayed effects included: trick bonuses are off. */ private theirs = false;
   private asTheirs<T>(on: boolean, fn: () => T): T { const was = this.theirs; this.theirs = on; try { return fn(); } finally { this.theirs = was; } }
 

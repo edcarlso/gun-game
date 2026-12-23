@@ -17,7 +17,7 @@ const GUN: Record<GunSound, GunMix> = {
   rocket: { g: 1.05, send: 0.3, duck: 0.35, sup: null }, grenade: { g: 1, send: 0.2, duck: 0.6, sup: null }, mk19: { g: 1, send: 0.25, duck: 0.5, sup: null }, recoilless: { g: 1.2, send: 0.55, duck: 0.25, sup: null }, davy: { g: 1.2, send: 0.6, duck: 0.2, sup: null }, flame: { g: 0.7, send: 0.05, duck: 0.7, sup: null }, gau8: { g: 0.5, send: 0, duck: 1, sup: null },
 };
 /** If a take has not been rendered yet, the closest thing that has. */
-const NEAR: Partial<Record<BankId, [BankId, number]>> = { 'gun:tommy': ['gun:pistol', 0.8], 'gun:hmg': ['gun:pistol', 0.6], 'gun:recoilless': ['sfx:boom_small', 1], 'sfx:boom_huge': ['sfx:boom_big', 0.8], 'sfx:boom_nuke': ['sfx:boom_huge', 0.7], 'gun:mk19': ['gun:grenade', 0.9], 'gun:davy': ['sfx:boom_big', 0.9], 'sfx:hit_fungus': ['sfx:hit_dirt', 1.2], 'sfx:break_fungus': ['sfx:break_fruit', 0.8], 'sfx:weak_kill': ['sfx:pop', 1], 'sfx:weak_hit': ['sfx:hitmarker', 1.3], 'sfx:fuel_catch': ['sfx:whoosh', 0.6], 'sfx:short_out': ['sfx:zap', 0.8] };
+const NEAR: Partial<Record<BankId, [BankId, number]>> = { 'gun:tommy': ['gun:pistol', 0.8], 'gun:hmg': ['gun:pistol', 0.6], 'gun:recoilless': ['sfx:boom_small', 1], 'sfx:boom_huge': ['sfx:boom_big', 0.8], 'sfx:boom_nuke': ['sfx:boom_huge', 0.7], 'gun:mk19': ['gun:grenade', 0.9], 'gun:davy': ['sfx:boom_big', 0.9], 'sfx:hit_fungus': ['sfx:hit_dirt', 1.2], 'sfx:break_fungus': ['sfx:break_fruit', 0.8], 'sfx:weak_kill': ['sfx:pop', 1], 'sfx:weak_hit': ['sfx:hitmarker', 1.3], 'sfx:fuel_catch': ['sfx:whoosh', 0.6], 'sfx:short_out': ['sfx:zap', 0.8], 'sfx:steel_lo': ['sfx:ding', 0.354], 'sfx:steel_hi': ['sfx:ding', 0.667] };
 const BOOM: Partial<Record<SfxName, { near: number; duck: number; stun: number }>> = { boom_small: { near: 10, duck: 0.45, stun: 0 }, boom_big: { near: 16, duck: 0.28, stun: 0 }, boom_huge: { near: 26, duck: 0.15, stun: 0.62 }, boom_nuke: { near: 80, duck: 0.04, stun: 1 }, fun_roar: { near: 24, duck: 0.4, stun: 0 }, fun_rumble: { near: 24, duck: 0.6, stun: 0 } };
 /** What tells you to get out of the way is heard further off than what does not. */
 const CARRY: Partial<Record<SfxName, number>> = { fun_rise: 9, fun_swell: 9, fun_leap: 8, fun_spit: 8, fun_bulb: 14, fuel_catch: 9 };
@@ -72,13 +72,14 @@ export class Sound {
   }
 
   play(n: SfxName, o: PlayOpts = {}) {
-    const ui = n.startsWith('ui_'), foley = FOLEY.has(n); if (this.paused && !ui) return;
-    const now = this.mix.c.currentTime, k = this.slot(n), b = BOOM[n], delay = o.delay ?? 0; let g = (o.gain ?? 1) * (n === 'boom_nuke' ? 1.9 : 1);
+    const ui = n.startsWith('ui_'), steel = n.startsWith('steel_'), foley = FOLEY.has(n); if (this.paused && !ui) return;
+    const now = this.mix.c.currentTime, k = this.slot(steel ? 'steel' : n), b = BOOM[n], delay = o.delay ?? 0; let g = (o.gain ?? 1) * (n === 'boom_nuke' ? 1.9 : 1);
     if (now + delay - k.t < 0.025 && now + delay >= k.t) { if (k.v && !k.v.dead && k.n++ < 4) k.v.amp.gain.value = k.v.level *= 1.1; return; }
     const t = this.take(`sfx:${n}`); if (!t) return; k.t = now + delay; k.n = 0;
-    const v: VoiceOpts = { rate: t[1] * (o.pitch ?? 1) * (ui ? 1 : 0.98 + Math.random() * 0.04), when: now + delay, keep: n === 'boom_nuke' };
+    const v: VoiceOpts = { rate: t[1] * (o.pitch ?? 1) * (ui || steel ? 1 : 0.98 + Math.random() * 0.04), when: now + delay, keep: n === 'boom_nuke' };
     if (o.pos) { const p = this.place(o.pos, b?.near ?? CARRY[n] ?? 5); g *= p.gain; v.pan = p.pan; if (p.lowpass < 16000) v.lowpass = p.lowpass; v.send = g * (b ? 0.35 : 0.08 + Math.min(0.22, p.dist * 0.008)); if (b && p.dist > 15) v.when! += Math.min(0.25, p.dist / 343); } // sound is slower than light, and it is worth noticing
     else if (b) v.send = 0.35 * g;
+    if (steel) { v.send = g * 0.05; if (k.v) this.mix.fade(k.v, 0.1, v.when); this.mix.pump(0.35, delay + 0.7, 0.5); } // one note at a time, and the band listens
     v.gain = g; k.v = this.mix.start(t[0], b ? 'boom' : ui || (foley && !o.pos) ? 'ui' : 'sfx', v);
     if (b && g > 0.12) { this.mix.pump(1 - (1 - b.duck) * Math.min(1, g * 1.2), 0.18 + (1 - b.duck) * 0.3, 0.5); if (b.stun) this.mix.concuss(b.stun * Math.min(1, g * 1.15)); } else if (n === 'jackpot' || n === 'ui_fanfare') this.mix.pump(0.35, 1.8, 0.6);
   }

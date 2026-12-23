@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deal, FATE, SCALE, SIXES, Song, strike, type Tune, TUNES } from '../../core/tunes';
 import type { ColliderSpec, HitInfo, Prop, PropDef, WorldApi } from '../../core/types';
 import { dot, fill, line, poly, star, tile, txt } from './atlas';
 import { curve, kit, type Pt } from './kit';
@@ -43,9 +44,9 @@ tile('splat', 64, 64, (g, w, h) => { // lead splash: a bright star of bare metal
  * Target sizes, all AR500 plate. 0 stands on its own A-frame; 1-4 hang from a bar and swing; 5 sits on a rack and drops to one hit;
  * 6 is a dueling-tree paddle that flips to the other side of the post. `y` is the plate centre in prop space, `pivot` where it hinges.
  */
-interface Plate { r: number; y: number; pivot: number; x?: number; square?: boolean; pitch: number; mass: number }
-const hung = (r: number, chain: number, pitch: number, mass: number, square = false): Plate => ({ r, y: r, pivot: r * 2 + chain, pitch, mass, square });
-export const STEEL_PLATES: readonly Plate[] = [{ r: 0.3, y: 0.86, pivot: 1.46, pitch: 0.7, mass: 9 }, hung(0.34, 0.17, 0.6, 11), hung(0.25, 0.17, 0.78, 6), hung(0.17, 0.2, 1.08, 3), hung(0.27, 0.12, 0.88, 5, true), { r: 0.105, y: 0.125, pivot: 0, pitch: 1.4, mass: 1.5 }, { r: 0.14, y: 0.14, pivot: 0.14, x: 0.3, pitch: 1.12, mass: 2 }];
+interface Plate { r: number; y: number; pivot: number; x?: number; square?: boolean; /** MIDI, the lowest it goes. An octave and it is through. */ low: number; mass: number }
+const hung = (r: number, chain: number, low: number, mass: number, square = false): Plate => ({ r, y: r, pivot: r * 2 + chain, low, mass, square });
+export const STEEL_PLATES: readonly Plate[] = [{ r: 0.3, y: 0.86, pivot: 1.46, low: 75, mass: 9 }, hung(0.34, 0.17, 74, 11), hung(0.25, 0.17, 78, 6), hung(0.17, 0.2, 83, 3), hung(0.27, 0.12, 77, 5, true), { r: 0.105, y: 0.125, pivot: 0, low: 84, mass: 1.5 }, { r: 0.14, y: 0.14, pivot: 0.14, x: 0.3, low: 80, mass: 2 }];
 const THICK = 0.024;
 function steel(v: number) {
   const P = STEEL_PLATES[v]!, g = new THREE.Group(), c = kit(), y = P.y - P.pivot, x = P.x ?? 0, seg = P.square ? 4 : 28, R = P.r;
@@ -78,31 +79,43 @@ function mark(p: Prop, h: HitInfo) {
   ([[-1, 1], [-1, -1], [1, 1], [-1, -1], [1, -1], [1, 1]] as const).forEach(([u, w], i) => { pos.setXYZ(i0 + i, x + (u * c - w * e) * f, y + u * e + w * c, z); nor.setXYZ(i0 + i, 0, 0, f); }); pos.needsUpdate = nor.needsUpdate = true;
 }
 /** The best noise in the game. Carries further than physics says it should, because hearing it is the point. */
-function ring(p: Prop, at3: THREE.Vector3, w: WorldApi, k = 1) {
-  const P = STEEL_PLATES[p.variant]!, far = Math.min(2.4, Math.max(1, at3.distanceTo(w.playerPos) / 6)), n = (p.state.n ?? 1) as number;
-  w.audio.play('ding', { pos: at3, gain: 1.15 * k * far, pitch: P.pitch * (1 + Math.min(n, 5) * 0.045) }); if (P.r > 0.2) w.audio.play('bell', { pos: at3, gain: 0.55 * k * far, pitch: P.pitch * 1.5 });
+function ring(at3: THREE.Vector3, w: WorldApi, midi: number, k = 1, delay = 0) { const t = strike(midi); w.audio.play(t.s, { pos: at3, gain: 1.15 * k * Math.min(2.4, Math.max(1, at3.distanceTo(w.playerPos) / 6)), pitch: t.pitch, delay }); }
+/** Everything that has a tune in this level, for good, so that no two neighbours get the same. The rack and each tree have one between them. */
+const bands = new WeakMap<WorldApi, { at: THREE.Vector3; tune: Tune; key: string; song: Song }[]>();
+function songOf(p: Prop, w: WorldApi): Song {
+  let all = bands.get(w); if (!all) bands.set(w, (all = [])); const v = p.variant, key = v === 5 ? 'rack' : v === 6 ? `tree${p.pos.x.toFixed(1)},${p.pos.z.toFixed(1)}` : `${p.uid}`, i = all.findLastIndex((x) => x.key === key), had = all[i]?.song; if (had && !had.done) return had;
+  const tune = deal(v === 5 ? SIXES : TUNES, new Set(all.filter((x) => x.at.distanceTo(p.pos) < 6).map((x) => x.tune))), song = new Song(tune); all.push({ at: p.pos.clone(), tune, key, song }); return song;
 }
+/** Anything heavier than this has no patience for music. */ const LIGHT = 26;
+/** Fresh starts a plate that has been paid for puts up with. */ const AGAIN = 2;
+/** Seconds one plate may cost the clock, and how long he may be gone in between: that is a new magazine. */ const TREAT = 12, REST = 3;
 const WHITE_STEEL = [0xf6f3ea, 0xe8202c, 0x8f98a4];
+/** Paid for on the fifth hit whoever he is, and then something light may play the tune out: `encore`. It goes on the last note, or as soon as he is plainly not playing. */
 function steelHit(p: Prop, h: HitInfo, w: WorldApi): boolean {
   if (h.source === 'script') return false; if (h.source === 'fire') return true;
-  const s = p.state, P = STEEL_PLATES[p.variant]!, v = p.variant, li = h.dir.clone().applyQuaternion(p.quat.clone().invert()), big = h.source === 'blast' || h.damage >= 200;
-  s.n = (s.n ?? 0) + (h.damage >= 60 ? 2 : 1); if (h.source === 'bullet') mark(p, h); ring(p, h.point, w);
-  w.fx.burst(h.point, 'sparks', 9, 1, h.normal); w.fx.light(h.point.clone().addScaledVector(h.normal, 0.3), 0xfff0c0, 3, 5, 0.09);
-  if (v === 5 || big || s.n >= 5) {
-    const o = detach(p, 'plate'); if (o) w.debris(o, { vel: v === 5 && !big ? new THREE.Vector3(h.dir.x * 2, 1.4, h.dir.z * 2) : knock(h, 5, 3.4), spin: v === 5 ? new THREE.Vector3(h.dir.z * 9, 0, -h.dir.x * 9) : undefined, mass: P.mass, life: 9 }); s._plate = undefined;
-    if (P.r > 0.2) w.audio.play('bell', { pos: h.point, gain: 1, pitch: 0.55 }); const at3 = h.point.clone(); w.after(0.55, () => w.audio.play('clank', { pos: at3, gain: 0.8, pitch: 0.75 + (0.35 - P.r) * 1.5 }));
-    if (v === 5) { const k = streak(w, 'rack', 3.5); w.bonus(h.point, k === 6 ? 'CLEAN SWEEP' : 'TING', k === 6 ? 100 : 5 * Math.min(k, 6)); if (k === 6) w.audio.play('ui_fanfare', { gain: 0.5 }); } else w.bonus(h.point, big ? 'STEEL YEETED' : v === 6 ? 'TIMBER' : 'GONG SHOW', 40);
+  const s = p.state, P = STEEL_PLATES[p.variant]!, v = p.variant, li = h.dir.clone().applyQuaternion(p.quat.clone().invert()), big = h.source === 'blast' || h.damage >= 200, light = h.source === 'bullet' && h.damage <= LIGHT && !h.foe, volley = s.hit === w.time, since = w.time - (s.hit ?? w.time);
+  const song = (v === 6 ? songOf(p, w) : (s.song ??= songOf(p, w))) as Song, note = song.hit(w.time, v === 5), k = P.low + Math.floor((12 - Math.max(...song.tune)) / 2);
+  s.hit = w.time; s.n = (s.n ?? 0) + (h.damage >= 60 ? 2 : 1); if (h.source === 'bullet') mark(p, h); if (note) ring(h.point, w, k + note.n, song.done ? 1.25 : 1, note.wait);
+  w.fx.burst(h.point, 'sparks', song.done ? 26 : 9, 1, h.normal); w.fx.light(h.point.clone().addScaledVector(h.normal, 0.3), 0xfff0c0, 3, 5, 0.09);
+  const due = s.n >= 5, first = !s.paid && (due || big || song.done), back = song.i === 1 && !!note; if (back && s.paid) s.again = (s.again ?? 0) + 1; const lost = back && (song.last < 4 || s.again > AGAIN); // at the first note again, and he never got far or never will
+  const spent = s.paid && since < REST ? Math.min(since, TREAT - (s.spent ?? 0)) : 0; s.spent = (s.spent ?? 0) + spent; if (due && light && v < 5 && (s.paid || !(song.done || volley || lost))) { w.encore(p, h, spent); if (first) w.bonus(h.point, 'GONG SHOW', 40); s.paid = true; }
+  if (v === 5 || big || song.done || (due && (v === 6 || !light || volley || lost))) {
+    const o = detach(p, 'plate'); if (o) w.debris(o, { vel: v === 5 && !big ? new THREE.Vector3(h.dir.x * 2, 1.4, h.dir.z * 2) : knock(h, 5, song.done ? 5.5 : 3.4), spin: v === 5 ? new THREE.Vector3(h.dir.z * 9, 0, -h.dir.x * 9) : undefined, mass: P.mass, life: 9 }); s._plate = undefined;
+    if (P.r > 0.2 && !song.done) w.audio.play('bell', { pos: h.point, gain: 1, pitch: 0.55 }); const at3 = h.point.clone(); w.after(0.55, () => w.audio.play('clank', { pos: at3, gain: 0.8, pitch: 0.75 + (0.35 - P.r) * 1.5 }));
+    if (v === 5) { const n = streak(w, 'rack', 3.5); w.bonus(h.point, n === 6 ? 'CLEAN SWEEP' : 'TING', n === 6 ? 100 : 5 * Math.min(n, 6), n > 1 && n < 6); if (n === 6) w.after(0.5, () => w.audio.play('ui_fanfare', { gain: 0.5 })); }
+    else { if (first) w.bonus(h.point, big ? 'STEEL YEETED' : v === 6 ? 'TIMBER' : 'GONG SHOW', 40, song.done); if (song.done) w.bonus(h.point, 'TAKE A BOW', 20); }
     w.destroy(p, h); return true;
   }
-  w.bonus(h.point, pick(['DING', 'DONG', 'CLANG', 'PING']), 3 + s.n * 2);
+  if (!due) w.bonus(h.point, pick(['DING', 'DONG', 'CLANG', 'PING']), 3 + s.n * 2, s.n > 1); // the first one says it, after that he is listening
   if (v === 6) { s.side = s.side ? 0 : 1; s.turn = 1; return true; }
   // Light plates fly, heavy ones sway; an off-centre hit also twists the plate on its chains.
-  const kick = Math.min(7.8, (4.2 + h.damage * 0.05) * Math.sqrt(8 / P.mass)); s.v = Math.max(-7.8, Math.min(7.8, (s.v ?? 0) + (li.z > 0 ? -1 : 1) * kick)); s.tv = (s.tv ?? 0) + (local(p, h.point).x / P.r) * (li.z > 0 ? -1 : 1) * 9; return true;
+  const kick = Math.min(7.8, (4.2 + h.damage * 0.05) * Math.sqrt(8 / P.mass)) * (light && s.n > 2 ? 0.6 : 1) /* hold still, he is playing */; s.v = Math.max(-7.8, Math.min(7.8, (s.v ?? 0) + (li.z > 0 ? -1 : 1) * kick)); s.tv = (s.tv ?? 0) + (local(p, h.point).x / P.r) * (li.z > 0 ? -1 : 1) * 9; return true;
 }
 type Posable = Prop & { body: { setRotation(q: THREE.Quaternion, wake: boolean): void }; sync(): void };
 const UP = new THREE.Vector3(0, 1, 0);
-function swing(p: Prop, dt: number) {
-  const s = p.state;
+function swing(p: Prop, dt: number, w: WorldApi) {
+  const s = p.state, song = s.song as Song | undefined;
+  if (song?.lapse(w.time) && song.last > 1) { w.audio.play('clank', { pos: p.center, gain: 0.4, pitch: 0.42 }); s.v = (s.v ?? 0) * 0.3; s.tv = (s.tv ?? 0) * 0.3; } // oh well
   if (s.turn !== undefined) { // paddle whips round the post, collider and all
     s.ry ??= 2 * Math.atan2(p.quat.y, p.quat.w); s.turn = Math.max(0, s.turn - dt * 4.5); const e = 1 - s.turn ** 2; const q = p as Posable;
     q.quat.setFromAxisAngle(UP, s.ry + Math.PI * (s.side ? e : 1 - e)); q.body.setRotation(q.quat, false); q.sync(); if (!s.turn) s.turn = undefined; return;
@@ -121,8 +134,8 @@ function spinner() {
 }
 function spinHit(p: Prop, h: HitInfo, w: WorldApi): boolean {
   if (h.source === 'script') return false; if (h.source === 'fire') return true; const s = p.state, q = local(p, h.point), top = q.y > HUB ? 1 : -1; s.n = (s.n ?? 0) + 1; s.w = (s.w ?? 0) + (h.source === 'blast' ? 40 : top * Math.min(18, 7 + h.damage * 0.12) * (s.w && Math.sign(s.w) !== top ? -0.8 : 1) * (h.dir.z * new THREE.Vector3(0, 0, 1).applyQuaternion(p.quat).z > 0 ? 1 : -1));
-  w.audio.play('ding', { pos: h.point, pitch: rand(1.1, 1.5) }); w.fx.burst(h.point, 'sparks', 5, 0.8);
-  if (Math.abs(s.w) > 34 || s.n >= 6) { w.bonus(h.point, 'DIZZY', 50); const o = detach(p, 'spin'); if (o) w.debris(o, { vel: knock(h, 4, 9), spin: new THREE.Vector3(s.w, 0, 0), mass: 4 }); w.audio.play('whoosh', { pos: h.point }); w.destroy(p, h); } else w.bonus(h.point, 'WHEEE', s.n * 3); return true;
+  const off = Math.abs(s.w) > 34 || s.n >= 6; ring(h.point, w, 84 + SCALE[off ? 7 : s.n - 1]!, 0.8); w.fx.burst(h.point, 'sparks', 5, 0.8);
+  if (off) { w.bonus(h.point, 'DIZZY', 50); const o = detach(p, 'spin'); if (o) w.debris(o, { vel: knock(h, 4, 9), spin: new THREE.Vector3(s.w, 0, 0), mass: 4 }); w.audio.play('whoosh', { pos: h.point }); w.destroy(p, h); } else w.bonus(h.point, 'WHEEE', s.n * 3); return true;
 }
 
 // ── pop-up ──
@@ -135,9 +148,9 @@ function popup(v: number) {
 /** Collider toggling is not in the Prop contract, but shooting an invisible flap is worse. */
 const solid = (p: Prop, on: boolean) => { (p as unknown as { body?: { collider(i: number): { setEnabled(b: boolean): void } } }).body?.collider(0).setEnabled(on); };
 function popHit(p: Prop, h: HitInfo, w: WorldApi): boolean {
-  if (h.source === 'script') return false; if (h.source === 'fire') return true; if (p.state.down && h.source === 'bullet') return true; const s = p.state; s.n = (s.n ?? 0) + 1; w.audio.play('clank', { pos: h.point, pitch: 0.9 + s.n * 0.15 }); w.fx.burst(h.point, 'sparks', 5, 0.7);
+  if (h.source === 'script') return false; if (h.source === 'fire') return true; if (p.state.down && h.source === 'bullet') return true; const s = p.state; s.n = (s.n ?? 0) + 1; const note = (s.song ??= new Song(FATE)).hit(w.time); w.audio.play('clank', { pos: h.point, gain: 0.45, pitch: 0.9 + s.n * 0.15 }); if (note) ring(h.point, w, 79 + note.n); w.fx.burst(h.point, 'sparks', 5, 0.7);
   if (h.source === 'blast' || h.damage >= 200 || s.n >= 4) { w.bonus(h.point, 'STAY DOWN', 40); const o = detach(p, 'flap'); if (o) w.debris(o, { vel: knock(h, 5, 6), mass: 5 }); w.destroy(p, h); return true; }
-  w.bonus(h.point, ['TIMBER', 'AGAIN', 'STUBBORN'][s.n - 1]!, s.n * 5); s.down = true; s.vf = 9; solid(p, false); w.after(rand(1.1, 2), () => { if (!p.alive) return; s.down = false; w.audio.play('servo', { pos: p.center, gain: 0.6 }); w.audio.play('squeak', { pos: p.center, gain: 0.4, pitch: 1.6 }); w.after(0.18, () => { if (p.alive) solid(p, true); }); }); return true;
+  w.bonus(h.point, ['TIMBER', 'AGAIN', 'STUBBORN'][s.n - 1]!, s.n * 5); s.down = true; s.vf = 9; solid(p, false); w.after(rand(1.1, 2), () => { if (!p.alive) return; s.down = false; w.audio.play('servo', { pos: p.center, gain: 0.6 }); w.audio.play('squeak', { pos: p.center, gain: 0.4, pitch: 1.6 }); w.after(0.18, () => { if (p.alive) { solid(p, true); s.song.at = w.time; } }); }); /* his clock starts when there is something to shoot at */ return true;
 }
 function popAnim(p: Prop, dt: number) { const s = p.state, f = spun(p, 'flap'); if (!f || (s.a === undefined && !s.down)) return; s.a ??= 0; if (s.down) { s.vf = (s.vf ?? 0) + 30 * dt; s.a += s.vf * dt; if (s.a > 1.5) { s.a = 1.5; s.vf *= -0.35; } } else { s.vf = ((s.vf ?? 0) - s.a * 420 * dt) * (1 - 14 * dt); s.a += s.vf * dt; } f.rotation.x = -s.a; }
 
