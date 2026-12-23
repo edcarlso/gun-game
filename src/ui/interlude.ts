@@ -1,5 +1,5 @@
 import { ACT_THREE, ACT_TWO, type Act, type LevelId } from '../core/catalog';
-import type { GameApi, GameMode } from '../core/types';
+import type { GameApi } from '../core/types';
 import { words } from '../core/words';
 import { btn, h, type Nav, type Screen } from './dom';
 import { boot, patch } from './outbreak';
@@ -13,11 +13,11 @@ const LETTERS: Record<2 | 3, Letter> = {
 };
 /** One page of bad news between the acts. Shown once each, gone in one tap. */
 export function interludeScreen(game: GameApi, nav: Nav): Screen {
-  let to: { id: LevelId; mode: GameMode; act: Act } = { id: 'backyard', mode: 'rampage', act: 2 }; const el = h('section', 'screen interlude');
+  let to: { id: LevelId; act: Act } = { id: 'backyard', act: 2 }; const el = h('section', 'screen interlude');
   const item = (n: string, t: string) => h('li', '', h('b', '', n), t);
   function paint(act: 2 | 3) {
     const x = LETTERS[act], say = words(act), strip = h('div', 'il-strip', ...x.places.map((id, i) => { const l = game.levels.find((q) => q.id === id), e = h('span', 'il-p', h('b', '', x.stamp(id))); e.style.background = l?.poster ?? '#25160e'; e.style.setProperty('--i', String(i)); return e; })); strip.setAttribute('aria-hidden', 'true');
-    const go = btn(x.go, 'primary', () => { (act === 3 ? game.save.outbreak : game.save.invasion).met = true; game.commit(); game.play(to.id, to.mode === 'invasion' ? 'rampage' : to.mode, to.act); }, { icon: 'play', auto: true }); el.classList.toggle('fun', act === 3);
+    const go = btn(x.go, 'primary', () => { (act === 3 ? game.save.outbreak : game.save.invasion).met = true; game.commit(); game.play(to.id, 'rampage', to.act); }, { icon: 'play', auto: true }); el.classList.toggle('fun', act === 3);
     el.replaceChildren(h('div', 'il-box scroll', h('p', 'il-act', say.act), h('h2', 'il-t', say.tag), strip, act === 3 && patch(), h('div', 'il-letter', act === 3 && boot(), h('p', 'il-re', x.re), h('p', '', x.dear), h('ol', '', ...x.points.map(([a, b]) => item(a, b))), h('p', 'il-sig', x.sign))), h('footer', 'il-f', go, btn('NOT NOW', 'slab', () => nav.back(), { sfx: 'ui_back' })));
   }
   return { el, show(arg) { if (arg) to = arg as typeof to; const act = to.act === 3 ? 3 : 2; paint(act); game.audio.play(words(act).alarm, { gain: 0.5 }); } };

@@ -29,13 +29,13 @@ const later = {
   'everything won': [{ opened: ONE, levels: won(ONE), invasion: two(TWO, won(TWO)), outbreak: two(ONE, won(ONE)) }, [3, 3, 3], 'mayan_ruins 1'],
   'a list with holes in it': [{ opened: ['backyard', 'oil_refinery'], levels: won(['backyard', 'downtown']), invasion: two(['backyard', 'museum']) }, [3, 0, 0], 'china_shop 1'],
 };
-for (const [name, [part, count, play]] of Object.entries(later)) {
+/* `saves.mjs places` and `saves.mjs odd` are the two halves; without a word it does both. */ const only = process.argv[2]; if (only !== 'odd') for (const [name, [part, count, play]] of Object.entries(later)) {
   const save = { ...was, ...part }, { p, c, errors } = await start(save), look = () => p.evaluate(() => { const s = __gg.save; return { cash: s.cash, career: s.career, secs: [s, s.invasion, s.outbreak].map((x) => ({ opened: x.opened, levels: x.levels })) }; }), a = await look();
   const old = [save, save.invasion, save.outbreak].map((x) => x ?? { opened: [], levels: {} }), kept = a.cash === 4321 && a.career === 230000 && old.every((o, i) => o.opened.every((id) => a.secs[i].opened.includes(id)) && Object.entries(o.levels).every(([id, r]) => { const n = a.secs[i].levels[id]; return n.best === r.best && n.stars === r.stars && n.cleared === r.cleared; }) && Object.keys(o.levels).length === Object.keys(a.secs[i].levels).length);
   const came = a.secs.map((x) => NEW.filter((id) => x.opened.includes(id)).length), to = await p.evaluate(() => { document.querySelector('.play-b').click(); /* by way of a letter, the first time */ const l = document.querySelector('.interlude .primary'); if (l?.offsetParent) l.click(); return `${__gg.level?.id} ${__gg.act}`; });
   ok(`new places, ${name}`, kept && came.join() === count.join() && to === play && !errors.length, JSON.stringify({ kept, came, to, secs: a.secs.map((x) => x.opened), errors })); await c.close();
 }
-for (const [name, [save, good]] of Object.entries(cases)) { const { p, c, errors } = await start(save); const r = await p.evaluate(`!!window.__gg && (${good})(__gg)`); ok(`starts with ${name}`, r && !errors.length, errors.join('; ')); await c.close(); }
+if (only !== 'places') { for (const [name, [save, good]] of Object.entries(cases)) { const { p, c, errors } = await start(save); const r = await p.evaluate(`!!window.__gg && (${good})(__gg)`); ok(`starts with ${name}`, r && !errors.length, errors.join('; ')); await c.close(); }
 {
   const { p, c, errors } = await start(base);
   const r = await p.evaluate(async () => {
@@ -51,5 +51,5 @@ for (const [name, [save, good]] of Object.entries(cases)) { const { p, c, errors
   const { p, c, errors } = await start(base); await p.evaluate(() => { __gg.save.settings.quality = 'low'; __gg.applySettings(); __gg.play('backyard', 'free'); }); await p.waitForFunction(() => !__gg.warming); await p.waitForTimeout(400);
   const r = await p.evaluate(() => { const g = __gg; g.award?.(777); g.save.settings.quality = 'medium'; g.applySettings(); return { warming: g.warming }; }); await p.waitForFunction(() => !__gg.warming, null, { timeout: 40000 }); await p.waitForTimeout(300);
   ok('changing quality mid-run comes back to the same run', r.warming > 0 && await p.evaluate(() => __gg.state === 'playing' && !/TURNING DOWN/.test(document.body.innerText)) && !errors.length, JSON.stringify([r, errors])); await c.close();
-}
+} }
 clearTimeout(watchdog); await b.close(); await srv.stop(); finish(); process.exit();

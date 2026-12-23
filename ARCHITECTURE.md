@@ -87,7 +87,7 @@ Every hit on a steel target is the next note of a tune (`core/tunes.ts`, rules i
 
 ## Medals
 Three per place and act, rows in `core/medals.ts`. Saved in `LevelRecord.medals` by key, never by number: move a threshold whenever it is wrong, never swap a key, and never use one twice at a place.
-- Not in Free Fire. Act one takes a star (or what `stars` says), everywhere else every wave has to be beaten. Paid once each.
+- Not in mode `free`, which only the tests use. Act one takes a star (or what `stars` says), everywhere else every wave has to be beaten. Paid once each.
 - A checkpoint carries the `Tally`. One from before there were any gives no medals that run, and the pause screen says so.
 - Pass `save.invasion.seen` to `medalsFor`: until then one of downtown's is `???`. No medal text names who is in the way.
 - On screen it is always `medalList` in `ui/medals.ts`: cards, pause, results. The open ones also stand in the bonus list for the first five seconds of a run.
