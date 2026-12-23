@@ -8,14 +8,14 @@ const _v = new THREE.Vector3(), RED = SHELL.claw, SIDES = [['l', 1], ['r', -1]] 
 const TRIPOD = { a: [[1, 0.34], [-1, 0], [1, -0.34]], b: [[-1, 0.34], [1, 0], [-1, -0.34]] } as const;
 
 export const CLAW: RobotDef = {
-  id: 'bot_claw', name: 'Manicurist', value: 90, hp: 90, material: 'metal', mass: 70, bot: { weight: 1, r: 0.42, h: 1.25, speed: 5, turn: 9, eye: [0, 0.95, 0.4] },
+  id: 'bot_claw', name: 'Manicurist', value: 90, hp: 90, material: 'metal', mass: 70, bot: { weight: 1, r: 0.42, h: 1.25, speed: 5, turn: 9, eye: [0, 0.95, 0.4], plate: [46, 90] },
   model: () => {
     const root = new THREE.Group();
     for (const n of ['a', 'b'] as const) root.add(part(`legs_${n}`, 0, 0, 0, (s) => { for (const [d, z] of TRIPOD[n]) { const f = z * 1.75; rod(s, BONE, [d * 0.26, 0.6, z * 0.8], [d * 0.56, 0.84, f], 0.05, 0.042, 5); s.ico(STEEL, 0.062, 0, { p: [d * 0.56, 0.84, f] }); rod(s, RED, [d * 0.56, 0.84, f], [d * 0.64, 0.4, f * 1.1], 0.058, 0.035, 5); rod(s, STEEL, [d * 0.64, 0.4, f * 1.1], [d * 0.7, 0, f * 1.14], 0.03, 0.007, 5); } }));
     root.add(part('hull', 0, HULL, 0, (s) => {
       s.sphere(RED, 0.44, { p: [0, 0.05, -0.04], s: [1.02, 0.56, 1.1] }, 14).sphere(DARK, 0.4, { p: [0, -0.04, -0.02], s: [0.98, 0.5, 1.05] }, 8); // carapace over a dark belly
       for (const z of [-0.36, -0.16, 0.04]) s.cyl(DARK, 0.415 - Math.abs(z + 0.08) * 0.34, 0.415 - Math.abs(z + 0.08) * 0.34, 0.028, { p: [0, 0.06, z], s: [1.06, 0.58, 1] }, 'z', 14); for (const [d] of [[1], [-1]] as const) rod(s, STEEL, [d * 0.12, 0.27, -0.2], [d * 0.2, 0.46, -0.4], 0.035, 0.004, 5);
-      bolts(s, [[0.3, 0.2, 0.1], [-0.3, 0.2, 0.1], [0.3, 0.2, -0.2], [-0.3, 0.2, -0.2]], 0.026, 'y'); s.cyl(BONE, 0.13, 0.17, 0.2, { p: [0, 0.2, 0.26], r: [0.7, 0, 0] }, 'y', 8); eye(s, 0.15, [0, 0.28, 0.42]); brows(s, 0.15, [0, 0.28, 0.42], 0.5, RED);
+      bolts(s, [[0.3, 0.2, 0.1], [-0.3, 0.2, 0.1], [0.3, 0.2, -0.2], [-0.3, 0.2, -0.2]], 0.026, 'y'); s.cyl(BONE, 0.11, 0.17, 0.3, { p: [0, 0.27, 0.29], r: [0.45, 0, 0] }, 'y', 8); eye(s, 0.15, [0, 0.41, 0.42]); brows(s, 0.15, [0, 0.41, 0.42], 0.5, RED);
       s.box(DARK, 0.3, 0.08, 0.1, { p: [0, 0.02, 0.44] }); for (let i = 0; i < 5; i++) s.cone(CHROME, 0.022, 0.07, { p: [-0.11 + i * 0.055, 0, 0.485], r: [Math.PI, 0, 0] }, 'y', 4); aerial(s, [0.12, 0.3, -0.05], 0.3, 0.5); hose(s, [[0.2, 0.05, 0.3], [0.36, 0.16, 0.32], [0.42, 0.06, 0.2]]); hose(s, [[-0.2, 0.05, 0.3], [-0.36, 0.16, 0.32], [-0.42, 0.06, 0.2]]);
       for (const [n, d] of SIDES) s.add(part(`claw_${n}`, d * 0.42, 0.06, 0.2, (q) => {
         joint(q, 0.085, 0.13, [0, 0, 0]); rod(q, BONE, [0, 0, 0], [d * 0.16, 0.1, 0.2], 0.055, 0.05, 7); q.ico(STEEL, 0.07, 0, { p: [d * 0.16, 0.1, 0.2] }); rod(q, RED, [d * 0.16, 0.1, 0.2], [d * 0.06, 0.16, 0.44], 0.075, 0.12, 8); q.sphere(RED, 0.145, { p: [d * 0.05, 0.17, 0.5], s: [0.8, 1.05, 1] }, 8); bolts(q, [[d * 0.05, 0.17, 0.5]], 0.05, 'x');
@@ -23,8 +23,9 @@ export const CLAW: RobotDef = {
       }));
     })); return root;
   },
-  colliders: [{ k: 'box', half: [0.42, 0.26, 0.48], p: [0, 0.78, 0] }, { k: 'ball', r: 0.22, p: [0, 1, 0.36] }, { k: 'box', half: [0.6, 0.3, 0.45], p: [0, 0.32, 0] }],
-  parts: SIDES.map(([n, d]) => ({ name: `claw_${n}`, node: `claw_${n}`, follow: true, hp: 48, mult: 0.7, value: 20, label: 'NAIL TRIM', colliders: [{ k: 'box' as const, half: [0.16, 0.24, 0.36] as const, p: [d * 0.48, 0.94, 0.85] as const }] })),
+  colliders: [{ k: 'box', half: [0.42, 0.26, 0.48], p: [0, 0.78, 0] }, { k: 'box', half: [0.6, 0.3, 0.45], p: [0, 0.32, 0] }],
+  // The eye sits well clear of the body on purpose: pointing at the middle of him from ten metres must not find it.
+  parts: [{ name: 'eye', node: 'hull', follow: true, hp: Infinity, mult: 3, weak: 'EYE TEST', colliders: [{ k: 'ball', r: 0.18, p: [0, 1.11, 0.46] }] }, ...SIDES.map(([n, d]) => ({ name: `claw_${n}`, node: `claw_${n}`, follow: true, hp: 48, mult: 0.7, value: 20, label: 'NAIL TRIM', colliders: [{ k: 'box' as const, half: [0.16, 0.24, 0.36] as const, p: [d * 0.48, 0.94, 0.85] as const }] }))],
   onHit(p, h, w) { if (flattened(p, h, w)) return true; hitRock(p, h); singe(p, h); return false; },
   onPart(p, n, _h, w) { const s = p.state; (s.loose ??= []).push({ o: limbs(p, 'snip_l', 'snip_r')[`snip_${n.slice(-1)}` as 'snip_l'], t: 2.6 }); s.wind = 0; s.cd = Math.max(s.cd ?? 0, 0.5); chat(p, w, 1.7, 0.5, 'bot_hurt'); },
   onUpdate(p, dt, w) {

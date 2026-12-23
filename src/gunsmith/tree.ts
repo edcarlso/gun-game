@@ -1,5 +1,6 @@
 import { WEAPON_IDS, type PartId } from '../core/catalog';
 import type { GunBuild, GunNode, PartDef, SocketDef } from '../core/types';
+import { heft, kilos, loadOf } from '../core/heft';
 import { getPart } from '../guns';
 
 export const MAX_DEPTH = 5, MAX_GUNS = 24;
@@ -52,7 +53,7 @@ export function fitTree(n: GunNode, depth = 0): GunNode {
 export interface Tally { guns: number; sps: number; dmg: number; kg: number; legal: number; noise: number }
 export function tally(b: GunBuild, stats: readonly { def: PartDef; stats: NonNullable<PartDef['weapon']>; loudness: number }[]): Tally {
   let kg = 0, sps = 0, dmg = 0, noise = 0, menace = 0;
-  walk(b.tree, (n) => { kg += 0.9 * getPart(n.part).weight ** 1.5; });
+  walk(b.tree, (n) => { kg += kilos([getPart(n.part).weight]); });
   for (const w of stats) {
     const s = w.stats, hit = s.damage * s.pellets + (s.splash?.damage ?? 0), r = s.rpm / 60;
     sps += r; if (!w.def.underslung) dmg += hit; noise += (Math.min(r, 12) * 0.6 + s.recoil * 2.2 + s.flash * 1.5) * w.loudness; menace += Math.sqrt(hit) * 0.32 + r * 0.5 + (s.auto ? 5 : 1) + (s.splash ? 14 : 0) + (s.incendiary ? 6 : 0);
@@ -62,4 +63,7 @@ export function tally(b: GunBuild, stats: readonly { def: PartDef; stats: NonNul
 const LEGAL = ['Perfectly fine', 'Probably fine', 'Needs a form', 'Needs a lawyer', 'Needs two lawyers', 'Not in this country', 'Not in any country', 'Geneva is calling'];
 const NOISE = ['Waving hello', 'Twitching curtains', 'Writing a letter', 'On the phone', 'At the window', 'Putting up a For Sale sign', 'Already moved out', 'What neighbours?'];
 const step = (l: string[], v: number) => l[Math.min(l.length - 1, Math.floor(v * l.length))]!;
+const HEAVY = ['Leg day', 'Skip the gym', 'Bend your knees', 'Mind your back', 'Bring wheels', 'Bring a friend', 'Bring two friends', 'Needs a building permit'];
+/** What the scales say, and what it costs him: nothing up to 8 kg. */
+export const scales = (kg: number) => { const load = loadOf(kg), slow = Math.round((1 - heft(kg).pace) * 100); return { load, joke: load ? step(HEAVY, load) : 'No bother', slow }; };
 export const legality = (v: number) => step(LEGAL, v), neighbours = (v: number) => step(NOISE, v);

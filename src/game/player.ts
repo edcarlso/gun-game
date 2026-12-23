@@ -4,11 +4,12 @@ import { NOT_BOTS, type World } from './world';
 import type { InputState, LevelDef } from '../core/types';
 import { clamp, damp, Spring } from '../core/math';
 
-const EYE = 1.66, R = 0.32, HALF = 0.56, MAX_SHOVE = 9;
+const EYE = 1.66, R = 0.32, HALF = 0.56, MAX_SHOVE = 9, WALK = 4.7, RUN = 7.4, /** Walking with the sights up. Nothing he carries makes that any slower. */ CREEP = WALK / 2;
 /** First-person body: capsule character controller, look, head-bob, screen shake. */
 export class Player {
   yaw = 0; pitch = 0; pos = new THREE.Vector3(); vel = new THREE.Vector3(); grounded = true; speed01 = 0; eye = new THREE.Vector3();
   private body: RAPIER.RigidBody; private col: RAPIER.Collider; private ctl: RAPIER.KinematicCharacterController;
+  /** Times his speed, by what he carries: core/heft.ts. */ pace = 1;
   private bob = 0; trauma = 0; private t = 0; recoilPitch = new Spring(120, 16); recoilYaw = new Spring(120, 14); private dip = new Spring(160, 17); onStep: (() => void) | null = null; onLand: (() => void) | null = null; private stepAt = 0;
   constructor(private w: World, private level: LevelDef) {
     this.yaw = level.spawn.yaw; this.pos.set(...(level.spawn.p as [number, number, number]));
@@ -20,7 +21,7 @@ export class Player {
   }
   update(dt: number, i: InputState, aim: number, cam: THREE.PerspectiveCamera, shakeScale: number) {
     this.pitch = clamp(this.pitch, -1.5, 1.5);
-    const sprint = i.sprint && i.moveY > 0.3 && aim < 0.3, sp = (sprint ? 7.4 : 4.7) * (1 - aim * 0.5), s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    const sprint = i.sprint && i.moveY > 0.3 && aim < 0.3, sp = Math.max(CREEP, (sprint ? RUN : WALK) * (1 - aim * 0.5) * this.pace), s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     let mx = i.moveX, my = i.moveY; const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
     const tx = (mx * c - my * s) * sp, tz = (-mx * s - my * c) * sp, a = this.grounded ? 14 : 4;
     this.vel.x = damp(this.vel.x, tx, a, dt); this.vel.z = damp(this.vel.z, tz, a, dt);
@@ -48,5 +49,7 @@ export class Player {
   shove(k: number) { this.vel.x += Math.sin(this.yaw) * k; this.vel.z += Math.cos(this.yaw) * k; }
   /** Somebody else's doing: a claw, a blast, a boss who wants to stand here. Same rules as recoil. */
   nudge(x: number, z: number) { this.vel.x += x; this.vel.z += z; }
+  /** Where he is pointing it, climb included: that he can pull down. Shake is not his doing, and with a big gun it is most of what the camera does. */
+  aimed(out: THREE.Vector3) { const p = clamp(this.pitch + this.recoilPitch.value, -1.55, 1.55), c = Math.cos(p); return out.set(-Math.sin(this.yaw) * c, Math.sin(p), -Math.cos(this.yaw) * c); }
   look(dx: number, dy: number) { if (!Number.isFinite(dx + dy)) return; this.yaw -= dx; this.pitch = clamp(this.pitch - dy, -1.5, 1.5); }
 }

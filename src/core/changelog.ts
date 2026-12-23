@@ -1,6 +1,13 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.3', title: 'AIM COUNTS NOW', items: [
+    ['Medals', 'Three in every place, each worth money once. "9mm only" is a real one.'],
+    ['Aim bonus', 'Hit what you shoot at and the bill comes with a tip.'],
+    ['Big guns are heavy', 'Enormous guns walk, aim and swap slower, and kick harder. Your problem now.'],
+    ['Less time', 'Most places from the third one on give you 80 seconds, not 90.'],
+    ['Amber', 'If something has an amber light on it, shoot the light. Spraying the rest of it takes a while.'],
+  ] },
   { v: '2.2', title: 'THERE IS MORE', items: [
     ['Act Three', 'There is one now. Finish the second to find out. We are not saying anything else.'],
   ] },

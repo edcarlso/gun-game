@@ -55,11 +55,11 @@ function lobs(p: Prop, w: WorldApi, n: number) {
 }
 /** One ring after the other where you stand. Do not stand. */
 function rings(p: Prop, w: WorldApi, n: number, gap: number) {
-  for (let i = 0; i < n; i++) w.after(i * gap, () => { if (!p.alive || p.state.mode === 'turn') return; const at = w.playerPos.clone().addScaledVector(w.playerVel, i % 2 ? 0.55 : 0), r = 2.3 + (i % 2) * 0.4; w.warn(at, r, 1.25, RED); w.audio.play('fun_rise', { pos: at, gain: 0.5, pitch: 1.5 }); w.after(1.25, () => { if (!p.alive || p.state.mode === 'turn') return; w.fx.burst(at.clone().setY(at.y + 0.2), 'soil', 14, 1.1); w.fx.burst(at.clone().setY(at.y + 0.5), 'goo', 8, 1.2); w.audio.play('fun_burst', { pos: at, gain: 0.8, pitch: 1.1 }); if (flat(at, w.playerPos) < r) w.hurt(14, at, { knock: 3 }); w.cloud(at, { r, seconds: 2.2, dps: 12, grow: 0.3 }); }); });
+  for (let i = 0; i < n; i++) w.after(i * gap, () => { if (!p.alive || p.state.mode === 'turn') return; const at = w.playerPos.clone().addScaledVector(w.playerVel, i % 2 ? 0.55 : 0), r = 2.3 + (i % 2) * 0.4; w.warn(at, r, 1.35, RED); w.audio.play('fun_rise', { pos: at, gain: 0.5, pitch: 1.5 }); w.after(1.35, () => { if (!p.alive || p.state.mode === 'turn') return; w.fx.burst(at.clone().setY(at.y + 0.2), 'soil', 14, 1.1); w.fx.burst(at.clone().setY(at.y + 0.5), 'goo', 8, 1.2); w.audio.play('fun_burst', { pos: at, gain: 0.8, pitch: 1.1 }); if (flat(at, w.playerPos) < r) w.hurt(13, at, { knock: 3 }); w.cloud(at, { r, seconds: 1.9, dps: 10, grow: 0.3 }); }); });
 }
 /** Balls of it rolling outwards, with room between them to stand. */
 function rollers(p: Prop, w: WorldApi, a0: number, n: number, step: number, speed: number, from: number, to: number) {
-  const s = p.state, y = road(p, w); for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * step, q = near(p, a, from, y); (s.rolling as { h: ReturnType<WorldApi['cloud']>; a: number; r: number; v: number; to: number }[]).push({ h: w.cloud(q, { r: 1.55, seconds: (to - from) / speed + 0.5, dps: 20, grow: 0.25, color: 0xd96cff }), a, r: from, v: speed, to }); }
+  const s = p.state, y = road(p, w); for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * step, q = near(p, a, from, y); (s.rolling as { h: ReturnType<WorldApi['cloud']>; a: number; r: number; v: number; to: number }[]).push({ h: w.cloud(q, { r: 1.55, seconds: (to - from) / speed + 0.5, dps: 17, grow: 0.25, color: 0xd96cff }), a, r: from, v: speed, to }); }
 }
 function helpersUp(p: Prop, w: WorldApi, ids: ('fun_shambler' | 'fun_runner' | 'fun_puffer')[]) { if (helpers(w) >= 3) return; const at = w.arrivals(ids.length, 7); ids.forEach((id, i) => { const q = at[i]; if (q) w.summon(id, q); }); w.audio.play('fun_talk', { pos: p.center, gain: 1, pitch: 0.4 }); }
 /** Out of the ground, up, over, down. He aims while it is going up and not after. */
@@ -113,7 +113,7 @@ function next(p: Prop, w: WorldApi) {
   if (s.stage && (s.step % 5) === 2) helpersUp(p, w, s.stage > 1 ? ['fun_runner', 'fun_shambler'] : ['fun_puffer', 'fun_runner']);
   switch (k) {
     case 'l': mode(p, 'lob', 2.7); lobs(p, w, s.stage ? 5 : 4); s.show = 2; break;
-    case 'r': mode(p, 'ring', s.stage > 1 ? 2.8 : 2.6); rings(p, w, s.stage > 1 ? 5 : 3, s.stage > 1 ? 0.6 : 0.8); s.show = 1.7; break;
+    case 'r': mode(p, 'ring', s.stage > 1 ? 3.1 : 2.7); rings(p, w, s.stage > 1 ? 5 : 3, s.stage > 1 ? 0.68 : 0.85); s.show = 1.7; break;
     case 'h': mode(p, 'call', 1.6); helpersUp(p, w, ['fun_shambler', 'fun_shambler']); s.shiver = 1; s.show = 0.9; break;
     case 'a': mode(p, 'root', 2.3); raise(p, w, pick, false, fast); s.show = 1.9; break;
     case 'A': mode(p, 'root', free.length > 1 ? 3.1 : 2.3); raise(p, w, pick, false, fast); if (free.length > 1) w.after(0.8, () => { if (p.alive && s.mode === 'root' && !(s.arms[1 - pick] as Arm).m) raise(p, w, 1 - pick, false, fast); }); s.show = 2; break;

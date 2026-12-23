@@ -11,7 +11,7 @@ const skirt = (s: Sculpt) => skin(s, 'matte', warp(turn([[0.17, 0.08], [0.24, 0.
 /** Comes in crowds, takes its time. The body is wet cardboard and soaks up lead; the cap is where it keeps everything it cares about. */
 export const SHAMBLER: FungusDef = {
   id: 'fun_shambler', name: 'Spore Loser', value: 130, hp: 160, material: 'fungus', mass: 45,
-  bot: { weight: 1, r: 0.42, h: 1.75, speed: 2.3, turn: 3.2, eye: [0, 1.35, 0.2], crush: 40, stagger: 150 },
+  bot: { weight: 1, r: 0.42, h: 1.75, speed: 2.3, turn: 3.2, eye: [0, 1.35, 0.2], crush: 40, stagger: 150, plate: [90, 100] },
   model: () => new Sculpt().add(part('rig', 0, 0, 0, (rig) => {
     // One foot in a bucket, one in a flower pot. It did not look where it was growing.
     rig.add(part('footL', 0.18, 0.34, 0, (s) => { skin(s, 'matte', tendril([[-0.03, 0.08, 0], [0.01, -0.1, 0.02], [0.02, -0.26, 0.03]], 0.1, 0.075, 4, 7), grime(-0.3, 0.05)); s.cyl(['steel', '#aab4ba'], 0.155, 0.115, 0.23, { p: [0.02, -0.22, 0.04] }, 'y', 12, true).cyl(['matte', '#4b3a26'], 0.145, 0.145, 0.02, { p: [0.02, -0.13, 0.04] }, 'y', 12).cyl(['steel', '#8d979e'], 0.116, 0.116, 0.012, { p: [0.02, -0.333, 0.04] }, 'y', 12).torus(['steel', '#dfe6ea'], 0.156, 0.011, { p: [0.02, -0.105, 0.04], r: [Math.PI / 2, 0, 0] }, 6.283, 12).torus(['gunmetal', '#5b6368'], 0.15, 0.008, { p: [0.02, -0.13, 0.06], r: [1.1, 0, 0] }, 3.14, 8); }));

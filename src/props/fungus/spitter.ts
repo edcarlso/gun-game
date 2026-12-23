@@ -13,7 +13,7 @@ const BELL = [[1, 0], [0.97, 0.2], [0.86, 0.5], [0.66, 0.78], [0.36, 0.95], [0, 
 /** Rooted, tall and rude, with a length of somebody's drainpipe for a mouth. Lobs at where you are or where you are going; after a few it sinks and comes up somewhere else. */
 export const SPITTER: FungusDef = {
   id: 'fun_spitter', name: 'Stalk Market', value: 200, hp: 130, material: 'fungus', mass: 60,
-  bot: { weight: 1.3, r: 0.4, h: 2.6, speed: 0, turn: 3, eye: [0, 2.2, 0.2], rooted: true, stagger: 110 },
+  bot: { weight: 1.3, r: 0.4, h: 2.6, speed: 0, turn: 3, eye: [0, 2.2, 0.2], rooted: true, stagger: 110, plate: [85, 90] },
   model: () => {
     const s = new Sculpt(); for (let i = 0; i < 7; i++) { const a = i * 0.898, l = 0.55 + (i % 3) * 0.13, x = Math.sin(a), z = Math.cos(a), q = (i & 1 ? 1 : -1) * 0.14; skin(s, 'matte', tendril([[x * 0.06, 0.34, z * 0.06], [x * 0.24, 0.17, z * 0.24], [x * l * 0.75 + z * q, 0.045, z * l * 0.75 - x * q], [x * l * 1.25, -0.05, z * l * 1.25]], 0.1, 0.028, 6, 5), grime(-0.08, 0.36)); } sprigs(s, [[0.4, 0, 0.22, 1.5], [0.3, 0, 0.36, 1], [-0.42, 0, 0.1, 1.2]], ['paint', '#b884f0']);
     return s.add(part('rig', 0, 0, 0, (rig) => { rig.add(part('body', 0, 0.12, 0, (b) => {

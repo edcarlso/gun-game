@@ -7,7 +7,7 @@ import { boot, patch } from './outbreak';
 interface Letter { places: readonly LevelId[]; stamp(id: LevelId): string; go: string; re: string; dear: string; points: [string, string][]; sign: string }
 const LETTERS: Record<2 | 3, Letter> = {
   2: { places: ACT_TWO, stamp: (id) => (id === 'mars' ? 'THEIRS' : 'OCCUPIED'), go: "FINE. I'LL DO IT AGAIN", re: 'Re: your recent visit to everywhere', dear: 'Dear policyholder. The robots you met downtown have moved into every place you ever wrecked. We had just finished tidying.', sign: 'Yours, on hold, The Insurance Company',
-    points: [['They shoot back. ', 'Glowing things are slow. Step aside.'], ['You dent. ', 'Go four seconds without a hit and you mend.'], ['You keep the money. ', 'Even if you get scrapped. We checked. Twice.']] },
+    points: [['They shoot back. ', 'Slowly. Step aside.'], ['They are plated. ', 'Except where it glows amber.'], ['You dent. ', 'Go four seconds without a hit and you mend.'], ['You keep the money. ', 'Even if you get scrapped. We checked.']] },
   3: { places: ACT_THREE, stamp: () => 'DAMP', go: 'GO HOME', re: 'Re: your boots', dear: 'Dear policyholder. Welcome back to Earth. It is lovely and quiet here. However, you did not wipe your feet, and something from Mars came home on your boots. It likes the lawn.', sign: 'Yours, in gloves, The Insurance Company',
     points: [['Aim for the caps. ', 'The rest soaks up bullets, however large and expensive.'], ['Keep moving. ', 'Cracks, dust and puddles all have an edge. Be on the other side of it.'], ['Pick the right one first. ', 'If one of them is mending the others, that one.']] },
 };

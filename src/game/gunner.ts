@@ -1,15 +1,25 @@
 import * as THREE from 'three';
 import type { Engine } from '../core/engine';
-import type { AudioApi, BuiltGun, FireGroup, FxApi, LoopHandle, MountedWeapon, ViewModelApi } from '../core/types';
+import type { AudioApi, BuiltGun, FireGroup, FxApi, HitInfo, LoopHandle, MountedWeapon, ViewModelApi } from '../core/types';
 import { clamp, DEG, rand } from '../core/math';
 import { carries, GLORY } from '../guns/perks';
 import type { Debris, PropImpl, RayHit, World } from './world';
 import type { Player } from './player';
 import type { Projectiles } from './projectiles';
+import { Beats, type Beat } from './tally';
 
 interface Slot { hand: 'right' | 'left'; gun: BuiltGun; i: number; mw: MountedWeapon; ammo: number; cd: number; spin: number; burst: number; dry: number; key: string; under: boolean; /** Old Glory is on it. */ usa: boolean }
 export interface GunnerHooks { hit(kill: boolean): void; shot(): void; style(name: string): void }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+
+/** More rounds a minute than this, all barrels together, and it is spraying: soft spots then want the crosshair on them, not just a stray round. One gun with one shot per pull never is. */
+const SPRAY = 300;
+/** More damage a second than this, all barrels together, and it is a hose: every minigun and everything built like one. World then wants him to hold it on a soft spot for a moment, and what plate stops neither shoves nor stuns. */
+const HOSE = 1200;
+/** One gun fired one pull at a time, and no more than this in the pull: plate lets it be. That is everything up to a hunting rifle; an elephant gun has to aim like the rest. */
+const PLAIN = 350, /** Nor with one gun whose rounds are no bigger than a pistol's, however many there are: an Uzi. */ SMALL = 20;
+/** Something heavy stops climbing here, radians. */
+const CEILING = 0.12;
 
 /** Fires every weapon in the current contraption. Yes, all of them. */
 export class Gunner {
@@ -17,6 +27,7 @@ export class Gunner {
   private prev = false; private prevAlt = false; private spinLoop: LoopHandle | null = null; private flameLoop: LoopHandle | null = null; private brrtLoop: LoopHandle | null = null; private turn: 'right' | 'left' = 'right'; private reloadToken = 0; private idle = 0; private spent = 0;
   /** Rounds left in guns that are put away. Swapping is not a reload. */
   private stash = new Map<string, number>(); private shotHit = 0; /** Shots under the flag, which decides whose turn it is. */ private stripe = 0;
+  /** How well he is doing with it. */ readonly beats = new Beats(); /** Times the upward kick of the camera: core/heft.ts, set by Game with the gun. */ heft = 1; private spraying = false; private hosing = false; private plain = false;
   constructor(private e: Engine, private fx: FxApi, private audio: AudioApi, private vm: ViewModelApi, private hooks: GunnerHooks) {}
 
   setGuns(right: BuiltGun, left: BuiltGun | null) {
@@ -48,6 +59,7 @@ export class Gunner {
   update(dt: number, fire: boolean, alt: boolean, autoFire: boolean, w: World, pl: Player, proj: Projectiles, aim01: number) {
     const fireEdge = fire && !this.prev, altEdge = alt && !this.prevAlt; this.prev = fire; this.prevAlt = alt; this.heat = Math.max(0, this.heat - dt * 2.2); let anySpin = 0, flaming = false, brrt = false;
     const pair = this.slots.some((s) => s.hand === 'left'), empty = this.slots.every((s) => !this.active(s) || s.ammo <= 0);
+    { let n = 0, rpm = 0, pull = 0, dps = 0, auto = false; for (const s of this.slots) if (this.active(s) && s.ammo > 0) { const x = s.mw.stats; n++; rpm += x.rpm; pull += x.damage * x.pellets; dps += (x.damage * x.pellets * x.rpm) / 60; auto ||= x.auto; } this.spraying = rpm > SPRAY && (n > 1 || auto); this.hosing = this.spraying && dps > HOSE; this.plain = n === 1 && pull <= (auto ? SMALL : PLAIN); }
     for (const s of this.slots) {
       const st = s.mw.stats; s.cd -= dt; const under = s.under, edge = under ? altEdge : fireEdge, want = (under ? alt : fire && this.active(s)) && !this.reloading && !this.vm.busy;
       if (st.spinup) { s.spin = clamp(s.spin + (want && s.ammo > 0 ? dt / st.spinup : -dt * 0.8)); s.gun.setSpin(s.i, s.spin); anySpin = Math.max(anySpin, s.spin); }
@@ -91,7 +103,7 @@ export class Gunner {
     mz.updateWorldMatrix(true, false);
     const mv = mz.getWorldPosition(new THREE.Vector3()), mdir = new THREE.Vector3(0, 0, -1).applyQuaternion(mz.getWorldQuaternion(_q)), from = this.e.viewToWorld(mv.clone());
     this.audio.gun(st.sound, { suppressed: s.mw.suppressed, loudness: s.mw.loudness, pitch: rand(0.95, 1.05), gain: s.i ? 0.8 : 1 });
-    if (st.projectile !== 'flame') { const c = s.usa ? GLORY[++this.stripe % 3]! : 0; this.fx.muzzleFlash(mv, mdir, st.flash * this.vm.shrink, c || 0xffc46b, 'view', s.usa ? GLORY : undefined); this.fx.light(from, c || 0xffb060, 3 * st.flash, 9 + st.flash * 3, 0.06); }
+    if (st.projectile !== 'flame') { const c = s.usa ? GLORY[++this.stripe % 3]! : 0; this.fx.muzzleFlash(mv, mdir, st.flash * this.vm.shrink * (st.auto ? 1 - 0.5 * aim01 : 1) /* what he is aiming at is behind it */, c || 0xffc46b, 'view', s.usa ? GLORY : undefined); this.fx.light(from, c || 0xffb060, 3 * st.flash, 9 + st.flash * 3, 0.06); }
     if (st.projectile === 'rocket' || st.projectile === 'nuke') { const back = from.clone().addScaledVector(cam.getWorldDirection(_a), -1.6); for (let k = 0; k < 6; k++) this.fx.smoke(back, _b.copy(_a).multiplyScalar(-rand(3, 8)).add({ x: rand(-1, 1), y: rand(-0.5, 1), z: rand(-1, 1) } as THREE.Vector3), rand(0.4, 0.9), 0xcccccc, 0.9); }
     if (st.casing !== 'none' && s.mw.built.ejector) {
       const ej = s.mw.built.ejector; ej.updateWorldMatrix(true, false); const p = this.e.viewToWorld(ej.getWorldPosition(new THREE.Vector3()));
@@ -102,23 +114,23 @@ export class Gunner {
     const soft = clamp(1 / Math.sqrt(1 + this.slots.length * 0.25), 0.3, 1);
     // Automatics climb per second, not per round, or 3900 rpm would aim at the moon.
     const climb = st.auto ? Math.min(1, 420 / st.rpm) : 1;
-    pl.recoilPitch.kick(clamp(rk, 0.1, 6) * 0.16 * soft * climb); pl.recoilYaw.kick(rand(-1, 1) * clamp(rk, 0.1, 6) * 0.06 * soft); pl.trauma = Math.min(1.1, pl.trauma + clamp(rk * 0.07, 0.02, 0.5) * soft);
+    pl.recoilPitch.kick(clamp(rk, 0.1, 6) * 0.16 * soft * climb * (this.heft <= 1 ? 1 : pl.recoilPitch.value > CEILING ? 0 : this.heft)); pl.recoilYaw.kick(rand(-1, 1) * clamp(rk, 0.1, 6) * 0.06 * soft); pl.trauma = Math.min(1.1, pl.trauma + clamp(rk * 0.07, 0.02, 0.5) * soft);
     // Big bores shove the shooter backwards.
     if (rk > 4) pl.shove(Math.min(3.5, (rk - 3) * (st.auto ? 0.12 : 0.9)));
     this.heat = Math.min(1, this.heat + 0.05 + rk * 0.03); this.hooks.shot();
 
     const spread = st.spread * (1 - aim01 * 0.65) * (1 + this.heat * 0.7) * DEG;
-    this.shotHit = 0;
+    this.shotHit = 0; const beat = this.beats.shot(w.time, s.mw.def.id, s.gun.weapons.length), aim = this.spraying && !s.under ? { from: cam.position.clone(), dir: this.magnet?.clone() ?? pl.aimed(new THREE.Vector3()), hose: this.hosing } : undefined;
     for (let k = 0; k < st.pellets; k++) {
       const d = this.spreadDir(cam, spread);
-      if (st.projectile === 'bullet') this.hitscan(from, d, s, w, k);
+      if (st.projectile === 'bullet') this.hitscan(from, d, s, w, k, beat, aim);
       else {
         // Aim projectiles at whatever the crosshair is on, launched from the real muzzle.
         const h = w.raycast(cam.position, d, 120), target = h ? h.point : cam.position.clone().addScaledVector(d, 80), start = from.clone();
         const block = w.raycast(cam.position, _a.copy(start).sub(cam.position).normalize(), cam.position.distanceTo(start)); if (block) start.copy(cam.position).addScaledVector(d, 0.2);
         const v = target.sub(start); if (v.dot(d) < 0.5) v.copy(d); v.normalize().multiplyScalar(st.speed ?? 30);
         if (st.projectile === 'grenade') v.y += (st.speed ?? 20) * 0.07;
-        proj.add(st.projectile, start, v, st.splash, st.damage, true);
+        proj.add(st.projectile, start, v, st.splash, st.damage, true, beat, aim);
       }
     }
     if (this.shotHit) this.hooks.hit(this.shotHit > 1);
@@ -131,24 +143,24 @@ export class Gunner {
   /** Touch aim-assist: when set, bullets bend toward this direction. */
   magnet: THREE.Vector3 | null = null;
 
-  private hitscan(from: THREE.Vector3, d: THREE.Vector3, s: Slot, w: World, n = 0) {
+  private hitscan(from: THREE.Vector3, d: THREE.Vector3, s: Slot, w: World, n: number, beat: Beat | null, aim: HitInfo['aim']) {
     const st = s.mw.stats, o = this.e.camera.position.clone(), skip = new Set<PropImpl | Debris>(); let left = st.range, pierce = st.pierce ?? 0, end: THREE.Vector3 | null = null, dmg = st.damage;
-    if (w.shoot(o, d, w.raycast(o, d, left)?.dist ?? left)) this.shotHit = Math.max(this.shotHit, 1); // spat at you, and now not
+    if (w.shoot(o, d, w.raycast(o, d, left)?.dist ?? left)) { this.shotHit = Math.max(this.shotHit, 1); this.beats.hit(beat); } // spat at you, and now not
     for (let k = 0; k < 24; k++) {
       const h: RayHit | null = w.raycast(o, d, left, skip); if (!h) break; end = h.point;
       const m = h.surf.kind === 'prop' ? (h.surf.part && h.surf.prop.parts[h.surf.part]?.def.material) || h.surf.prop.def.material : h.surf.kind === 'static' ? h.surf.material : 'metal';
       this.fx.impact(h.point, h.normal, m, clamp(dmg / 40, 0.4, 3)); if (k < 2) this.audio.play(`hit_${m}` as 'hit_metal', { pos: h.point, gain: 0.55, pitch: rand(0.9, 1.15) });
       if (h.surf.kind === 'debris') { h.body?.applyImpulseAtPoint(_b.copy(d).multiplyScalar(st.impulse), h.point, true); skip.add(h.surf.d); if (pierce-- <= 0) break; }
       else if (h.surf.kind === 'prop') {
-        const p = h.surf.prop; w.push(p, _b.copy(d).multiplyScalar(Math.min(st.impulse, p.mass * 7)), h.point);
-        const bit = w.damage(p, { damage: dmg, point: h.point, normal: h.normal, dir: d.clone(), source: 'bullet', impulse: st.impulse, incendiary: st.incendiary, part: h.surf.part }); if (bit) this.shotHit = Math.max(this.shotHit, p.alive ? 1 : 2); skip.add(p);
+        const p = h.surf.prop, air = w.airborne(p), give = aim?.hose && p.bot?.d.plate ? p.bot : null, shove = (k: number) => w.push(p, _b.copy(d).multiplyScalar(Math.min(st.impulse, p.mass * 7) * k), h.point); if (give) give.give = 1; else shove(1);
+        const bit = w.damage(p, { damage: dmg, point: h.point, normal: h.normal, dir: d.clone(), source: 'bullet', impulse: st.impulse, incendiary: st.incendiary, part: h.surf.part, air, aim, plain: this.plain && !s.under }); if (give) shove(give.give); this.beats.touch(beat, p, bit); if (bit) this.shotHit = Math.max(this.shotHit, p.alive ? 1 : 2); skip.add(p);
         const soft = m === 'glass' || m === 'paper' || p.def.hp <= 2; if (!soft && pierce-- <= 0) break; if (!soft) dmg *= 0.8;
       } else { if (Math.random() < 0.12 && m !== 'dirt') this.audio.play('ricochet', { pos: h.point, gain: 0.35, pitch: rand(0.8, 1.3) }); break; }
       left -= h.dist; o.copy(h.point).addScaledVector(d, 0.01); end = null; if (left <= 0) break;
     }
     const to = end ?? o.clone().addScaledVector(d, Math.min(left, 120));
     if (st.pellets < 2 || Math.random() < 0.5) this.fx.tracer(from, to, s.usa ? GLORY[(this.stripe + n) % 3]! : st.tracer, clamp(st.damage / 60, s.usa ? 1.1 : 0.5, 2.5), s.usa);
-    if (st.splash && st.projectile === 'bullet' && end) w.explode(end, { ...st.splash, gun: true });
+    if (st.splash && st.projectile === 'bullet' && end) w.explode(end, { ...st.splash, gun: true, core: 0 });
   }
   stopLoops() { this.spinLoop?.stop(); this.flameLoop?.stop(); this.brrtLoop?.stop(); this.spinLoop = this.flameLoop = this.brrtLoop = null; }
 }

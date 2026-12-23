@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, damp, rand } from '../../core/math';
 import { Sculpt, type Surf } from '../../core/sculpt';
 import { SHELL } from '../robots/kit';
-import { BARK, CAP, MOSS, crown, ember, mix, node, out, part, shamble, skin, slap, splat, sprigs, tendril, turn, warp, type FungusDef } from './kit';
+import { BARK, CAP, MOSS, crown, ember, mix, node, numb, out, part, shamble, skin, slap, splat, sprigs, tendril, turn, warp, type FungusDef } from './kit';
 
 /** Dead tin. Whatever colour it was, minus a year in a skip. */
 const BONES: Surf = ['gunmetal', '#4d4a45'], RUST: Surf = ['matte', '#8a4c2a'], SCRAP: Surf = ['steel', '#8f8674'], COATS = ['#a5463a', '#3f7396'], HAIR = (c: THREE.Color) => { c.set('#f1e4c4'); };
@@ -35,11 +35,11 @@ function model(v: number) {
 /** One of last act's visitors, long switched off, being worn. The plate in front still stops bullets; the thing on its back does not, and once it has swung at you it needs a second to remember which way it was facing. */
 export const HUSK: FungusDef = {
   id: 'fun_husk', name: 'Previously Owned', value: 260, hp: 320, material: 'metal', mass: 160, variants: COATS.length, model,
-  bot: { weight: 2, r: 0.55, h: 2.1, speed: 1.8, turn: 1.5, eye: [0, 1.75, 0.3], crush: 60, stagger: 170, knock: 0.35 },
+  bot: { weight: 2, r: 0.55, h: 2.1, speed: 1.8, turn: 1.5, eye: [0, 1.75, 0.3], crush: 60, stagger: 170, knock: 0.35, plate: [116, 135] },
   colliders: [{ k: 'box', half: [0.42, 0.42, 0.2], p: [0, 1.14, -0.05] }, { k: 'box', half: [0.22, 0.2, 0.2], p: [0.04, 1.86, 0.06] }, { k: 'box', half: [0.36, 0.34, 0.16], p: [0, 0.35, 0.04] }],
   parts: [{ name: 'plate', node: 'plate', follow: true, hp: 280, mult: 0, cover: 0.8, value: 90, label: 'PLATE OFF', colliders: [{ k: 'box', half: [0.45, 0.5, 0.06], p: [0, 1.15, 0.3] }] }, { name: 'core', node: 'core', follow: true, hp: Infinity, mult: 3.5, weak: 'WEEDED OUT', shut: true, material: 'fungus', colliders: [{ k: 'ball', r: 0.25, p: [0, 1.14, 0.12] }] }, { name: 'growth', node: 'growth', follow: true, hp: Infinity, mult: 4.5, weak: 'WEEDED OUT', material: 'fungus', colliders: [{ k: 'ball', r: 0.36, p: [0, 1.24, -0.4] }, { k: 'ball', r: 0.3, p: [0, 1.85, -0.38] }] }],
   /** Tin: the legs and shoulders are not where it lives. */
-  onHit(_p, h) { if (!h.part && h.source === 'bullet') h.damage = 34 * (1 - Math.exp(-h.damage / 34)); },
+  onHit(p, h) { numb(p, h); if (!h.part && h.source === 'bullet') h.damage = 34 * (1 - Math.exp(-h.damage / 34)); },
   onUpdate(p, dt, w) {
     const s = p.state, b = p.bot!, t = b.age; shamble(p, dt, w, { body: 'body', l: 'footL', r: 'footR' }, { stride: 0.95, sway: 0.11, hop: 0.05, sfx: 'bot_step', gain: 0.42, pitch: 0.62 }); const g = node(p, 'growth')!, c = node(p, 'core')!; g.scale.setScalar(1 + Math.sin(t * 3.4) * 0.04); c.scale.setScalar(1 + Math.sin(t * 4.1) * 0.07);
     const h = node(p, 'head')!, off = b.stun > 0; h.rotation.set(0.14 + Math.sin(t * 1.3) * 0.08 + (off ? 0.5 : 0), 0.1 + Math.sin(t * 0.9 + p.uid) * 0.2, 0.22 + Math.sin(s.gait ?? 0) * 0.16 * (s.go ?? 0)); if (out(p)) { if (off) for (const n of ['armL', 'armR']) { const a = node(p, n)!; a.rotation.x = damp(a.rotation.x, -0.5 + Math.sin(t * 19) * 0.3, 14, dt); } return; }

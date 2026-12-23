@@ -119,6 +119,10 @@ export const LEVEL_GOAL: Record<LevelId, number> = {
   backyard: 0, china_shop: 6000, gas_station: 28000, pinata_shop: 65000, museum: 110000, army_depot: 160000, aquarium: 220000, fireworks_factory: 290000, balloon_factory: 380000, everything_store: 490000, oil_refinery: 680000, downtown: 900000,
   mars: Infinity, // act two is never bought, see openInvasion in shop.ts
 };
+/** Seconds to wreck a place in. The first two are for learning; after that he owns something faster than a pistol, and the clock knows. */
+const CLOCK = 90, CLOCK_SHORT = 80, CLOCKS: Partial<Record<LevelId, number>> = { backyard: CLOCK, china_shop: CLOCK, everything_store: CLOCK /* the biggest: at 80 s only the dearest rockets got it all */ };
+/** The one place that decides it, for the clock and for every text that mentions it. Null where nobody is counting: downtown, and anywhere in acts two and three. */
+export const clockOf = (id: LevelId, act: Act = 1): number | null => (act !== 1 || id === 'downtown' || id === 'mars' ? null : CLOCKS[id] ?? CLOCK_SHORT);
 /** Something to tell the player: a gun they can now afford, or a place that opened. */
 export interface News { id: WeaponId | LevelId; type: 'weapon' | 'level'; act?: Act }
 

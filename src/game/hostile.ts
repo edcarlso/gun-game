@@ -49,8 +49,8 @@ export class Hostile {
     }
     if (top || this.live) { this.im.count = Math.max(top, this.live); this.im.instanceMatrix.needsUpdate = true; this.im.instanceColor!.needsUpdate = true; this.im.visible = top > 0; this.live = top; }
     if (this.ringing) {
-      this.ringing = false; this.rings.forEach((x, i) => { x.t -= dt; const on = x.t > 0; if (on) this.ringing = true; const k = 1 - x.t / x.max, blink = k > 0.7 && Math.sin(x.t * 40) > 0 ? 0.5 : 1; this.rims.setMatrixAt(i, on ? _m.makeScale(x.r, 1, x.r).setPosition(x.p) : ZERO); this.discs.setMatrixAt(i, on ? _m.makeScale(x.r * k, 1, x.r * k).setPosition(x.p) : ZERO); this.rims.setColorAt(i, x.color); this.discs.setColorAt(i, glowing.copy(x.color).multiplyScalar(blink)); });
-      for (const m of [this.rims, this.discs]) { m.count = RINGS; m.visible = this.ringing; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
+      this.ringing = false; let top = 1; this.rings.forEach((x, i) => { x.t -= dt; const on = x.t > 0; if (on) { this.ringing = true; top = i + 1; } const k = 1 - x.t / x.max, blink = k > 0.7 && Math.sin(x.t * 40) > 0 ? 0.5 : 1; this.rims.setMatrixAt(i, on ? _m.makeScale(x.r, 1, x.r).setPosition(x.p) : ZERO); this.discs.setMatrixAt(i, on ? _m.makeScale(x.r * k, 1, x.r * k).setPosition(x.p) : ZERO); this.rims.setColorAt(i, x.color); this.discs.setColorAt(i, glowing.copy(x.color).multiplyScalar(blink)); });
+      for (const m of [this.rims, this.discs]) { m.count = top; m.visible = this.ringing; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
     }
     for (const m of [...this.missiles]) {
       const p = m.prop; if (!p.alive) { this.lose(m); continue; } m.life -= dt; const eye = w.playerEye; _t.copy(eye); _t.y -= 0.4; _t.sub(p.pos); const far = _t.length(); _t.normalize(); _d.copy(m.v).normalize();

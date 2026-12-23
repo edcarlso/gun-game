@@ -1,25 +1,26 @@
 import * as THREE from 'three';
 import { clamp, damp, rand } from '../../core/math';
 import { local, node, type RobotDef } from './core';
-import { aerial, bolts, BONE, brows, CHROME, DARK, eye, fling, glow, hitRock, limbs, part, pop, reel, remark, rock, rod, SHELL, singe, smoulder, STEEL, chat, INK } from './kit';
+import { aerial, AMBER, bolts, BONE, brows, CHROME, DARK, eye, fling, glow, GREEN, HOTRED, hitRock, limbs, part, pop, reel, remark, rock, rod, SHELL, singe, smoulder, STEEL, chat, INK } from './kit';
 
 /** A yellow bowling ball in a propeller beanie, holding a circular saw by the middle. Weaves, thinks about it, dives where you just were. Clip it and it goes for a last ride round the room. */
 const YEL = SHELL.saw, _v = new THREE.Vector3(), TILT = 0.95;
 
 export const SAW: RobotDef = {
-  id: 'bot_saw', name: 'Pizza Cutter', value: 70, hp: 45, material: 'metal', mass: 14, bot: { weight: 0.7, r: 0.4, h: 0.6, speed: 6, fly: 2.3, turn: 8, eye: [0, 0.32, 0.25], knock: 1.3 },
+  id: 'bot_saw', name: 'Pizza Cutter', value: 70, hp: 45, material: 'metal', mass: 14, bot: { weight: 0.7, r: 0.4, h: 0.6, speed: 6, fly: 2.3, turn: 8, eye: [0, 0.32, 0.25], knock: 1.3, plate: [60, 90] /* a magnum round still does for it */ },
   model: () => {
     const root = new THREE.Group(); root.add(part('hull', 0, 0.3, 0, (s) => {
-      s.sphere(YEL, 0.25, { p: [0, 0.04, 0] }, 14).cyl(INK, 0.253, 0.253, 0.05, { p: [0, 0, 0] }, 'y', 14).cyl(BONE, 0.09, 0.16, 0.12, { p: [0, -0.2, 0.05] }, 'y', 8); eye(s, 0.14, [0, 0.1, 0.2]); brows(s, 0.14, [0, 0.1, 0.2], 0.55, YEL); bolts(s, [[0.19, 0.18, 0.08], [-0.19, 0.18, 0.08], [0.2, 0.12, -0.12], [-0.2, 0.12, -0.12]], 0.022, 'x');
-      for (const d of [-1, 1]) { s.box(YEL, 0.2, 0.03, 0.14, { p: [d * 0.3, 0.02, -0.08], r: [0, d * 0.35, d * 0.25] }); s.ico(['glow', new THREE.Color(2.4, 0.4, 0.1) as unknown as string], 0.03, 0, { p: [d * 0.4, 0.05, -0.1] }); rod(s, STEEL, [d * 0.12, -0.12, 0.08], [d * 0.05, -0.2, 0.36], 0.026, 0.022, 6); } s.cyl(STEEL, 0.02, 0.028, 0.14, { p: [0, 0.32, 0] }, 'y', 6); aerial(s, [0.06, 0.2, -0.18], 0.2, 0.7);
-      s.add(part('fan', 0, 0.4, 0, (q) => { q.ico(STEEL, 0.035, 0); for (let i = 0; i < 3; i++) { const a = (i * Math.PI * 2) / 3; q.box(i ? CHROME : ['paint', '#d42a22'], 0.3, 0.012, 0.07, { p: [Math.cos(a) * 0.17, 0, -Math.sin(a) * 0.17], r: [0.3, a, 0] }); } }));
+      s.sphere(YEL, 0.25, { p: [0, 0.04, 0] }, 14).cyl(INK, 0.253, 0.253, 0.05, { p: [0, 0, 0] }, 'y', 14).cyl(BONE, 0.09, 0.16, 0.12, { p: [0, -0.2, 0.05] }, 'y', 8); eye(s, 0.14, [0, 0.1, 0.2], { color: GREEN }); brows(s, 0.14, [0, 0.1, 0.2], 0.55, YEL); bolts(s, [[0.19, 0.18, 0.08], [-0.19, 0.18, 0.08], [0.2, 0.12, -0.12], [-0.2, 0.12, -0.12]], 0.022, 'x');
+      for (const d of [-1, 1]) { s.box(YEL, 0.2, 0.03, 0.14, { p: [d * 0.3, 0.02, -0.08], r: [0, d * 0.35, d * 0.25] }); s.ico(['glow', HOTRED], 0.03, 0, { p: [d * 0.4, 0.05, -0.1] }); rod(s, STEEL, [d * 0.12, -0.12, 0.08], [d * 0.05, -0.2, 0.36], 0.026, 0.022, 6); } s.cyl(STEEL, 0.02, 0.028, 0.14, { p: [0, 0.32, 0] }, 'y', 6); aerial(s, [0.06, 0.2, -0.18], 0.2, 0.7);
+      s.add(part('fan', 0, 0.4, 0, (q) => { q.cyl(STEEL, 0.06, 0.1, 0.03, { p: [0, 0.015, 0] }, 'y', 8).sphere(['glow', AMBER], 0.1, { p: [0, 0.07, 0] }, 8); for (let i = 0; i < 3; i++) { const a = (i * Math.PI * 2) / 3; q.box(i ? CHROME : ['paint', '#d42a22'], 0.3, 0.012, 0.07, { p: [Math.cos(a) * 0.17, 0, -Math.sin(a) * 0.17], r: [0.3, a, 0] }); } }));
       s.add(part('arm', 0, -0.22, 0.36, (a) => { a.ico(DARK, 0.05, 0); a.add(part('blade', 0, 0, 0, (q) => { q.cyl(CHROME, 0.33, 0.33, 0.022, undefined, 'y', 22).cyl(['paint', '#d42a22'], 0.13, 0.13, 0.034, undefined, 'y', 12).cyl(STEEL, 0.045, 0.045, 0.06, undefined, 'y', 6); for (let i = 0; i < 12; i++) { const t = (i / 12) * Math.PI * 2; q.cone(STEEL, 0.055, 0.13, { p: [Math.cos(t) * 0.345, 0, Math.sin(t) * 0.345], r: [Math.PI / 2, 0, -t + 0.5], s: [1, 1, 0.3] }, 'y', 3); } for (let i = 0; i < 4; i++) { const t = (i / 4) * Math.PI * 2; q.cyl(DARK, 0.03, 0.03, 0.026, { p: [Math.cos(t) * 0.23, 0, Math.sin(t) * 0.23] }, 'y', 6); } })); }));
     })); return root;
   },
   colliders: [{ k: 'ball', r: 0.36, p: [0, 0.32, 0.02] }, { k: 'ball', r: 0.32, p: [0, 0.14, 0.36] }],
+  parts: [{ name: 'fan', node: 'fan', follow: true, hp: Infinity, mult: 3, weak: 'HATS OFF', colliders: [{ k: 'cyl', r: 0.27, h: 0.2, p: [0, 0.75, 0] }] }],
   onSpawn(p, w) { p.state.loop = w.own(w.audio.loop('saw', { pos: p.pos, gain: 0.22 })); p.state.side = Math.random() < 0.5 ? 1 : -1; },
   onHit(p, h, w) {
-    hitRock(p, h, 1.6); singe(p, h); const s = p.state; if (s.spin > 0 && h.source === 'bullet') return true; /* already on its way out */ if (s.spin > 0 || h.source !== 'bullet' || h.damage < p.hp || h.damage > 200 || Math.random() < 0.3) return;
+    hitRock(p, h, 1.6); singe(p, h); const s = p.state; if (s.spin > 0 && h.source === 'bullet') return true; /* already on its way out */ if (s.spin > 0 || h.part === 'fan' /* clean through the beanie: no last ride */ || h.source !== 'bullet' || h.damage < p.hp || h.damage > 200 || Math.random() < 0.3) return;
     p.hp = 1; s.spin = 1.7; s.dive = 0; s.dir = Math.random() < 0.5 ? 1 : -1; s.a = Math.atan2(h.dir.x, h.dir.z) + rand(-0.5, 0.5); pop(p, h, w, 0.6); chat(p, w, 2, 0.7, 'bot_hurt'); return true; // clipped: the kill arrives with the wall
   },
   onUpdate(p, dt, w) {

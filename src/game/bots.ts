@@ -16,8 +16,9 @@ export class Bot implements BotState {
   vel = new THREE.Vector3(); eye = new THREE.Vector3(); stun = 0; grounded = true; age = 0; sink = 0; /** On its way through the floor: down, waiting under the lid, or up. */ dig: { way: 'down' | 'under' | 'up'; t: number; len: number; to: THREE.Vector3; warn: number; done?: () => void } | null = null; path = Infinity; yaw = 0; tint = new THREE.Color(1, 1, 1);
   /** This frame's wish. */ want: 0 | 1 | 2 = 0; goal = new THREE.Vector3(); speed = 0; stop = 0; height = 0; look = new THREE.Vector3(); looking = false;
   way = new THREE.Vector3(); wayT = 0; kick = new THREE.Vector3(); vy = 0; stuck = 0; lastX = 0; lastZ = 0; checkT = 1; dodge = 0; hurtSum = 0; flash = 0; seeT = 0; saw = false; ask: Record<'shoot' | 'melee', number> = { shoot: 0, melee: 0 }; rest = 0; stompT = 0;
+  /** What the plate still lets through, and what his far-off blasts have had out of it lately. Both by World. */ room: number; roomT = 0; soot = 0; sootT = 0; /** Of the last hit from a hose, the share that got through: it shoves that much. */ give = 1; /** Since when, and when last, a hose was on the soft spot. */ eyed = -9; eyedT = -9;
   batch: Batch | null = null; slot = -1; nodes: { zone: number; node: THREE.Object3D; rest: THREE.Matrix4 }[] = [];
-  constructor(readonly d: BotDef) { this.stompT = rand(0.12); this.wayT = rand(0.2); }
+  constructor(readonly d: BotDef) { this.room = d.plate?.[0] ?? 0; this.stompT = rand(0.12); this.wayT = rand(0.2); }
 }
 interface Batch { meshes: THREE.InstancedMesh[]; free: number[] }
 

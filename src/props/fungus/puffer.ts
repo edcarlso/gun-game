@@ -13,7 +13,7 @@ const boot = (d: number) => part(d > 0 ? 'footL' : 'footR', d * 0.18, 0.24, 0, (
 /** A puffball in wellingtons. Let it come and it goes off in your face; pull its cork among its friends and it goes off in theirs. */
 export const PUFFER: FungusDef = {
   id: 'fun_puffer', name: 'Puff Daddy Issues', value: 160, hp: 95, material: 'fungus', mass: 40,
-  bot: { weight: 1.2, r: 0.48, h: 1.25, speed: 3.1, turn: 4, eye: [0, 0.8, 0.3], crush: 30, stagger: Infinity },
+  bot: { weight: 1.2, r: 0.48, h: 1.25, speed: 3.1, turn: 4, eye: [0, 0.8, 0.3], crush: 30, stagger: Infinity, plate: [80, 90] },
   model: () => new Sculpt().add(part('rig', 0, 0, 0, (rig) => { rig.add(boot(1)); rig.add(boot(-1)); rig.add(part('body', 0, 0.66, 0, (s) => {
     const ball = warp(new THREE.SphereGeometry(R, 20, 14), lump); skin(s, 'matte', ball, (c, x, y, z) => { mix(c, '#5b2f74', '#a3b03c', (y + 0.34 + 0.05 * Math.sin(x * 14 + z * 9)) * 2.5); if (y > 0) c.lerp(PALE, clamp(y * 1.5) * 0.85); if (Math.sin(x * 21 + y * 6) * Math.sin(z * 19 - y * 13) > 0.55) c.multiplyScalar(0.78); });
     for (let i = 0; i < 46; i++) { const y = 1 - ((i + 0.5) / 46) * 1.75, a = i * 2.4, q = Math.sqrt(Math.max(0, 1 - y * y)), n = new THREE.Vector3(Math.sin(a) * q, y, Math.cos(a) * q); if (n.angleTo(VENT) < 0.42) continue; const v = n.clone().multiplyScalar(R); lump(v); const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, n)), k = 0.032 + 0.016 * Math.sin(i * 7.3); skin(s, 'polymer', new THREE.ConeGeometry(k, k * 1.7, 5, 1, true), (c, _x, Y) => { mix(c, '#8a5a3c', '#fff0c8', Y * 14 + 0.35); }, { p: [v.x, v.y, v.z], r: [e.x, e.y, e.z] }); }

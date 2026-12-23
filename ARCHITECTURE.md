@@ -10,8 +10,11 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | Path | Exports | Role |
 |---|---|---|
 | `src/core/types.ts` | contracts | All shared interfaces. Read this first. |
-| `src/core/catalog.ts` | ids, `PRICES`, `LEVEL_GOAL`, `LEVEL_PAY`, `RANKS` | Every content id and all the money numbers |
+| `src/core/catalog.ts` | ids, `PRICES`, `LEVEL_GOAL`, `LEVEL_PAY`, `RANKS`, `clockOf` | Every content id and all the money numbers |
 | `src/core/shop.ts` | `ownedOf`, `shortfall`, `costOf`, `CAMPAIGN`, `stepAfter`, `isOpen(save, id, act)`, `recordOf`, `nextUp` | Who owns what and what is open: pure functions on the save |
+| `src/core/medals.ts` | `medalsFor`, `judge`, `medalPay`, `accuracyOf` | The table of medals and who has earned one: pure functions |
+| `src/core/heft.ts` | `kilos`, `loadOf`, `heft` | What a build weighs and what that costs him. The only copy of either sum |
+| `src/game/tally.ts` | `Beats` | Accuracy and everything else a medal is judged by, during a run |
 | `src/core/sculpt.ts`, `mats.ts` | `Sculpt`, `mats`, `signTexture` | Procedural modelling, shared materials |
 | `src/core/engine.ts` | `Engine` | Renderer, sky, quality tiers, adaptive resolution, shader warm-up, context-loss recovery, two-pass viewmodel |
 | `src/core/save.ts` | `loadSave` | Save data; turns pre-shop saves (`ladder` 1 and 2) into owned guns |
@@ -54,9 +57,28 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 - Economy: a kill pays `(value + (multiplier - 1) * min(value, 120)) * LEVEL_PAY[level]`, multiplier 1 to 5. The combo gains at most 3 at once and 3.5 per second. A bonus label pays once per 0.35 s. Damage adds to `career` (never spent: rank, opening places) and `cash` (spent in the shop).
 - Shop: a build is legal when `shortfall(save, tree)` is empty. Builds are loadouts, so one Uzi may be in several of them, but each copy on one gun must be owned; akimbo needs two of everything. Gunsmith edits go through `Smith.pay()`: free if owned, otherwise the first tap names the price and the second pays. "Unlock everything" makes every count infinite; builds it leaves behind wait in `save.shelved`.
 - The campaign is `CAMPAIGN`: act one is `ACT_ONE` (downtown last), act two is `ACT_TWO` (the same places with robots, mars last). `play(level, mode, act)`; act two has its own records in `save.invasion` and only opens by winning, never by money. "Unlock everything" opens it too, but only once the aliens have turned up downtown (`save.invasion.seen`); until then no menu mentions them. `'rampage'` in a place with robots becomes `'invasion'`; `'free'` there means the player cannot die.
+- `clockOf(id, act)` is the only place that knows how long a run lasts: 90 s in the first two places, 80 s after that, null where nobody counts. Every text about the clock asks it.
 - Act one places are never bought. The next in `ACT_ONE` opens at 90% destruction of the one before, or at `LEVEL_GOAL` career. Release version: `package.json`, shown bottom left. Every release needs an entry in `core/changelog.ts` (the build checks); players see it once after updating (`ui/whatsnew.ts`).
 - Ammo stays with a gun that is put away (`Gunner.stash`); a run starts with everything full. Built guns are cached in `Game.guns`, so never dispose one you were handed.
 - `play()` is synchronous, but the clock and picture hold (`game.warming > 0`, loading screen up) until shaders have compiled. Direct `step()` calls ignore that.
+
+## Aim beats money
+What keeps an expensive gun from playing the game by itself. Cheap guns must never notice any of it: `tests/skill.mjs` counts their hits.
+- **Weak spots.** A `PartZone` with `weak: 'SHOUT'` and a `mult` (3 on robots). On robots it glows amber, and nothing else on them may. `shut: true` until `w.open(p, name)`.
+- **Plate.** `plate: [hit, rate]` on a `BotDef`: bullets and fire that miss the soft spot do at most about `hit` each and `rate` a second together. The first 20 of any hit always count in full, and so does everything from one ordinary gun fired one pull at a time (`HitInfo.plain`, up to 350 a pull: pistols, pump, lever, hunting rifle; and the Uzi, whose rounds are smaller than that). Limbs and doors take raw damage. `World.damage` returning false means it clanged. `onHit` runs before plate. Bosses have none, they do their own sums (`soak` in `boss-kit.ts`: separate accounts for the outside, the core and the arms).
+- **Aim rule.** Above 300 rounds a minute in total, a round counts for a soft spot only if the crosshair is within a degree of it (`HitInfo.aim`, set by `Gunner`). It goes by where he points (`Player.aimed`, climb included), not by the shaking camera. A hose has to be held there for 0.13 s first, and every round that hits the thing keeps that clock going, wherever it lands. No `aim`, no rule: tests and scripts are not affected.
+- **Hoses.** Above 1,200 damage a second in total (`HOSE` in `gunner.ts`: minigun, .50, GAU-8 and what is built from them) he also has to stay on a soft spot for 0.13 s, or sweeping and climbing past hats kills a crowd nobody aimed at. What plate stops neither shoves nor stuns, or a minigun is a water cannon. A belt of grenades that misses the soft spot counts as going off far away.
+- **His own blasts** pass `BlastOpts.core`: inside that share of the radius they do their worst, outside all of them share an allowance per target. Leave it out for anything in the level, so barrels stay worth shooting.
+- **Style pay.** In a fight plain kills stop feeding the combo at 14 (x3); soft spots and mid-air kills (`World.airborne`, asked before the shot shoves it) go on to x5. SKEET, UNTOUCHED and the aim bonus come on top. The aim bonus and medals are cash, never score.
+- **Accuracy** is counted in beats of a quarter second, so a minigun and a bolt action can be compared. In a wave only what fights back counts as a hit, between waves nobody counts. Always game time, or slow motion changes the number.
+- **Weight.** Nothing up to 8 kg, then slower walking, aiming and swapping and more climb. Pace never goes under 0.83: that is what it takes to walk out of the last boss's rings. Damage, spread and turning stay out of it.
+
+## Medals
+Three per place and act, rows in `core/medals.ts`. Saved in `LevelRecord.medals` by key, never by number: move a threshold whenever it is wrong, never swap a key, and never use one twice at a place.
+- Not in Free Fire. Act one takes a star (or what `stars` says), everywhere else every wave has to be beaten. Paid once each.
+- A checkpoint carries the `Tally`. One from before there were any gives no medals that run, and the pause screen says so.
+- Pass `save.invasion.seen` to `medalsFor`: until then one of downtown's is `???`. No medal text names who is in the way.
+- On screen it is always `medalList` in `ui/medals.ts`: cards, pause, results. The open ones also stand in the bonus list for the first five seconds of a run.
 
 ## How to write a robot
 A robot is a `PropDef` with a `bot` block (`BotDef` in `types.ts`), in `src/props/robots/`. Damage, blasts, debris, aim assist and money work as for any prop. Feet at y 0, facing +Z.
@@ -99,14 +121,16 @@ Downtown and mars carry `invasion` on their `LevelDef`; the other eleven have an
 `ACT_THREE` is the twelve places on Earth again, downtown last. It opens by winning mars (old saves too), and keeps its records and checkpoint in `save.outbreak`. Its levels are entries in `OUTBREAKS`, same shape as above; downtown's own `invasion` is not used. `b.act` tells a level which act it is built for.
 - Only objects and fungus. No people, no bodies, no animals, no blood: hits give spores, caps and goo. A soft arm is never debris (last argument of `splat`): on the floor it looks like a person's.
 - Everything arrives as `'sprout'`: 1.5 s of cracking floor under a ring (2.6 s for a boss), then it grows out. While `bot.sink` is above 0.2 it cannot attack, above 0.9 it cannot be hurt. `soil` on the `InvasionDef` is the colour of the floor that breaks.
-- A soft spot is a `PartZone` with `weak: 'SHOUT'` and a high `mult`. Hits there get their own marker and sound; kills there in a row (5 s) pay up to three times. `shut: true` keeps it closed until `w.open(p, name)`.
-- Tuning: `PACE` in `outbreak-kit.ts` is how fast every wave comes. `soak(p, h, most)` in `kit.ts` is what a soft body takes from one volley and `muffle(h)` what it takes from a shell: they are why a dear gun fired at the belly does not win, so call one of them in `onHit`.
+- Soft spots work as on robots, but look like caps instead of glowing. Hits there get their own marker and sound; kills there in a row (5 s) pay up to three times. `shut: true` keeps it closed until `w.open(p, name)`.
+- Tuning: `PACE` in `outbreak-kit.ts` is how fast every wave comes. `soak(p, h, most)` in `kit.ts` is what a soft body takes from one volley and `muffle(p, h)` what it takes from a shell (the first counts in full, the next finds hardly anything left, and that grows back over `REGROW`, 3 s): they are why a dear gun fired at the belly does not win, so call one of them in `onHit`. `plate` then only limits how much a second gets through, so nothing is punished twice.
 - `w.cloud` and `w.puddle` hurt inside their drawn edge only, and overlapping ones do not add up. `w.lob` shows a ring where it lands and can be shot down. `w.burrow(p, to)` goes under and comes up elsewhere with the full warning; `rooted: true` for what cannot walk. `w.heal(p, hp, by)` draws the thread.
 - What walks wears `rimmed` materials (an ink line that gets heavier with distance, `core/mats.ts`), what only grows does not: that is how you tell them apart in a balloon factory. Whoever calls for help checks `w.bots.length < w.crowd` first.
 - Dress a place with `Growth` in `extras`: `overrun()` does a decent job by itself, the rest is by hand. It adds about 10k to 25k triangles.
 - Music is each place's own song gone off: `rot()` in `audio/score.ts` puts every note in the phrygian mode, `Band` plays it lower, slower and out of true. `node dev/tunes.mjs lint rotten` checks them, `museum~` is one by name. A sound that means "move" needs its message above 300 Hz (phones) and an entry in `CARRY` (`audio/index.ts`).
 
 ## Testing
+- `tests/skill.mjs` covers plate, the aim rule, blasts, beats and weight. Run it after touching any `plate`: it checks how many hits a cheap gun needs and prints what hosing takes.
+- `tests/medals.mjs` covers the table of medals, what each one is judged by and what is paid. Move its inputs along with a threshold.
 - `tests/fungus.mjs rules` covers act three's campaign, saves and mechanics, `places` wins all twelve. Without an argument it does both.
 - `tests/robots.mjs` covers the invasion rules, `tests/smoke.mjs` every place in act one and two of them in act two.
 - Set `save.settings.quality` explicitly in tests: on `auto` a slow software renderer steps the tier down after 5 s.

@@ -1,0 +1,15 @@
+/* ── medals: on level cards, in a pause, on the results ── */
+.mds{display:grid;gap:4px;font:600 13px/1.15 system-ui,sans-serif}.mds:empty{display:none}
+.md{display:flex;align-items:center;gap:7px;min-width:0;color:#d9bc9f}.md .ico{width:15px;height:15px;color:rgba(255,233,207,.34)}.md b{font-weight:600;min-width:0}.md-t{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1px 10px}.md em{font-style:normal;color:var(--dim);white-space:nowrap}
+.md-won,.md-new{color:var(--cream)}.md-won .ico,.md-new .ico{color:var(--acid)}.md-n{color:#e0c2a4}.md-n:empty{display:none}.md-lost b{text-decoration:line-through;text-decoration-color:#ff6a5a;text-decoration-thickness:2px}.md-lost .md-n{color:#ff9a8c}
+.mds-pause,.mds-end{gap:3px;font-size:14px}:is(.mds-pause,.mds-end) .md{background:rgba(44,25,15,.92);padding:7px 14px 7px 12px;min-height:34px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}:is(.mds-pause,.mds-end) .md .ico{width:19px;height:19px}:is(.mds-pause,.mds-end) .md b{font:italic 900 17px/1.05 var(--disp);letter-spacing:.02em}
+.mds-pause .md em{min-width:44px;text-align:right}.md-new em{font:italic 900 19px/1 var(--disp);color:var(--acid)}.mds-end .md-new{background:linear-gradient(90deg,var(--hot),#c93a10);color:#fff;animation:gg-in .3s both cubic-bezier(.2,1.3,.4,1)}.mds-end .md-new .md-n{color:#ffe9cf}
+.md-why{color:#e9cdb0;padding-top:3px}
+.ps-md{margin-bottom:16px}.ps-md h3{margin-bottom:8px}.ps-md p{font-size:14px;color:#e9cdb0}
+.touchy .bn.goal{max-width:calc(50vw - var(--sl) - 100px)}.bn.goal{align-items:center;font-size:.88em}.bn.goal b{display:flex;gap:6px;align-items:center}.bn.goal .ico{width:1em;height:1em;flex:none;color:var(--acid);filter:drop-shadow(0 0 1px #140c08)}.bn.goal b{color:var(--cream)}.bn.goal span{color:var(--acid)}
+@media (orientation:portrait){.touchy .bn.goal{max-width:none}}
+@media (orientation:landscape) and (max-height:480px){
+  .mds-card{display:flex;flex-wrap:wrap;gap:3px 11px;font-size:12px}.mds-card .md{gap:4px}.mds-card .md em{display:none}.mds-card .md .ico{width:13px;height:13px}
+  :is(.mds-pause,.mds-end){font-size:12.5px}:is(.mds-pause,.mds-end) .md{padding:4px 12px 4px 10px;min-height:27px}:is(.mds-pause,.mds-end) .md b{font-size:15px}.md-why{color:#e9cdb0;padding-top:3px}
+.ps-md{margin-bottom:9px}.ps-md h3{margin-bottom:5px}
+}

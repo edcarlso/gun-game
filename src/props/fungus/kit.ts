@@ -97,13 +97,19 @@ export function splat(p: Prop, h: HitInfo, w: WorldApi, nodes: string[], k = 1, 
   const kick = h.source === 'blast' ? 6 : 2.6; for (const n of nodes) { const o = node(p, n); if (!o || !o.parent || !o.visible) continue; w.debris(o, { vel: h.dir.clone().multiplyScalar(kick).add(new THREE.Vector3(rand(-2, 2), h.weak ? rand(5, 7.5) : rand(2, 4), rand(-2, 2))), material: 'fungus', life: rand(4, 6.5) }); }
   const c = p.center; w.fx.burst(c, 'goo', Math.round(18 * k), 1.1 * k); w.fx.burst(c, 'spores', Math.round(26 * k), 1.2 * k); w.fx.light(c, 0xffb52e, 5 * k, 7, 0.14); w.audio.play('break_fungus', { pos: c, gain: 0.85, pitch: clamp(1.35 - p.size.y * 0.2, 0.5, 1.3) * rand(0.92, 1.08) }); w.audio.play('fun_die', { pos: c, gain: 0.5, pitch: clamp(1.4 - p.size.y * 0.25, 0.4, 1.4) * rand(0.9, 1.1) }); return true;
 }
-/** Wet cardboard: a bullet through the body leaves the same small hole whatever the gun cost. `most` is what an elephant gun does. Soft spots get everything, and so do blasts off the scenery or off each other. First line of onHit. */
+/** Wet cardboard: a bullet through the body leaves the same small hole whatever the gun cost. `most` is what an elephant gun does. Soft spots get everything, and so do blasts off the scenery or off each other. First line of onHit. How many holes a second is `plate` in the BotDef. */
 export const soak = (p: Prop, h: HitInfo, most = 40) => {
-  muffle(h); if (h.source !== 'bullet' || h.weak || (h.part && h.part !== 'body') || h.damage >= 800 /* no bullet does that: it is a rocket, and it is in his belly */) return;
+  muffle(p, h); if (h.source !== 'bullet' || h.weak || (h.part && h.part !== 'body') || h.damage >= 800 /* no bullet does that: it is a rocket, and it is in his belly */) return;
   const s = p.state, now = p.bot!.age; if (s.wetAt !== now) { s.wetAt = now; s.wet = 0; } h.damage = Math.min(most * (1 - Math.exp(-h.damage / most)), most * 2.5 - s.wet); s.wet += h.damage; // nine pellets, or six guns, at once: one big hole, not nine
 };
 /** Shells go off against wet cardboard too: a grenade is about three per customer, not one per crowd. Put it in the hat, or in something that bursts. */
-export const muffle = (h: HitInfo) => { if (h.source === 'blast' && h.gun) h.damage = Math.min(h.damage, 2.8 * Math.sqrt(h.damage)); };
+export const muffle = (p: Prop, h: HitInfo, again?: number) => { if (h.source === 'blast' && h.gun) h.damage = Math.min(h.damage, 2.8 * Math.sqrt(h.damage)); numb(p, h, again); };
+/** The first shell does all of that. The next one lands in what the first has left, and it takes a moment to grow back: `again` is the share each one uses up, so a belt of grenades is mostly noise. Never for a soft spot. */
+export function numb(p: Prop, h: HitInfo, again = 1) {
+  if (h.foe || !p.def.bot!.plate || (h.part && p.def.parts?.some((z) => z.name === h.part && z.weak))) return; const blast = h.source === 'blast' && h.gun; if (!blast && !h.shell) return;
+  const s = p.state, now = p.bot!.age; s.pulp = Math.max(0, (s.pulp ?? 0) - (now - (s.pulpAt ?? now)) / REGROW); s.pulpAt = now; const k = 1 - s.pulp; h.damage *= k; if (blast) { const b = p.bot as unknown as { kick: THREE.Vector3; vy: number }; b.kick.multiplyScalar(k); if (b.vy > 0) b.vy *= k; /* nor does a stream of them keep a crowd off */ s.pulp = Math.min(1, s.pulp + again); } // the shell itself comes first and is the same shell
+}
+const REGROW = 3;
 /** What a loose piece does in its last seconds. The collider is a puck: nobody wants to shoot at an invisible man. */
 const puck = (r: number): DebrisOpts['collider'] => ({ k: 'cyl', r: Math.max(0.12, r * 0.6), h: 0.14, p: [0, 0.09, 0] });
 /** The cap goes up like a cork, spinning, with a trail of spores. */

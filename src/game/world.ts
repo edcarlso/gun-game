@@ -6,7 +6,7 @@ import type {
 import { isFungus, type Act, type BotId, type PropId } from '../core/catalog';
 import type { Surf } from '../core/sculpt';
 import { Sculpt } from '../core/sculpt';
-import { clamp, rand } from '../core/math';
+import { clamp, DEG, rand } from '../core/math';
 import { getProp } from '../props';
 import { Bot, Mech } from './bots';
 import { Hostile } from './hostile';
@@ -14,6 +14,15 @@ import { Spores } from './spores';
 import { isHeavy } from './nav';
 
 type Body = RAPIER.RigidBody;
+/** What one big round does to plate. The first 20 always count in full: a pistol never notices there is any. */
+const dent = (d: number, hit: number) => (d <= WHOLE ? d : WHOLE + (hit - WHOLE) * (1 - Math.exp((WHOLE - d) / (hit - WHOLE))));
+const WHOLE = 20, /** Under this share of what it should have done, it says clang. */ CLANG = 0.35;
+/** The aim rule: this far past the edge of a soft spot is still on it, in degrees; and never less than so many metres or this share of its size, for things that wobble in front of his nose. */
+const NEAR_ENOUGH = Math.tan(1 * DEG), CLOSE = 0.1, ROOMY = 0.35;
+/** A hose has to stay on a soft spot this long before it counts, and may be off it this long without starting again: what sweeps past or climbs past was not aimed. What it does to plate hardly staggers anybody. Seconds, seconds, share. */
+const HOLD = 0.13, LAPSE = 0.12, HOSED = 0.3;
+/** His own far-off blasts take this much of a healthy plated thing at most, and as much again every so many seconds. What is soft has been let off already (muffle), so there one shell is always one shell, and only a stream of them runs dry. */
+const FAR = 0.65, FAR_REFILL = 1, SHELL = 84;
 export type Surface = { kind: 'prop'; prop: PropImpl; part?: string } | { kind: 'debris'; d: Debris } | { kind: 'static'; material: MaterialKind };
 export interface RayHit { point: THREE.Vector3; normal: THREE.Vector3; dist: number; surf: Surface; body: Body | null }
 interface Model { proto: THREE.Object3D; size: THREE.Vector3; center: THREE.Vector3; colliders: ColliderSpec[] }
@@ -58,7 +67,7 @@ function model(def: PropDef, variant: number): Model {
 export class PropImpl implements Prop {
   alive = true; burning = false; state: Record<string, any> = {}; object: THREE.Object3D | null = null;
   pos = new THREE.Vector3(); quat = new THREE.Quaternion(); center = new THREE.Vector3(); size = new THREE.Vector3();
-  body!: Body; scale = 1; lively = false; slot = -1; pool: Pool | null = null; fire: FxHandle | null = null; counted = false; localCenter = new THREE.Vector3(); spreadT = 0; pv = new THREE.Vector3(); /** Until when a fall is a robot's fault, not the player's. */ mess = 0; bot: Bot | null = null; zones: Zone[] = []; solids: ColliderSpec[] = []; parts: Record<string, Zone> = {};
+  body!: Body; scale = 1; lively = false; slot = -1; pool: Pool | null = null; fire: FxHandle | null = null; counted = false; localCenter = new THREE.Vector3(); spreadT = 0; pv = new THREE.Vector3(); /** Until when a fall is a robot's fault, not the player's. */ mess = 0; /** When he last hit it, and whether it was in the air just before. */ hitAt = -9; up = false; bot: Bot | null = null; zones: Zone[] = []; solids: ColliderSpec[] = []; parts: Record<string, Zone> = {};
   constructor(readonly uid: number, readonly def: PropDef, readonly variant: number, public hp: number) {}
   get mass() { return this.def.mass * this.scale ** 3; }
   /** Metres below where it says it is: things that come out of the floor. */ get under() { return this.bot ? this.bot.sink * (this.size.y + 0.25) : 0; }
@@ -243,24 +252,53 @@ export class World implements LevelBuilder {
 
   // ── damage ──
   private fill(p: PropImpl, h: Partial<HitInfo>): HitInfo {
-    return { point: h.point ?? p.center.clone(), normal: h.normal ?? new THREE.Vector3(0, 1, 0), dir: h.dir ?? new THREE.Vector3(0, 1, 0), damage: h.damage ?? 1e9, impulse: h.impulse ?? 0, source: h.source ?? 'script', incendiary: h.incendiary, part: h.part, weak: h.weak, foe: h.foe, gun: h.gun };
+    return { point: h.point ?? p.center.clone(), normal: h.normal ?? new THREE.Vector3(0, 1, 0), dir: h.dir ?? new THREE.Vector3(0, 1, 0), damage: h.damage ?? 1e9, impulse: h.impulse ?? 0, source: h.source ?? 'script', incendiary: h.incendiary, part: h.part, weak: h.weak, foe: h.foe, gun: h.gun, air: h.air, aim: h.aim, plain: h.plain, shell: h.shell, far: h.far };
   }
   /** Returns false when armour shrugged the hit off. */
   damage(prop: Prop, hit: Partial<HitInfo> & { damage: number }) { return hit.foe && !this.theirs ? this.asTheirs(true, () => this.wound(prop, hit)) : this.wound(prop, hit); }
   private wound(prop: Prop, hit: Partial<HitInfo> & { damage: number }): boolean {
     const p = prop as PropImpl; if (!p.alive || !(hit.damage >= 0)) return true; if (p.bot && p.bot.sink > 0.9 && hit.source !== 'script') return false; // there is a floor in between
     const h = this.fill(p, hit), d = p.def; if (h.foe) p.mess = this.time + 4; else if (h.source !== 'impact') p.mess = 0;
+    if (!h.foe && (h.source === 'bullet' || h.source === 'fire' || h.gun) && p.hitAt !== this.time) { p.hitAt = this.time; p.up = !!h.air; }
+    const plate = p.bot?.d.plate, soft = plate && isFungus(d.id), raw = h.damage; if (h.far && plate && !soft) h.damage = this.scorch(p, raw); // before onHit: it may be flattened in there
+    if (plate && h.aim) { const a = h.aim, open = (z?: Zone) => !!z?.alive && !!z.def.weak && !z.shut, held = !a.hose || (p.zones.some((z) => open(z) && this.aimed(z, a)) && this.held(p.bot!)) /* any round of his keeps that clock going: a hose shakes too much for each to find the spot */, z = h.part ? p.parts[h.part] : undefined; if (open(z) && !(held && this.aimed(z!, a))) h.part = undefined; }
     if (d.onHit?.(p, h, this) || !p.alive) return true;
     if (p.zones.length) {
       const z = h.part ? p.parts[h.part] : undefined; if (z?.alive) { if (z.shut && h.source !== 'script') { if (h.source === 'bullet') this.hooks.armor(p); return false; } if (z.def.weak && !h.foe) { h.weak = true; this.hooks.weak?.(p, z.def, false); } if (z.def.armor && h.damage < z.def.armor && h.source !== 'script') { if (h.source === 'bullet') this.hooks.armor(p); return false; } const n = h.damage; h.damage *= z.def.mult ?? 1; this.chip(p, z, n, h); if (h.damage <= 0) { this._mech?.pain(p, 0); return true; } }
-      else if (h.source === 'blast') { _v.set(0, 0, 1).applyQuaternion(p.quat); const ahead = _v.x * (h.point.x - p.pos.x) + _v.z * (h.point.z - p.pos.z) > 0; const n = h.damage; for (const q of p.zones) if (q.alive && !q.shut) { if (q.def.cover && ahead) h.damage *= 1 - q.def.cover; this.chip(p, q, n * 0.55, h); } }
+      else if (h.source === 'blast') { _v.set(0, 0, 1).applyQuaternion(p.quat); const ahead = _v.x * (h.point.x - p.pos.x) + _v.z * (h.point.z - p.pos.z) > 0; const n = h.far && plate && !soft ? raw : h.damage; for (const q of p.zones) if (q.alive && !q.shut) { if (q.def.cover && ahead) h.damage *= 1 - q.def.cover; this.chip(p, q, n * 0.55, h); } }
       if (!p.alive) return true;
     }
     if (d.armor && h.damage < d.armor && h.source !== 'script') { if (h.source === 'bullet') this.hooks.armor(p); return false; }
-    p.hp -= h.damage; if (p.bot) this.mech.pain(p, h.damage);
+    let clang = false, hosed = false;
+    if (plate) {
+      if (h.far && soft) h.damage = this.scorch(p, h.damage);
+      else if (!h.weak && !h.foe && (!h.shell || (h.aim && !soft)) && !h.plain && (h.source === 'bullet' || h.source === 'fire')) {
+        const b = p.bot!, [hit, rate] = plate, want = soft ? h.damage /* soaked up already, once is enough */ : dent(h.damage, hit); b.room = Math.min(hit, b.room + (this.time - b.roomT) * rate); b.roomT = this.time;
+        h.damage = Math.min(b.room, want); b.room -= h.damage; if (h.aim?.hose) { b.give = Math.max(0.05, h.damage / raw); hosed = true; } clang = h.source === 'bullet' && h.damage < want * CLANG;
+      }
+    }
+    p.hp -= h.damage; if (p.bot) this.mech.pain(p, h.damage * (hosed ? HOSED : 1));
     if (p.hp <= 0) { this.destroy(p, h); return true; }
+    if (clang) { this.hooks.armor(p); return false; }
     if (d.burns && (h.incendiary || h.source === 'fire' || p.hp < d.hp * 0.45)) this.ignite(p);
     return true;
+  }
+  private held(b: Bot) { if (this.time - b.eyedT > LAPSE) b.eyed = this.time; b.eyedT = this.time; return this.time - b.eyed >= HOLD; }
+  /** What a far-off blast of his still does to something plated. */
+  private scorch(p: PropImpl, n: number) { const b = p.bot!, most = Math.max(p.def.hp * FAR, isFungus(p.def.id) ? SHELL : 0); b.soot = Math.max(0, b.soot - ((this.time - b.sootT) * most) / FAR_REFILL); b.sootT = this.time; n = Math.min(n, most - b.soot); b.soot += n; return n; }
+  /** Was he pointing at it, or as good as? */
+  private aimed(z: Zone, a: NonNullable<HitInfo['aim']>) {
+    for (const { col, spec } of z.cols) {
+      let c: { x: number; y: number; z: number } = col.translation(), t = 0, gap = 0; // nearest point of the line to the nearest point of the shape, twice round is plenty
+      for (let k = 0; k < 3; k++) { t = Math.max(0, (c.x - a.from.x) * a.dir.x + (c.y - a.from.y) * a.dir.y + (c.z - a.from.z) * a.dir.z); _v.copy(a.from).addScaledVector(a.dir, t); const q = col.projectPoint(_v, true); if (!q) return true; if (q.isInside) return true; c = q.point; gap = _v.distanceTo(_v2.set(c.x, c.y, c.z)); }
+      if (gap <= Math.max(t * NEAR_ENOUGH, CLOSE, ROOMY * (spec.k === 'box' ? Math.min(...spec.half) : spec.r))) return true;
+    }
+    return false;
+  }
+  /** Off the ground, and not because he has just shot it: throwing things in the air with one bullet and hitting them with the next is no trick. Ask before the shot shoves it. Saws do not count, they live up there. */
+  airborne(p: PropImpl) {
+    if (p.hitAt === this.time) return p.up; const b = p.bot, late = this.time - p.hitAt > 0.4;
+    return b ? p.state.leap > 0 || (late && !b.grounded && b.d.fly === undefined && b.sink < 0.05) : late && !p.def.fixed && p.def.hang === undefined && Math.abs(p.body.linvel().y) > 1.5;
   }
   /** Damage to one hit zone. */
   private chip(p: PropImpl, z: Zone, n: number, h: HitInfo) {
@@ -318,8 +356,9 @@ export class World implements LevelBuilder {
       this.after(0.015 + d / 55 + rand(0.03), () => {
         if (!q.alive) return;
         const dir = q.center.clone().sub(p); dir.y += 0.35 * o.radius * 0.3; dir.normalize();
+        const far = o.core !== undefined && !!q.bot?.d.plate && d >= o.radius * o.core; if (far && !o.core) return; // splinters
         if (!q.def.fixed) this.push(q, dir.clone().multiplyScalar(o.force * f * clamp(Math.sqrt(10 / Math.max(0.1, q.mass)), 0.06, 1.5) * q.mass));
-        this.damage(q, { damage: o.damage * f, source: 'blast', point: p, dir, impulse: 0, incendiary: o.style === 'fuel' || o.style === 'nuke', foe: !!o.hurt && !q.bot, gun: o.gun });
+        this.damage(q, { damage: o.damage * f, source: 'blast', point: p, dir, impulse: 0, incendiary: o.style === 'fuel' || o.style === 'nuke', foe: !!o.hurt && !q.bot, gun: o.gun, far });
       });
     }
     for (const d of this.debrisList) {

@@ -1,4 +1,5 @@
 import { PRICES, WEAPON_IDS, type PartId } from '../core/catalog';
+import { kilos, loadOf } from '../core/heft';
 import { costOf, sizeOf, type Need } from '../core/shop';
 import type { FinishId, GunBuild, GunNode, PartDef, PartKind, SocketDef } from '../core/types';
 import { allParts, getPart } from '../guns';
@@ -13,8 +14,8 @@ export const TABS: [PartKind, string][] = [['weapon', 'Guns'], ['mount', 'Mounts
 const pct = (m: number) => `${m > 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
 
 function chips(d: PartDef, s: Smith) {
-  const c = el('div', 'gs-chips'), add = (t: string, cls = '') => c.append(el('span', cls, t)), w = d.weapon, m = d.mods, rails = d.sockets.filter((s) => s.type === 'rail').length;
-  if (w) { add(w.pellets > 1 ? `${Math.round(w.damage)}×${w.pellets} damage` : `${Math.round(w.damage + (w.splash?.damage ?? 0)).toLocaleString('en-US')} damage`); add(`${Math.round(w.rpm).toLocaleString('en-US')} rpm`); if (w.splash) add('Explosive', 'w'); if (w.incendiary || w.projectile === 'flame') add('Incendiary', 'w'); if (rails) add(rails === 1 ? '1 rail' : `${rails} rails`, 'g'); }
+  const c = el('div', 'gs-chips'), add = (t: string, cls = '') => c.append(el('span', cls, t)), w = d.weapon, m = d.mods, rails = d.sockets.filter((s) => s.type === 'rail').length, kg = kilos([d.weight]);
+  if (w) { add(w.pellets > 1 ? `${Math.round(w.damage)}×${w.pellets} damage` : `${Math.round(w.damage + (w.splash?.damage ?? 0)).toLocaleString('en-US')} damage`); add(`${Math.round(w.rpm).toLocaleString('en-US')} rpm`); if (kg >= 1) add(`${Math.round(kg)} kg`, loadOf(kg) ? 'r' : ''); if (w.splash) add('Explosive', 'w'); if (w.incendiary || w.projectile === 'flame') add('Incendiary', 'w'); if (rails) add(rails === 1 ? '1 rail' : `${rails} rails`, 'g'); }
   if (d.kind === 'mount') add(rails === 1 ? '1 raised rail' : `Turns 1 rail into ${rails}`, 'g');
   if (m) {
     const r = (v: number | undefined, name: string, lowGood: boolean) => { if (v && Math.abs(v - 1) > 0.015) add(`${name} ${pct(v)}`, v < 1 === lowGood ? 'g' : 'r'); };
