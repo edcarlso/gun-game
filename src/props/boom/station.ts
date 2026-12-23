@@ -3,6 +3,7 @@ import type { ColliderSpec, Prop, PropDef } from '../../core/types';
 import type { Surf } from '../../core/sculpt';
 import { rand } from '../../core/math';
 import { bolts, boom, every, hull, puff, sc, smoulder, strut, toLocal, toss, v3, wheel, world } from './kit';
+import { dim } from '../steel';
 import { shatterGlass } from './cars';
 
 const dark: Surf = ['polymer', '#1d1e22'], chrome: Surf = ['chrome', '#dfe4e8'], black: Surf = ['matte', '#121214'], red: Surf = ['paint', '#e3230f'], cream: Surf = ['paint', '#fff2d6'], steel: Surf = ['steel', '#a9afb6'];
@@ -142,7 +143,7 @@ const gasSign: PropDef = {
     while (LET.some((_, i) => p.object?.getObjectByName(`letter${i}`))) dropLetter(p, w, true);
     const f = v3(h.dir.x, 0, h.dir.z); if (f.lengthSq() < 0.01) f.set(rand(-1, 1), 0, rand(-1, 1)); f.normalize();
     // topple about the feet: matching spin and drift so it reads as a fall, not a throw
-    toss(p, w, 'gas-panel', () => signPanel(false).build(), { vel: f.clone().multiplyScalar(3.2).setY(0.5), spinV: v3(f.z * 0.55, 0, -f.x * 0.55), life: 12, mass: 400 });
+    toss(p, w, p.state.paid ? 'gas-panel-off' : 'gas-panel', () => (p.state.paid ? dim(signPanel(false).build()) : signPanel(false).build()), { vel: f.clone().multiplyScalar(3.2).setY(0.5), spinV: v3(f.z * 0.55, 0, -f.x * 0.55), life: 12, mass: 400 });
     for (const x of [-1.18, 1.18]) toss(p, w, 'gas-post', () => sc().rbox(cream, 0.2, 4.4, 0.24, 0.03, { p: [0, 2.4, 0] }).build(), { at: [x, 0, 0], vel: f.clone().multiplyScalar(1.6).add(v3(rand(-1, 1), 1, rand(-1, 1))), spinV: v3(f.z * 0.7, rand(-1, 1), -f.x * 0.7), life: 11, mass: 90 });
     const top = world(p, 0, 5.8, 0); w.fx.explosion(top, 'electric', 3); w.audio.play('zap', { pos: top, gain: 1.2 }); w.audio.play('break_metal', { pos: top, pitch: 0.6 });
     w.fx.shatter({ center: top, size: v3(2.8, 1.9, 0.3), quat: p.quat.clone(), material: 'glass', colors: [0xffffff, 0x0d1420, 0xff4a2a], count: 24, power: 1 });

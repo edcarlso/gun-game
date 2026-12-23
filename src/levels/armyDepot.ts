@@ -88,7 +88,7 @@ export const armyDepot: LevelDef = {
     // ── bunker with the dish on top ──
     const k = st.at(0, 0, -30);
     k.art((s) => { s.profile(CONC, [[4, 0], [3, 3.4], [-3, 3.4], [-4, 0]], 13); s.box(CONC2, 13.6, 0.5, 6.8, { p: [0, 3.65, 0] }); s.box(BLK, 8, 0.6, 0.3, { p: [0, 2.35, 3.25] }); s.box(CONC2, 8.6, 0.2, 0.5, { p: [0, 2.75, 3.4] }); s.box(['paint', '#59633f'], 1.8, 2, 0.4, { p: [4.8, 1, 3.55] }); for (let i = 0; i < 9; i++) s.box(i % 2 ? YEL : BLK, 13.6 / 9, 0.3, 0.05, { p: [(i - 4) * (13.6 / 9), 3.65, 3.42] }); });
-    k.solid(13.6, 3.9, 6.6, 0, 0, 0).sign('NOTHING TO SEE HERE', 6.4, 0.7, -1.2, 1.35, 3.64, { bg: 'transparent', fg: '#4a5238' });
+    k.solid(13.6, 3.9, 6.6, 0, 0, 0).sign('NOTHING TO SEE HERE', 6.4, 0.7, -1.2, 1.35, 3.64, { dull: true, bg: 'transparent', fg: '#4a5238' });
     k.put('radar_dish', -2.6, 3.905, 0, { ry: 0.3 }); k.put('missile', 3.4, 3.905, 0, { ry: 1.2 });
     for (const sd of [-1, 1]) sandbags(st.at(sd * 4.2, 0, -25.4), 3.6, 3);
 

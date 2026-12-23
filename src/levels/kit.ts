@@ -141,7 +141,11 @@ export class Frame {
     if (o.mat !== false) this.solid(w, h, d, x, y, z, o.mat ?? 'concrete', o.ry ?? 0);
     return this;
   }
-  sign(text: string, w: number, h: number, x: number, y: number, z: number, style: SignStyle = {}, glow = false, ry = 0) {
+  /** This is sheet metal, it faces local +Z (turned by ry), and it plays when shot. */
+  plate(w: number, h: number, x: number, y: number, z: number, ry = 0) { const a = this.ry + ry, p = this.w(x, y, z); this.st.b.chime({ k: 'box', half: [w / 2, h / 2, 0.02], p: [p[0] - Math.sin(a) * 0.008, p[1], p[2] - Math.cos(a) * 0.008], ry: a }); return this; }
+  /** Signs are metal unless they say `dull`: wood, cloth, paper, or paint on something. */
+  sign(text: string, w: number, h: number, x: number, y: number, z: number, style: SignStyle & { dull?: boolean } = {}, glow = false, ry = 0) {
+    if (!style.dull) this.plate(w, h, x, y, z, ry);
     return this.art((s) => s.sign(text, w, h, style, { p: [x, y, z], r: [0, ry, 0] }, glow), false);
   }
   /** Spawn a prop resting on local height y (hanging props: y is the ceiling anchor). */

@@ -529,6 +529,8 @@ export interface LevelBuilder extends WorldApi {
   /** Which act this is being built for. Act three wants none of act one's or two's set pieces. */ readonly act: Act;
   /** Indestructible scenery with colliders in world space. */
   statics(o: THREE.Object3D, colliders: ColliderSpec[], material?: MaterialKind): void;
+  /** A metal sign of the scenery's own: a thin box where its face is. Nobody walks into it and nothing breaks it, but every bullet gets a note out of it. */
+  chime(c: Extract<ColliderSpec, { k: 'box' }>): void;
   /** Shorthand: solid box, base-centred at p. */
   block(surf: Surf, w: number, h: number, d: number, p: V3, ry?: number, material?: MaterialKind): void;
   ground(size: number, surf: Surf, material?: MaterialKind, draw?: (g: CanvasRenderingContext2D, px: number) => void): void;

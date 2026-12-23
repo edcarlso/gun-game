@@ -129,6 +129,7 @@ export function gongFrame(f: Frame, w: number, bar: number, plates: readonly num
   });
   for (const x of [-w / 2, w / 2]) f.solid(0.08, bar, bar * 0.28, x, 0, 0, 'metal'); f.solid(w, 0.06, 0.06, 0, bar - 0.03, 0, 'metal');
   plates.forEach((v, i) => f.put('target_steel', (i - (plates.length - 1) / 2) * (w / plates.length), bar - propBounds('target_steel', v).size.y, 0, { v }));
+  if (name) f.plate(w * 0.83, 0.32, 0, bar + 0.32, 0.014);
 }
 /** Six small plates on a rail. Each drops to one good hit; all six quickly pays extra. */
 export function plateRack(f: Frame, y = 1.34) {

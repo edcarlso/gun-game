@@ -21,7 +21,7 @@ function shed(st: Stage) {
     s.torus(['steel', '#cfd3d6'], 0.12, 0.02, { p: [0, 2.72, d / 2 + 0.05], r: [0, 0, Math.PI] }, Math.PI, 10);
   });
   f.solid(w, h, d, 0, 0, 0, 'wood');
-  f.sign('MAN CAVE\n(NO GNOMES)', 1.05, 0.42, 1.3, 1.75, d / 2 + 0.06, { bg: '#f4e3b8', fg: '#5a2018', border: '#5a2018' });
+  f.sign('MAN CAVE\n(NO GNOMES)', 1.05, 0.42, 1.3, 1.75, d / 2 + 0.06, { dull: true, bg: '#f4e3b8', fg: '#5a2018', border: '#5a2018' });
 }
 
 function picnicTable(st: Stage, x: number, z: number, ry: number) {

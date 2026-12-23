@@ -1,5 +1,5 @@
 /**
- * What the steel plays: one note a hit, at whatever pace he shoots, so only melodies whose pitches alone give them away. All of them old enough to belong to nobody.
+ * What the steel plays, and every metal sign: one note a hit, at whatever pace he shoots, so only melodies whose pitches alone give them away. All of them old enough to belong to nobody.
  * Never named on screen: he is to notice by himself. Ten notes at most, that is one magazine of the .22, and each stops where a phrase does.
  * Written in C (or A minor, or C minor) where that is easy to read; only the steps count, the plate decides how high. A wrong note kills the joke: tests/steel.mjs has every one typed out again.
  */
@@ -9,7 +9,7 @@ const STEP: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11
 const midi = (s: string) => { const m = /^([a-g])([#b]?)(\d)$/.exec(s)!; return 12 * (+m[3]! + 1) + STEP[m[1]!]! + (m[2] === '#' ? 1 : m[2] ? -1 : 0); };
 const T = (score: string): Tune => { const n = score.split(' ').map(midi), low = Math.min(...n); return n.map((x) => x - low); };
 
-/** For a plate on its own. */
+/** For a plate or a sign on its own. */
 export const TUNES: readonly Tune[] = [
   T('e4 e4 f4 g4 g4 f4 e4 d4 c4 c4'), // Ode to Joy: Beethoven, 1824
   T('c4 c4 g4 g4 a4 a4 g4'), // Twinkle, Twinkle: 1761
@@ -58,7 +58,7 @@ export function deal(from: readonly Tune[], about: ReadonlySet<Tune>): Tune {
 /** One tune on its way through one target, or through several that share it. It does not wait. */
 export class Song {
   /** Notes played in this go. */ i = 0; /** How far he got last time. */ last = 0; /** Game time of the last hit, note or no note. */ at = -9; /** When the last note sounds. */ private on = -9;
-  readonly tune: Tune; constructor(tune: Tune) { this.tune = tune; }
+  readonly tune: Tune; constructor(tune: Tune, /** What was playing here just now. */ after?: Song) { this.tune = tune; if (after) { this.at = after.at; this.on = after.on; } }
   get done() { return this.i >= this.tune.length; }
   /** True once, when he has let it go: back to the beginning. */
   lapse(now: number) { if (!this.i || now - this.at <= WINDOW) return false; this.last = this.i; this.i = 0; return true; }

@@ -80,7 +80,7 @@ export const everythingStore: LevelDef = {
     n.solidCyl(3, 0.2, 0, 0, 0).solidCyl(2.4, 0.2, 0, 0.2, 0).solidCyl(0.95, 0.755, 0, 0.4, 0, 'metal').solid(2.12, 0.06, 2.12, 0, 2.89, 0, 'metal'); 
     finale(st, n, n.put('mini_nuke', 0, 1.155, 0, { ry: Math.PI / 2 }));
     for (let i = 0; i < 4; i++) { const g = n.at(0, 0.4, 0, (i * Math.PI) / 2); g.put('glass_pane', -0.5, 0.01, 1.02, { v: 0 }); g.put('glass_pane', 0.5, 0.01, 1.02, { v: 0 }); }
-    n.sign('MINI NUKE   $9.99', 2.3, 0.44, 0, 3.24, 1.1, { bg: '#ffc81f', fg: '#2b2735', border: '#2b2735' }); n.sign('DISPLAY MODEL\nFULLY FUNCTIONAL', 1.5, 0.46, 0, 0.72, 1.16, { bg: '#f6f1e8', fg: '#e8283c' });
+    n.sign('MINI NUKE   $9.99', 2.3, 0.44, 0, 3.24, 1.1, { bg: '#ffc81f', fg: '#2b2735', border: '#2b2735' }); n.sign('DISPLAY MODEL\nFULLY FUNCTIONAL', 1.5, 0.46, 0, 0.72, 1.16, { dull: true, bg: '#f6f1e8', fg: '#e8283c' });
     for (const [x, z] of [[-3.6, 3.6], [3.6, 3.6], [-3.6, -3.6], [3.6, -3.6]] as const) n.put('balloon', x, 0, z, { v: x > 0 ? 1 : 0 });
     // aisle-end promotions, funnelling the eye to the bomb
     for (const sd of [-1, 1]) { const g = st.at(sd * 3.1, 0, 10.6); g.box(YEL, 1.5, 0.5, 0.7, 0, 0, 0, { mat: 'metal' }); g.sign(sd < 0 ? 'BUY 1 BREAK 1' : 'ALL MUST GO', 1.4, 0.34, 0, 0.25, 0.36, { bg: '#e8283c', fg: '#fff' }); if (sd < 0) for (const q of [-0.12, 0.12]) g.ziggurat('can', q > 0 ? 11 : 13, 0, 0.5, q, { vs: [0, 1, 2], max: 4 }); else for (const q of [-0.1, 0.1]) g.ziggurat('paint_can', 7, 0, 0.5, q, { vs: [0, 1, 2] }); }
@@ -93,7 +93,7 @@ export const everythingStore: LevelDef = {
         const y = 0.3 + l * 0.24, W = dx * n + 0.06, D = dz * n + 0.06; w.box(['wood', l % 2 ? '#8c5a36' : '#b5793f'], W, l ? 0.24 : 0.3, D, 0, l ? y - 0.24 : 0, 0, { mat: 'wood' });
         for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (n === 2 || i === 0 || j === 0 || i === n - 1 || j === n - 1) w.put('watermelon', (i - (n - 1) / 2) * dx, y, (j - (n - 1) / 2) * dz, { v: (i + j) % 2 });
       });
-      w.sign('MELONS', 1.5, 0.28, 0, 0.15, dz * 3 + 0.04, { bg: '#5fa83a', fg: '#fff' });
+      w.sign('MELONS', 1.5, 0.28, 0, 0.15, dz * 3 + 0.04, { dull: true, bg: '#5fa83a', fg: '#fff' });
     }
     for (let r = 0; r < 2; r++) { const g = st.at(-15.2, 0, 12.6 - r * 3.4); g.art((s) => { s.box(['wood', '#b5793f'], 4.4, 0.4, 1.5, { p: [0, 0.2, 0] }); s.box(['wood', '#c98d4e'], 4.4, 0.8, 0.75, { p: [0, 0.4, -0.37] }); }).solid(4.4, 0.4, 1.5, 0, 0, 0, 'wood').solid(4.4, 0.8, 0.75, 0, 0, -0.37, 'wood'); g.fill([['fruit_crate', 0], ['fruit_crate', 1]], 4.3, 0.4, 0.38, { depth: 0.72, max: 6 }); g.fill([['fruit_crate', 1], ['fruit_crate', 0]], 4.3, 0.8, -0.37, { depth: 0.72, max: 6 }); }
     const food: Item[][] = [[['can', 0], ['can', 1], ['can', 2]], [['jar', 0], ['jar', 1]], [['bottle_wine', 0], ['bottle_beer', 0], ['bottle_wine', 1], ['bottle_beer', 1]], [['jug_glass'], ['can', 0]]];
@@ -145,8 +145,8 @@ export const everythingStore: LevelDef = {
     const tub = (x: number, z: number, r: number) => { const g = st.at(x, 0.014, z, r); g.art((s) => { s.rbox(['ceramic', '#ffffff'], 1.7, 0.42, 0.8, 0.18, { p: [0, 0.36, 0] }, 3); s.torus(['ceramic', '#ffffff'], 0.4, 0.05, { p: [0, 0.58, 0], r: [Math.PI / 2, 0, 0], s: [2.05, 1, 1] }, 6.3, 26); s.cyl(['ceramic', '#8fdcf0'], 0.38, 0.38, 0.02, { p: [0, 0.572, 0], s: [2.05, 1, 1] }, 'y', 24); for (const a of [-0.6, 0.6]) for (const c of [-0.25, 0.25]) s.sphere(['gold', '#e5b84a'], 0.08, { p: [a, 0.08, c] }, 8); s.pipe(['gold', '#e5b84a'], [[0.95, 0, 0], [0.95, 0.9, 0], [0.75, 0.95, 0], [0.7, 0.8, 0]], 0.025, 10, 6); s.sphere(['polymer', '#ffd21f'], 0.13, { p: [-0.2, 0.64, 0.05], s: [1.2, 0.8, 1] }, 10); s.sphere(['polymer', '#ffd21f'], 0.08, { p: [-0.31, 0.78, 0.05] }, 10); s.cone(['polymer', '#ff7a1f'], 0.035, 0.07, { p: [-0.41, 0.77, 0.05], r: [0, 0, 1.57] }, 'y', 6); }).solid(1.7, 0.6, 0.8, 0, 0, 0, 'ceramic'); }; tub(10.4, -1.4, 0.2); tub(13.2, -1.1, -0.15);
     // posters: four textures, twenty walls
     ([['SALE', '#e8283c', '#ffffff'], ['NO\nREFUNDS', '#ffc81f', '#2b2735'], ['50% OFF\nGRAVITY', '#2450d8', '#ffffff'], ['BIGGER\nIS BETTER', '#2b2735', '#ff5ac0']] as const).forEach(([t, bg, fg], i) => {
-      for (const [q, sd] of [[0, -1], [1, 1], [2, -1], [3, 1], [0, 1], [2, 1]] as const) { const z = 15.5 - ((q * 4 + i) * 3.6 + (sd > 0 ? 1.8 : 0)); if (z > ZB + 2) st.at(sd * (X - 0.07), 0, z, sd * -Math.PI / 2).sign(t, 2.3, 1.7, 0, 6.7, 0, { bg, fg, border: fg }); }
-      f.sign(t, 2.3, 1.7, (i < 2 ? -1 : 1) * (13 + (i % 2) * 7), 6.7, ZB + 0.07, { bg, fg, border: fg });
+      for (const [q, sd] of [[0, -1], [1, 1], [2, -1], [3, 1], [0, 1], [2, 1]] as const) { const z = 15.5 - ((q * 4 + i) * 3.6 + (sd > 0 ? 1.8 : 0)); if (z > ZB + 2) st.at(sd * (X - 0.07), 0, z, sd * -Math.PI / 2).sign(t, 2.3, 1.7, 0, 6.7, 0, { dull: true, bg, fg, border: fg }); }
+      f.sign(t, 2.3, 1.7, (i < 2 ? -1 : 1) * (13 + (i % 2) * 7), 6.7, ZB + 0.07, { dull: true, bg, fg, border: fg });
     });
 
     // ── checkouts either side of spawn ──

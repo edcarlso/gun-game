@@ -57,9 +57,9 @@ export const chinaShop: LevelDef = {
     f.art((s) => { s.box(['wood', '#5b2f22'], X * 2, 1.9, 0.24, { p: [0, H - 0.95, Z1 + 0.06] }); s.box(['wood', '#5b2f22'], X * 2, 0.32, 0.3, { p: [0, 0.16, Z1 + 0.06] }); for (const x of [-9, -6.95, -4.85, -2.75, -0.7, 0.7, 2.75, 4.85, 6.95, 9]) s.box(['wood', '#7a4230'], 0.1, H, 0.2, { p: [x, H / 2, Z1 + 0.06] }); });
     f.solid(X * 2, 1.9, 0.24, 0, H - 1.9, Z1 + 0.06, 'wood'); f.solid(8.3, 0.32, 0.3, -4.85, 0, Z1 + 0.06, 'wood'); f.solid(8.3, 0.32, 0.3, 4.85, 0, Z1 + 0.06, 'wood');
     for (const x of [-5.9, -3.8, -1.72, 1.72, 3.8, 5.9]) f.put('glass_pane', x, 0.325, Z1 + 0.06, { v: 1 });
-    f.sign("YOU BREAK IT\nYOU BUY IT", 2.6, 0.9, 0, 3.5, Z1 - 0.08, { bg: '#6b1524', fg: '#ffe9b0', border: '#e0b04c' }, false, Math.PI);
+    f.sign("YOU BREAK IT\nYOU BUY IT", 2.6, 0.9, 0, 3.5, Z1 - 0.08, { dull: true, bg: '#6b1524', fg: '#ffe9b0', border: '#e0b04c' }, false, Math.PI);
     f.art((s) => { s.box(['matte', '#b9b2a4'], 44, 0.1, 4, { p: [0, -0.04, Z1 + 2.2] }); s.box(['matte', '#4a4a50'], 44, 0.1, 9, { p: [0, -0.09, Z1 + 8.6] }); for (let i = 0; i < 6; i++) { const x = -17.5 + i * 7, c = ['#c96f4a', '#d9b06a', '#7f9fb0', '#c98a8a', '#a3b07a', '#d8c49c'][i]!; s.box(['matte', c], 6.9, 8 + (i % 3), 1, { p: [x, 4 + (i % 3) / 2, Z1 + 14.5] }); for (const k of [-2, 0, 2]) for (const y of [3.6, 6]) s.box(['ceramic', '#4d6476'], 1, 1.5, 0.1, { p: [x + k, y, Z1 + 13.97] }); s.box(['matte', '#f1e4c8'], 6, 0.5, 0.6, { p: [x, 2.5, Z1 + 13.8] }); } }, false);
-    f.sign("BIG AL'S\nBULL RENTAL", 3.2, 1.1, 0, 3.3, Z1 + 13.4, { bg: '#26364a', fg: '#ffd76a' }, false, Math.PI);
+    f.sign("BIG AL'S\nBULL RENTAL", 3.2, 1.1, 0, 3.3, Z1 + 13.4, { dull: true, bg: '#26364a', fg: '#ffd76a' }, false, Math.PI);
 
     // ── centre aisle: tea for one, then the bull ──
     rug(st.at(0, 0, 1.2), 2.7, 14.6, '#7c1f2f', '#a8324a', '#e0b04c');
@@ -92,7 +92,7 @@ export const chinaShop: LevelDef = {
       s.box(GOLD, 0.5, 0.22, 0.42, { p: [2.4, 1.16, -0.05] }); s.box(GOLD, 0.44, 0.34, 0.2, { p: [2.4, 1.42, -0.12] }); s.box(['matte', '#f7f3ea'], 0.3, 0.1, 0.02, { p: [2.4, 1.5, -0.01] }); for (let i = 0; i < 12; i++) s.cyl(['ceramic', '#f7f3ea'], 0.022, 0.022, 0.03, { p: [2.25 + (i % 4) * 0.1, 1.28 - Math.floor(i / 4) * 0.0, 0.06 + Math.floor(i / 4) * 0.045] }, 'y', 8);
     }).solid(6.7, 1.05, 1, 0, 0, 0, 'wood').solid(0.5, 0.55, 0.42, 2.4, 1.05, -0.05, 'metal');
     k.row([['lucky_cat', 0], ['lucky_cat', 1]], 7, -2.8, 1.5, 1.05, 0.05); k.put('vase_small', 2.95, 1.05, 0.1, { v: 2 });
-    k.sign('YOU BREAK IT', 5.6, 0.95, 0, 3.25, -2.66, { bg: '#6b1524', fg: '#ffe9b0', border: '#e0b04c' }); k.sign('YOU BUY IT', 4.4, 0.72, 0, 2.35, -2.66, { bg: '#6b1524', fg: '#ffe9b0', border: '#e0b04c' });
+    k.sign('YOU BREAK IT', 5.6, 0.95, 0, 3.25, -2.66, { dull: true, bg: '#6b1524', fg: '#ffe9b0', border: '#e0b04c' }); k.sign('YOU BUY IT', 4.4, 0.72, 0, 2.35, -2.66, { dull: true, bg: '#6b1524', fg: '#ffe9b0', border: '#e0b04c' });
     for (const sd of [-1, 1]) { plinth(st.at(sd * 4.6, 0, -10.6), 0.9, 0.7); f.put('vase_giant', sd * 4.6, 0.7, -10.6, { v: sd > 0 ? 1 : 0 }); plinth(st.at(sd * 6.5, 0, -11.4), 0.7, 1.05); f.put('vase_ming', sd * 6.5, 1.05, -11.4, { v: sd > 0 ? 0 : 1 }); }
     for (const [x, z] of [[-1.6, -1.5], [1.6, -1.5]] as const) k.at(x, 0, z).put('china_cabinet', 0, 0, -0.55);
 

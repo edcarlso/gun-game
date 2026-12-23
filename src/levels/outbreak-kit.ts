@@ -8,6 +8,7 @@ import { AMBER_GLOW, BARK, FLESH, FLESH2, GILL, GILL_GLOW, MOSS, SPOT, stalk } f
 import { clamp } from '../core/math';
 import { Site } from './invasion-kit';
 
+type Plate = Parameters<LevelBuilder['chime']>[0];
 /** Scenery for act three. Everything from one Growth ends up in two meshes (plus one for the motes, and one per later()), so mix freely and count triangles: a giant is about 500 (300 beyond the fence), a cluster 50 a head, a shelf 350, a patch of veins 200. */
 export const SKIN = { rust: ['paint', '#d9572c'], ochre: ['paint', '#e0a02e'], violet: ['paint', '#8a4fd0'], rose: ['paint', '#c8447f'], cream: ['matte', '#e3d3a4'], moss: ['matte', '#8f9e3f'], china: ['ceramic', '#f6f1e6'], olive: ['matte', '#7c8a4e'], fiesta: ['paint', '#ff4d8d'], teal: ['paint', '#2fa898'] } satisfies Record<string, Surf>;
 export type Skin = keyof typeof SKIN;
@@ -71,12 +72,12 @@ export class Growth extends Site {
       fragmentShader: 'uniform vec3 uC; varying float vA; void main(){ float r=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(uC*1.4,vA*pow(max(0.,1.-r),1.6)*.8);\n#include <colorspace_fragment>\n}' }), o = new THREE.Points(g, m); o.frustumCulled = false; o.renderOrder = 5; this.b.statics(o, []); this.b.tick((dt) => { u.uT.value += dt; }); return this;
   }
   // ── what is not there yet ──
-  private waits: { g: THREE.Group; when: number; delay: number; t: number; size: number; x: number; y: number; z: number }[] = [];
+  private waits: { g: THREE.Group; when: number; delay: number; t: number; size: number; x: number; y: number; z: number; plates: Plate[] }[] = [];
   /**
    * Something that comes up while he is watching: `f` draws round its own 0, 0, and it all grows out of the ground at x, z some `delay` after wake(when). One draw call each, nothing solid in it (he may be standing there).
    * `size` is for the noise: 1 a big one, 0 silent and straight up (for a whole patch of small things drawn round 0, 0 of the level). */
   later(x: number, z: number, f: (s: Growth) => void, o: { when?: number; delay?: number; y?: number; size?: number } = {}) {
-    const g = new THREE.Group(), b = this.b, s = new Growth(Object.create(b, { statics: { value: (m: THREE.Object3D) => { g.add(m); } } }) as LevelBuilder, 1 + Math.floor(this.r(1, 1e5))); s.skins = this.skins; f(s); s.done(); g.position.set(x, o.y ?? 0, z); g.visible = false; b.statics(g, []); this.waits.push({ g, when: o.when ?? 0, delay: o.delay ?? 0, t: NaN, size: o.size ?? 0.5, x, y: o.y ?? 0, z }); return this;
+    const g = new THREE.Group(), b = this.b, plates: Plate[] = [], s = new Growth(Object.create(b, { statics: { value: (m: THREE.Object3D) => { g.add(m); } }, chime: { value: (c: Plate) => { plates.push(c); } } }) as LevelBuilder, 1 + Math.floor(this.r(1, 1e5))); s.skins = this.skins; f(s); s.done(); g.position.set(x, o.y ?? 0, z); g.visible = false; b.statics(g, []); this.waits.push({ g, when: o.when ?? 0, delay: o.delay ?? 0, t: NaN, size: o.size ?? 0.5, x, y: o.y ?? 0, z, plates }); return this;
   }
   /** Up it comes. `now` for a wave that was won before he got here (a checkpoint): no show. */
   wake(when = 0, now = false) { for (const q of this.waits) if (q.when === when && Number.isNaN(q.t)) q.t = now ? 9 : -q.delay; }
@@ -84,7 +85,7 @@ export class Growth extends Site {
     const { b } = this, at = new THREE.Vector3(); for (const q of this.waits) {
       if (Number.isNaN(q.t) || q.t > 90) continue; const was = q.t; q.t += dt; if (q.t < 0) continue; const len = 0.7 + q.size * 0.7;
       if (was < 0 && q.size) { at.set(q.x, q.y + 0.2, q.z); const far = at.distanceTo(b.playerPos); b.fx.burst(at, 'soil', 10 + Math.round(q.size * 26), 0.8 + q.size * 1.6); b.fx.burst(at, 'spores', 10 + Math.round(q.size * 20), 1 + q.size); b.audio.play('fun_out', { pos: at.clone(), gain: 0.35 + q.size * 0.6, pitch: 1.1 - q.size * 0.5 }); b.shake(clamp((q.size * 5) / (5 + far), 0, 0.3)); }
-      const k = clamp(q.t / len), e = k >= 1 ? 1 : 1 - Math.exp(-6 * k) * Math.cos(k * 9) * (1 - k); /* out like a cork, a wobble, then as if it had always been there */ q.g.visible = true; const wide = q.size ? Math.max(0.01, 1 - (1 - e) * 1.2) : 1; q.g.scale.set(wide, Math.max(0.01, e), wide); if (k >= 1) q.t = 99;
+      const k = clamp(q.t / len), e = k >= 1 ? 1 : 1 - Math.exp(-6 * k) * Math.cos(k * 9) * (1 - k); /* out like a cork, a wobble, then as if it had always been there */ q.g.visible = true; for (const c of q.plates.splice(0)) this.b.chime({ ...c, p: [q.x + c.p![0], q.y + c.p![1], q.z + c.p![2]] }); /* no sooner is it there than it can be shot */ const wide = q.size ? Math.max(0.01, 1 - (1 - e) * 1.2) : 1; q.g.scale.set(wide, Math.max(0.01, e), wide); if (k >= 1) q.t = 99;
     }
   }
   override done() { super.done(); if (this.waits.length) this.b.tick((dt) => this.rise(dt)); }

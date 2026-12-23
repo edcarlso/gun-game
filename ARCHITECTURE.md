@@ -30,7 +30,8 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/game/fuel.ts` | `Fuel` | Liquid fire: globs in flight, puddles, what sticks to things. One per `World`, as `w.fuel` |
 | `src/fx/rope.ts` | `Rope` | Everything the flamethrower draws |
 | `src/game/game.ts` | `Game` | State machine, scoring, unlocks, implements `GameApi` |
-| `src/core/tunes.ts` | `TUNES`, `Song`, `deal`, `WINDOW` | What the steel targets play, one note a hit |
+| `src/core/tunes.ts` | `TUNES`, `Song`, `deal`, `WINDOW` | What the steel targets and every metal sign play, one note a hit |
+| `src/props/steel.ts` | `play`, `musical`, `knell` | Who gets to play it, who is paid when, and which signs are metal |
 | `src/audio/index.ts` | `createAudio()` | Synthesised sound and music. How to write a song: `src/audio/score.ts`; one per level in `src/audio/scores/` |
 | `src/fx/index.ts` | `createFx(host, view)` | Particles, explosions, decals, tracers |
 | `src/guns/builder.ts` | `buildGun(build)` | Turns a recursive `GunNode` tree into a `BuiltGun` |
@@ -78,9 +79,12 @@ What keeps an expensive gun from playing the game by itself. Cheap guns must nev
 - **Weight.** Nothing up to 8 kg, then slower walking, aiming and swapping and more climb. Pace never goes under 0.83: that is what it takes to walk out of the last boss's rings. Damage, spread and turning stay out of it.
 
 ## Steel that plays
-Every hit on a steel target is the next note of a tune (`core/tunes.ts`, rules in `props/smash/targets.ts`). Never name one on screen, and no counting either.
+Every hit on a steel target, or on anything that looks like a metal sign, is the next note of a tune (`core/tunes.ts`; the rules are `play` in `props/steel.ts`, the same for all). Never name one on screen, and no counting either.
 - A hit within `WINDOW` (1.4 s of game time) of the last is the next note, a later one the first note of the same tune. The .22 fires every 0.63 s: one miss is forgiven, a reload is not. So no tune is longer than its magazine, ten.
-- A plate is paid for and counted on the fifth hit, as before there were tunes. Then anything light (`LIGHT`) may play on: `w.encore(p, h, spent)` gives back the seconds on the clock, and a third more for the rounds (12 a plate at most, before the third) and keeps the combo. Heavy rounds, blasts and shotguns send it off as they always did; so does the next hit of somebody who never gets past three notes, or who starts again for the third time (`AGAIN`).
+- A plate is paid for and counted on the fifth hit, as before there were tunes. Then anything light (`LIGHT`) may play on: `w.encore(p, h, spent)` gives back the seconds on the clock (12 a plate at most), a third more for the rounds, never for more than the .22 needs between two (`PACE`), and keeps the combo. Only seconds since the last kill count, or a sign tapped now and then would stop the clock while he clears the shop. Heavy rounds, blasts and shotguns send it off as they always did; so does the next hit of somebody who never gets past three notes, or who starts again for the third time (`AGAIN`).
+- **Signs that break** are listed in `SIGNS` with a pitch (low for big) and a wobble. `sings` wraps the prop: paid and counted on the hit that always felled it, then it stands on one hit point while something light plays on. Lamps in it go out when it is paid for (`dim`). One that is let go of falls over by itself after `TIRED` seconds, for nothing, and `assist` leaves it alone. Big ones that take longer than a tune get another. The wobble only moves what is drawn (`lean`), so an instanced sign stays in its pool.
+- **Signs that are scenery**: `Frame.sign` and `Site.sign` call `chime`, which adds a face bullets find and nobody walks into. No money, no clock. Wood, paper, cloth and paint say `dull: true`. A sheet of metal drawn some other way: `Frame.plate`. The two sides of a sign share a tune.
+- **Notices screwed to a machine**: its id goes in `PLATED`. Only the notice plays, and the machine takes its damage as ever.
 - Hanging plates have a tune each, the rack and each tree share one between their plates. `deal` never gives neighbours the same.
 - `steel_lo` and `steel_hi` are the only sounds with an exact pitch: one take, no wobble, one note at a time (`Sound.play`). `strike(midi)` says which and how fast.
 - A new tune: public domain, known by its pitches alone in equal steps, ends where a phrase does. Type it into `tests/steel.mjs` as well.
@@ -156,6 +160,7 @@ One idea: fuel is seconds of burning, wherever it is. In the air it is a glob, o
 - `tests/flame.mjs` covers the jet, puddles, wet and lit, the tank and how much of a shop one match may take. `jet`, `floor`, `wet`, `tank` or `town` runs one part.
 - `tests/skill.mjs` covers plate, the aim rule, blasts, beats and weight. Run it after touching any `plate`: it checks how many hits a cheap gun needs and prints what hosing takes.
 - `tests/steel.mjs` covers the tunes, their pitch, the window and who gets paid when. `notes` needs no browser.
+- `tests/signs.mjs` does the same for every metal sign, and counts the notices on scenery and machines.
 - `tests/medals.mjs` covers the table of medals, what each one is judged by and what is paid. Move its inputs along with a threshold.
 - `tests/fungus.mjs rules` covers act three's campaign, saves and mechanics, `places` wins every place in it. Without an argument it does both.
 - `tests/robots.mjs` covers the invasion rules, `tests/smoke.mjs` every place in act one and five of them in act two.

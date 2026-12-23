@@ -84,7 +84,7 @@ export function signMaterial(tex: THREE.Texture, glow = false): THREE.Material {
     e[k] = glow
       ? new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: true, alphaTest: 0.05 })
       : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0, transparent: true, alphaTest: 0.05, polygonOffset: true, polygonOffsetFactor: -1 });
-    e[k]!.userData.shared = true;
+    e[k]!.userData.shared = e[k]!.userData.sign = true;
   }
   return e[k]!;
 }

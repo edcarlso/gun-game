@@ -181,6 +181,6 @@ const board: PropDef = {
   id: 'mars_sign' as never, name: 'Official Notice', value: 60, hp: 14, material: 'metal', mass: 30, fixed: true, variants: SIGNS.length, instanced: true, shatter: { colors: [0xf2efe8, 0x34373d], count: 8 },
   model: (v) => { const [t, st] = SIGNS[v]!, w = v ? 1.9 : 3, h = v ? 0.95 : 1.5, y = v ? 1.5 : 1.75, s = sc().box(DARK, w + 0.08, h + 0.08, 0.05, { p: [0, y, -0.03] }); for (const x of [-w * 0.36, w * 0.36]) s.box(GREY, 0.09, y + h * 0.4, 0.09, { p: [x, (y + h * 0.4) / 2, -0.09] }).cyl(GREY, 0.18, 0.22, 0.06, { p: [x, 0.03, -0.09] }, 'y', 8); bolts(s, STEEL, [-1, 1].flatMap((x) => [-1, 1].map((q) => [x * (w / 2 - 0.05), y + q * (h / 2 - 0.05), 0.01] as const)), 0.025); return s.sign(t, w, h, st, { p: [0, y, 0.002] }).build(); },
   colliders: (v) => [{ k: 'box', half: [(v ? 1.9 : 3) / 2, (v ? 0.95 : 1.5) / 2, 0.05], p: [0, v ? 1.5 : 1.75, -0.03] }, ...[-0.36, 0.36].map((x) => ({ k: 'box' as const, half: [0.06, 0.6, 0.06] as const, p: [x * (v ? 1.9 : 3), 0.6, -0.09] as const }))],
-  onDestroy(p, _h, w) { toss(p, w, `mars-sign${p.variant}`, () => board.model(p.variant).clone(true), { up: 7, out: 2, spin: 7, life: 8, mass: 14 }); },
+  onDestroy(p, _h, w) { toss(p, w, `mars-sign${p.variant}`, () => board.model(p.variant).clone(true), { up: p.state.bow ? 11 : 7, out: 2, spin: p.state.bow ? 11 : 7, life: 8, mass: 14 }); },
 };
 export const MARS: PropDef[] = [rover, habitat, solar, O2, antenna, lander, crystal, potato, flag, crate, fuel, golfCart, toilet, PANE, frame, board, ...XENO];

@@ -8,6 +8,7 @@ import type { Surf } from '../core/sculpt';
 import { Sculpt } from '../core/sculpt';
 import { clamp, DEG, rand } from '../core/math';
 import { getProp } from '../props';
+import { bell, type Bell } from '../props/steel';
 import { Bot, Mech } from './bots';
 import { Hostile } from './hostile';
 import { type Coat, Fuel } from './fuel';
@@ -26,7 +27,7 @@ const HOLD = 0.13, LAPSE = 0.12, HOSED = 0.3;
 const HOPS = 2, LIT = 12, /** What grows burns better. After plate, or plate would eat it. */ DRY_ROT = 1.6;
 /** His own far-off blasts take this much of a healthy plated thing at most, and as much again every so many seconds. What is soft has been let off already (muffle), so there one shell is always one shell, and only a stream of them runs dry. */
 const FAR = 0.65, FAR_REFILL = 1, SHELL = 84;
-export type Surface = { kind: 'prop'; prop: PropImpl; part?: string } | { kind: 'debris'; d: Debris } | { kind: 'static'; material: MaterialKind };
+export type Surface = { kind: 'prop'; prop: PropImpl; part?: string } | { kind: 'debris'; d: Debris } | { kind: 'static'; material: MaterialKind; /** A sign that plays. */ bell?: Bell };
 export interface RayHit { point: THREE.Vector3; normal: THREE.Vector3; dist: number; surf: Surface; body: Body | null }
 interface Model { proto: THREE.Object3D; size: THREE.Vector3; center: THREE.Vector3; colliders: ColliderSpec[] }
 export interface Debris { o: THREE.Object3D; body: Body; life: number; max: number; opts: DebrisOpts; fire: FxHandle | null; trailT: number; base: THREE.Vector3; offset: THREE.Vector3; gone?: boolean; keep: boolean }
@@ -125,6 +126,15 @@ export class World implements LevelBuilder {
   statics(o: THREE.Object3D, colliders: ColliderSpec[], material: MaterialKind = 'concrete') {
     this.scene.add(o); this.roots.push(o);
     for (const c of colliders) { this.solids.push(c); const col = this.phys.createCollider(this.colliderDesc(c).setFriction(0.8).setCollisionGroups(member(GROUP.STATIC)), this.anchor); this.surf.set(col.handle, { kind: 'static', material }); }
+  }
+  /** Signs that are scenery, and each side they can be shot from. */ readonly bells: Bell[] = []; readonly faces: { bell: Bell; at: THREE.Vector3; n: THREE.Vector3; w: number; h: number }[] = [];
+  chime(c: Extract<ColliderSpec, { k: 'box' }>) {
+    const at = new THREE.Vector3(...((c.p ?? [0, 0, 0]) as [number, number, number])), a = c.ry ?? 0, n = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), back = this.faces.find((q) => q.at.distanceTo(at) < 0.4 && q.n.dot(n) < -0.9), b = back?.bell ?? bell(at, 4 * c.half[0] * c.half[1]); /* the other side of the same one */ if (!back) this.bells.push(b);
+    this.faces.push({ bell: b, at, n, w: c.half[0], h: c.half[1] }); this.surf.set(this.phys.createCollider(this.colliderDesc(c).setCollisionGroups(member(GROUP.BOT)), this.anchor).handle, { kind: 'static', material: 'metal', bell: b });
+  }
+  /** The sign a bullet found, when all it hit was the thick box round the frame the sign is in. */
+  bellAt(p: THREE.Vector3, d: THREE.Vector3): Bell | undefined {
+    for (const f of this.faces) { const k = d.dot(f.n); if (k > -0.12) continue; const x = f.at.x - p.x, y = f.at.y - p.y, z = f.at.z - p.z, t = (x * f.n.x + z * f.n.z) / k; if (t > -0.1 && t < 0.5 && Math.abs(d.y * t - y) < f.h && Math.abs((d.x * t - x) * f.n.z - (d.z * t - z) * f.n.x) < f.w) return f.bell; } return undefined;
   }
   block(surf: Surf, w: number, h: number, d: number, p: V3, ry = 0, material: MaterialKind = 'concrete') {
     const o = new Sculpt().box(surf, w, h, d).build(); o.position.set(p[0], p[1] + h / 2, p[2]); o.rotation.y = ry;
