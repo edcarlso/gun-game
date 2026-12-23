@@ -31,7 +31,8 @@ export class Site {
     o.traverse((c) => { const m = c as THREE.Mesh; if (!m.isMesh) return; const mat = m.material as THREE.Material, geo = m.geometry.clone().applyMatrix4(to.clone().multiply(m.matrixWorld)); if (mat === FUSED) list.push(geo); else if (fusible(mat)) own.push({ mat, geo }); else { const k = new THREE.Mesh(geo, mat); k.renderOrder = m.renderOrder; this.rest.add(k); } }); if (own.length) list.push(fuse(own)); return this;
   }
   art(f: (s: Sculpt) => void, at?: Parameters<Site['put']>[1], low = true) { const s = new Sculpt(); f(s); return this.put(s.build(), at, low); }
-  sign(text: string, w: number, h: number, p: V3, ry = 0, st: SignStyle = {}, glow = false) { return this.art((s) => s.box(DARK, w + 0.08, h + 0.08, 0.05, { p: [0, 0, -0.035] }).sign(text, w, h, { bg: '#16241a', fg: '#a8ff7a', border: '#a8ff7a', ...st }, {}, glow), { p, r: [0, ry, 0] }); }
+  sign(text: string, w: number, h: number, p: V3, ry = 0, st: SignStyle = {}, glow = false) { this.plate(w, h, p, ry); return this.art((s) => s.box(DARK, w + 0.08, h + 0.08, 0.05, { p: [0, 0, -0.035] }).sign(text, w, h, { bg: '#16241a', fg: '#a8ff7a', border: '#a8ff7a', ...st }, {}, glow), { p, r: [0, ry, 0] }); }
+  /** Theirs are metal too. */ protected plate(w: number, h: number, p: V3, ry: number) { this.b.chime({ k: 'box', half: [w / 2, h / 2, 0.02], p, ry }); }
   /** A sign on a stick. */
   post(text: string, w: number, h: number, x: number, z: number, ry = 0, st: SignStyle = {}) { this.art((s) => s.cyl(DARK, 0.035, 0.045, 1.3, { p: [0, 0.65, -0.07] }, 'y', 6), { p: [x, 0, z], r: [0, ry, 0] }); return this.sign(text, w, h, [x, 1.2, z], ry, st); }
   solid(...c: ColliderSpec[]) { this.cols.push(...c); return this; }

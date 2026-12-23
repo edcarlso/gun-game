@@ -1,3 +1,4 @@
+import { knell } from '../props/steel';
 import * as THREE from 'three';
 import type { Engine } from '../core/engine';
 import type { AltKind, AudioApi, BuiltGun, FireGroup, FxApi, HitInfo, LoopHandle, MountedWeapon, ViewModelApi } from '../core/types';
@@ -205,7 +206,7 @@ export class Gunner {
         const p = h.surf.prop, air = w.airborne(p), give = aim?.hose && p.bot?.d.plate ? p.bot : null, shove = (k: number) => w.push(p, _b.copy(d).multiplyScalar(Math.min(st.impulse, p.mass * 7) * k), h.point); if (give) give.give = 1; else shove(1);
         const bit = w.damage(p, { damage: dmg, point: h.point, normal: h.normal, dir: d.clone(), source: 'bullet', impulse: st.impulse, incendiary: st.incendiary, part: h.surf.part, air, aim, plain: this.plain && !s.under }); if (give) shove(give.give); this.beats.touch(beat, p, bit); if (bit) this.shotHit = Math.max(this.shotHit, p.alive ? 1 : 2); skip.add(p);
         const soft = m === 'glass' || m === 'paper' || p.def.hp <= 2; if (!soft && pierce-- <= 0) break; if (!soft) dmg *= 0.8;
-      } else { if (Math.random() < 0.12 && m !== 'dirt') this.audio.play('ricochet', { pos: h.point, gain: 0.35, pitch: rand(0.8, 1.3) }); break; }
+      } else { const bell = h.surf.kind === 'static' ? h.surf.bell ?? w.bellAt(h.point, d) : undefined; if (bell) { knell(bell, h, w); break; } if (Math.random() < 0.12 && m !== 'dirt') this.audio.play('ricochet', { pos: h.point, gain: 0.35, pitch: rand(0.8, 1.3) }); break; }
       left -= h.dist; o.copy(h.point).addScaledVector(d, 0.01); end = null; if (left <= 0) break;
     }
     const to = end ?? o.clone().addScaledVector(d, Math.min(left, 120));

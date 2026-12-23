@@ -67,7 +67,7 @@ export const fireworksFactory: LevelDef = {
   build(b) {
     const st = new Stage(b, 66), f = st.root;
     st.shadowMin = 0.4; hall(st); conveyor(st, -4.4, 8.4, -13);
-    f.sign('BOOM & SONS', 9.5, 1.7, 0, 6.4, ZB + 0.24, { bg: 'transparent', fg: '#ff4fa8' }, true); f.sign('QUALITY FIREWORKS SINCE THE FIRE', 7.4, 0.42, 0, 5.4, ZB + 0.24, { bg: 'transparent', fg: '#6fe6ff' }, true);
+    f.sign('BOOM & SONS', 9.5, 1.7, 0, 6.4, ZB + 0.24, { dull: true, bg: 'transparent', fg: '#ff4fa8' }, true); f.sign('QUALITY FIREWORKS SINCE THE FIRE', 7.4, 0.42, 0, 5.4, ZB + 0.24, { dull: true, bg: 'transparent', fg: '#6fe6ff' }, true);
     // The conveyor carries a finished product every metre and a bit.
     for (let i = 0; i < 14; i++) { const z = 7.8 - i * 1.5; if (Math.abs(z + 2.3) < 1.7) continue; f.put('firework_box', -4.4, 0.925, z, { v: i % 3, ry: st.r(-0.25, 0.25) }); }
 

@@ -30,7 +30,7 @@ import { OUTBREAKS } from '../levels/outbreak';
 import { createUi } from '../ui';
 import { createGunsmith } from '../gunsmith';
 
-/** An encore costs him the seconds and the rounds, and those have to be loaded again. */ const RELOAD = 1.35;
+/** An encore costs him the seconds and the rounds, and those have to be loaded again: this much per second of the .22, and no more for a slower hand. */ const RELOAD = 0.35, PACE = 0.65;
 const COMBO_SECONDS = 3, STARS = [0.35, 0.65, 0.9], MAX_DEBRIS: Record<Quality, number> = { high: 60, medium: 36, low: 20 };
 /** The combo counts how long you keep it up, not how many plates were on the shelf: a burst of kills adds at most this many, refilled per second. */
 const COMBO_BURST = 3, COMBO_RATE = 3.5;
@@ -228,7 +228,7 @@ export class Game implements GameApi {
     const w = (this.world = new World(this.fx, this.audio, {
       kill: (p, h) => this.onKill(p, h), armor: () => this.ui.hit('armor'), shake: (a) => { if (this.player && this.state === 'playing') this.player.trauma = Math.min(1.6, this.player.trauma + a * 0.75); },
       slowmo: (t, k) => { if (this.slow.t <= 0) this.slow = { t, k }; }, bonus: (p, label, v, quiet) => this.onBonus(p, label, v, false, quiet),
-      encore: (s) => { if (this.state !== 'playing') return; this.bow = WINDOW; this.owed += Math.min(s, this.time - this.owedAt) * RELOAD; /* two at once are one while */ this.owedAt = this.time; if (s && this.combo) this.comboT = 1; },
+      encore: (s) => { if (this.state !== 'playing') return; this.bow = WINDOW; s = Math.min(s, this.time - this.owedAt); /* two at once are one while, and so is one with something else falling over in between: onKill */ this.owed += s + Math.min(s, PACE) * RELOAD; this.owedAt = this.time; if (s && this.combo) this.comboT = 1; },
       launch: (k, p, v, s) => this.proj?.add(k, p, v, s),
       hurt: (n, from, knock) => { const p = this.player, h = this.health; if (this.state !== 'playing' || !p || !h || this.endT >= 0) return false; h.guard = carries(this.build.tree, 'apple_pie') ? PIE : 1; if (!h.hurt(n, from)) return false; if (knock) { const x = p.pos.x - from.x, z = p.pos.z - from.z, q = Math.hypot(x, z) || 1; p.nudge((x / q) * knock, (z / q) * knock); } return true; },
       part: (p, z, at) => this.onPart(p, z, at), weak: (p, z, k) => this.onWeak(p, z, k), gone: (p) => this.fight?.gone(p), sky: (d, s) => this.sky?.shift(d, s),
@@ -282,7 +282,7 @@ export class Game implements GameApi {
   }
   private onKill(p: PropImpl, h: HitInfo) {
     if (this.state !== 'playing' || h.damage >= 1e9 && h.source === 'impact' || h.foe && (!p.bot || h.source === 'script')) return; // robots pay for their own mess, and nobody pays for a robot that blew itself up
-    const T = this.gunner.beats, style = !!h.weak || !!h.air, stuck = !style && !!this.fight && !this.early && this.combo >= PLAIN; if (h.weak) T.soft++; if (h.air) T.air++; if (stuck && !this.hinted) { this.hinted = true; this.ui.announce('AIM FOR x4', undefined, 'style'); }
+    this.owedAt = this.time; const T = this.gunner.beats, style = !!h.weak || !!h.air, stuck = !style && !!this.fight && !this.early && this.combo >= PLAIN; if (h.weak) T.soft++; if (h.air) T.air++; if (stuck && !this.hinted) { this.hinted = true; this.ui.announce('AIM FOR x4', undefined, 'style'); }
     if (!stuck && (this.comboRoom >= 1 || !this.combo)) { this.combo++; this.comboRoom = Math.max(0, this.comboRoom - 1); } this.comboT = 1; this.topCombo = Math.max(this.topCombo, this.combo); T.combo = Math.max(T.combo, this.combo); this.kills++; this.save.destroyed++;
     const mult = Math.min(5, 1 + Math.floor(this.combo / 5)), v = this.pay(p.def.value + (mult - 1) * Math.min(p.def.value, COMBO_CAP), !!p.bot); this.award(v); if (!this.biggest || p.def.value > this.biggest.value) this.biggest = { name: p.def.name, value: p.def.value };
     if (this.combo % 5 === 0 && this.combo !== this.lastChime) { this.lastChime = this.combo; this.audio.play('combo_up', { gain: 0.6, pitch: 0.8 + Math.min(1, this.combo / 60) }); } const s = this.screen(p.center); if (s) this.ui.pop(s.x, s.y, `$${v.toLocaleString('en-US')}`, p.def.value >= 1000 ? 3 : p.def.value >= 200 ? 2 : p.def.value >= 40 ? 1 : 0);
@@ -321,7 +321,7 @@ export class Game implements GameApi {
   private assist(maxDeg: number): { d: THREE.Vector3; a: number; far: number } | null {
     const w = this.world!, cam = this.engine.camera, f = cam.getWorldDirection(_f), top: { p: PropImpl; a: number }[] = [];
     for (const p of w.props.values()) {
-      if (!p.alive || p.def.counts === false) continue; this.focus(p, cam.position, f, _t).sub(cam.position); const dist = _t.length(); if (dist > 60 || dist < 0.05) continue;
+      if (!p.alive || p.def.counts === false || (p.paid && w.time - (p.state.hit ?? 0) > WINDOW)) continue; /* what has been paid for only while it is being played */ this.focus(p, cam.position, f, _t).sub(cam.position); const dist = _t.length(); if (dist > 60 || dist < 0.05) continue;
       const a = Math.acos(clamp(f.dot(_t) / dist, -1, 1)) * 57.3 - Math.min(3, (p.size.length() * 14) / dist) - (p.bot && !(p.bot.d.still && p.state.open) ? 2.5 : 0); if (a >= maxDeg) continue; // robots before crockery and empty pods
       let k = top.length; while (k > 0 && top[k - 1]!.a > a) k--; if (k < 3) { top.splice(k, 0, { p, a }); top.length = Math.min(3, top.length); }
     }

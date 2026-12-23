@@ -44,7 +44,7 @@ export const pinataShop: LevelDef = {
       // Town gate behind the spawn.
       for (const sd of [-1, 1]) s.box(['matte', '#ffe2c4'], 1.5, 5.6, 1.2, { p: [sd * 3.2, 2.8, 16.6] }); s.box(['matte', '#ffe2c4'], 8, 1.6, 1.2, { p: [0, 6, 16.6] }); s.torus(['matte', '#f2a65a'], 2.4, 0.22, { p: [0, 5.1, 15.98] }, Math.PI, 20); s.box(['matte', '#f2a65a'], 8.3, 0.26, 1.5, { p: [0, 6.9, 16.6] }); s.box(['wood', '#6a2f2a'], 5, 5.2, 0.3, { p: [0, 2.6, 16.8] }); for (const x of [-1.6, 1.6]) for (let k = 0; k < 4; k++) s.sphere(['gold', '#e5b84a'], 0.09, { p: [x, 0.8 + k * 1.1, 16.62] }, 6);
     });
-    f.sign('BIENVENIDOS', 4.6, 0.8, 0, 6.05, 15.96, { bg: '#7a3f8a', fg: '#ffe9b0', border: '#ffc84a' }, false, Math.PI);
+    f.sign('BIENVENIDOS', 4.6, 0.8, 0, 6.05, 15.96, { dull: true, bg: '#7a3f8a', fg: '#ffe9b0', border: '#ffc84a' }, false, Math.PI);
     ridge(st, 150, -3.2, 3.2, 16, 40, '#3a2a62', 56, 0.45);
     f.solid(40, 8, 1, 0, 0, -25); f.solid(40, 8, 1, 0, 0, 16.8); church(st);
 
@@ -86,7 +86,7 @@ export const pinataShop: LevelDef = {
       s.box(['wood', '#b5793f'], 9, 0.5, 4.6, { p: [0, 0.25, 0] }); for (let i = 0; i < 18; i++) s.box(['matte', FIESTA[i % 7]!], 0.5, 0.42, 0.04, { p: [-4.25 + i * 0.5, 0.25, 2.31] }); s.box(['wood', '#8c5a36'], 9.1, 0.06, 4.7, { p: [0, 0.48, 0] }); s.box(['wood', '#8c5a36'], 2, 0.25, 0.5, { p: [0, 0.125, 2.6] });
       for (const x of [-4.2, 4.2]) for (const z of [-2, 2]) s.cyl(['wood', '#fff0dc'], 0.08, 0.08, 3.5, { p: [x, 2.2, z] }, 'y', 8); for (let i = 0; i < 18; i++) s.box(['matte', i % 2 ? '#fff3e0' : '#ff3d7f'], 9.6 / 18, 0.06, 5, { p: [-4.8 + (i + 0.5) * (9.6 / 18), 4.05, 0], r: [0.06, 0, 0] });
     });
-    g.sign('¡ FIESTA GRANDE !', 5.6, 0.85, 0, 4.75, 2.3, { bg: '#2a1140', fg: '#ffd84a', border: '#ff3d7f' }, true);
+    g.sign('¡ FIESTA GRANDE !', 5.6, 0.85, 0, 4.75, 2.3, { dull: true, bg: '#2a1140', fg: '#ffd84a', border: '#ff3d7f' }, true);
     g.solid(9.1, 0.51, 4.7, 0, 0, 0, 'wood').solid(2, 0.25, 0.5, 0, 0, 2.6, 'wood'); for (const x of [-4.2, 4.2]) for (const z of [-2, 2]) g.solid(0.16, 3.5, 0.16, x, 0.5, z, 'wood');
     g.put('jukebox', -2.7, 0.51, -0.5, { ry: 0.25 }); g.put('piano', 2.5, 0.51, -0.5, { ry: -0.25 }); g.put('table', 0, 0.51, 0.3, { v: 0 }); g.put('wedding_cake', 0, 1.263, 0.3); g.put('disco_ball', 0, 3.95, 0.4);
     for (const x of [-3.7, -1.5, 1.2, 3.8]) g.put('balloon', x, 0.51, 1.7, { v: Math.round(Math.abs(x)) }); for (const sd of [-1, 1]) { f.put('tube_guy', sd * 6.6, 0, -14, { v: sd > 0 ? 1 : 0, ry: sd * -0.3 }); f.put('tube_guy', sd * 7.4, 0, 7.4, { v: sd > 0 ? 0 : 1, ry: sd * -0.4 }); }

@@ -9,10 +9,12 @@ const SCORE = {
   ode: [0, 0, 1, 3, 3, 1, 0, -2, -4, -4], star: [0, 0, 7, 7, 9, 9, 7], king: [0, 2, 3, 5, 7, 3, 7, 12], galop: [0, 2, 5, 4, 2, 7, 7], elise: [0, -1, 0, -1, 0, -5, -2, -4, -7], fifth: [0, 0, 0, -4, -2, -2, -2, -5],
   yankee: [0, 0, 2, 4, 0, 4, 2], weasel: [0, 0, 2, 2, 4, 7, 4, 0], roach: [0, 0, 0, 5, 9, 0, 0, 0, 5, 9], bells: [0, 0, 0, 0, 3, -4, -2, 0], shave: [0, -5, -5, -3, -5, -1, 0], jacques: [0, 2, 4, 0, 0, 2, 4, 0], mary: [0, -2, -4, -2, 0, 0, 0],
   halls: [0, -2, -3, -5, -7, -5, -3, -7], bride: [0, 5, 5, 5, 0, 7, 4, 5], swan: [0, -7, -5, -4, -2, 0, -4, 0, -4, 0], nacht: [0, -5, 0, -5, 0, -5, 0, 4, 7], forty: [0, -1, -1, 0, -1, -1, 0, -1, -1, 7], ben: [0, 4, 2, -5, 0, 2, 4, 0],
+  rag: [0, 1, 2, 10, 2, 10, 2, 10], chops: [0, 0, 0, 0, 0, 0, 4, 4, 4, 5],
 }, RACK = { taps: [0, 0, 5, 0, 5, 9], mice: [0, -2, -4, 0, -2, -4], cake: [0, 0, 2, 0, 7, 5] };
 const same = (have, want) => { const a = have.map((t) => t.map((x) => x - t[0]).join()).sort(), b = Object.values(want).map((x) => x.join()).sort(); return a.length === b.length && a.every((x, i) => x === b[i]); };
 ok('every tune is the tune it was meant to be', same(TUNES, SCORE) && same(SIXES, RACK) && same([FATE], { a: [0, 0, 0, -4] }) && same([SCALE], { a: [0, 2, 4, 5, 7, 9, 11, 12] }), JSON.stringify(TUNES));
-ok('no two are alike, none is longer than a magazine or wider than an octave', new Set(TUNES.map(String)).size === TUNES.length && TUNES.length >= 12 && TUNES.every((t) => t.length >= 7 && t.length <= 10 && Math.min(...t) === 0 && Math.max(...t) <= 12));
+ok('no two are alike, none is longer than a magazine or wider than an octave', new Set(TUNES.map(String)).size === TUNES.length && TUNES.length >= 12 && TUNES.every((t) => t.length >= 7 && t.length <= 10 && Math.min(...t, ...(t.under ?? [])) === 0 && Math.max(...t) <= 12));
+const chops = TUNES.filter((t) => t.under); ok('one of them takes two fingers', chops.length === 1 && chops[0].map((x, i) => x - chops[0].under[i]).join() === '2,2,2,3,3,3,9,9,9,12', JSON.stringify(chops.map((t) => [t, t.under])));
 ok('one miss with the .22 is forgiven, a reload is not', WINDOW > 2 * (60 / 95 + 1 / 30) && WINDOW < 1.5, WINDOW);
 
 /** The strongest partial below 3 kHz, to a fraction of a cent: slide a windowed sine along and look for the top. */
@@ -21,6 +23,11 @@ const hear = (d, rate, near) => {
   let best = 0, top = 0; for (let f = 250; f < 3000; f += 2) { const x = at(f); if (x > top) { top = x; best = f; } } for (let step = 1; step > 0.01; step /= 2) for (const f of [best - step, best + step]) { const x = at(f); if (x > top) { top = x; best = f; } } return 1200 * Math.log2(best / near);
 };
 for (const [id, root] of Object.entries(STEEL_ROOT)) { const t = render(`sfx:${id}`, 0), c = hear(t.data, t.rate, 440 * 2 ** ((root - 69) / 12)); ok(`${id} is in tune: ${c.toFixed(1)} cents off`, Math.abs(c) < 4, c); }
+{ // The real thing with nobody listening: two notes at once both sound, and whatever comes next ends both.
+  const { Sound } = await import('../src/audio/index.ts'), out = [], mix = { c: { currentTime: 0 }, start: (_, __, v) => { const x = { rate: Math.round(v.rate * 10) / 10, dead: false }; out.push(`+${x.rate}`); return x; }, fade: (v) => { out.push(`-${v.rate}`); }, pump() {} };
+  const a = Object.assign(Object.create(Sound.prototype), { mix, paused: false, last: new Map(), recent: [], takes: new Map([['sfx:steel_lo', [{}]], ['sfx:steel_hi', [{}]]]), want() {} }), at = (t, ...n) => { mix.c.currentTime = t; n.forEach((pitch, i) => a.play('steel_lo', { pitch, under: i > 0 })); };
+  at(1, 1.1, 0.9); at(1.5, 1.2, 0.8); at(2, 1.3); at(2.5, 1.4); ok('two at once are two, and the next one ends them both', out.join(' ') === '+1.1 +0.9 -1.1 -0.9 +1.2 +0.8 -1.2 -0.8 +1.3 -1.3 +1.4', out.join(' '));
+}
 if (process.argv[2] === 'notes') finish(); else await play();
 
 async function play() {
@@ -35,8 +42,8 @@ async function play() {
         start: (keep, level = 'backyard', mode = 'rampage', act = 1) => { g.fresh = false; g.play(level, mode, act); run(0.1); for (const q of [...g.world.props.values()]) if (!keep(q)) g.world.remove(q); g.score = g.combo = 0; log.length = said.length = 0; },
         plate: (v) => [...g.world.props.values()].find((q) => q.def.id === 'target_steel' && q.variant === v),
         hit: (q, damage = 14, o = {}) => { const front = new V(0, 0, 1).applyQuaternion(q.quat); return g.world.damage(q, { damage, source: 'bullet', point: q.center.clone(), normal: front, dir: front.clone().negate(), ...o }); },
-        /** The notes since last asked, as steps from the first. */ notes: () => { const n = log.splice(0).filter((x) => x.n in ROOT).map((x) => Math.round((ROOT[x.n] + 12 * Math.log2(x.pitch)) * 100) / 100); return n.map((x) => Math.round((x - n[0]) * 100) / 100); } });
-      const play = g.audio.play, pop = g.ui.pop; g.audio.play = (n, o = {}) => { log.push({ n, pitch: o.pitch ?? 1, delay: o.delay ?? 0 }); play(n, o); }; g.ui.pop = (x, y, s, k) => { said.push(s); pop.call(g.ui, x, y, s, k); };
+        /** The notes since last asked, as steps from the first. */ notes: () => { const n = log.splice(0).filter((x) => x.n in ROOT && !x.under).map((x) => Math.round((ROOT[x.n] + 12 * Math.log2(x.pitch)) * 100) / 100); return n.map((x) => Math.round((x - n[0]) * 100) / 100); } });
+      const play = g.audio.play, pop = g.ui.pop; g.audio.play = (n, o = {}) => { log.push({ n, pitch: o.pitch ?? 1, delay: o.delay ?? 0, under: o.under }); play(n, o); }; g.ui.pop = (x, y, s, k) => { said.push(s); pop.call(g.ui, x, y, s, k); };
     });
     const tunes = Object.values(SCORE).map(String), whole = (n) => tunes.includes(String(n)), begins = (n) => tunes.some((t) => t === String(n) || t.startsWith(n + ','));
 

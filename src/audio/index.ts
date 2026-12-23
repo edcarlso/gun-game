@@ -73,13 +73,13 @@ export class Sound {
 
   play(n: SfxName, o: PlayOpts = {}) {
     const ui = n.startsWith('ui_'), steel = n.startsWith('steel_'), foley = FOLEY.has(n); if (this.paused && !ui) return;
-    const now = this.mix.c.currentTime, k = this.slot(steel ? 'steel' : n), b = BOOM[n], delay = o.delay ?? 0; let g = (o.gain ?? 1) * (n === 'boom_nuke' ? 1.9 : 1);
+    const now = this.mix.c.currentTime, k = this.slot(steel ? (o.under ? 'under' : 'steel') : n), b = BOOM[n], delay = o.delay ?? 0; let g = (o.gain ?? 1) * (n === 'boom_nuke' ? 1.9 : 1);
     if (now + delay - k.t < 0.025 && now + delay >= k.t) { if (k.v && !k.v.dead && k.n++ < 4) k.v.amp.gain.value = k.v.level *= 1.1; return; }
     const t = this.take(`sfx:${n}`); if (!t) return; k.t = now + delay; k.n = 0;
     const v: VoiceOpts = { rate: t[1] * (o.pitch ?? 1) * (ui || steel ? 1 : 0.98 + Math.random() * 0.04), when: now + delay, keep: n === 'boom_nuke' };
     if (o.pos) { const p = this.place(o.pos, b?.near ?? CARRY[n] ?? 5); g *= p.gain; v.pan = p.pan; if (p.lowpass < 16000) v.lowpass = p.lowpass; v.send = g * (b ? 0.35 : 0.08 + Math.min(0.22, p.dist * 0.008)); if (b && p.dist > 15) v.when! += Math.min(0.25, p.dist / 343); } // sound is slower than light, and it is worth noticing
     else if (b) v.send = 0.35 * g;
-    if (steel) { v.send = g * 0.05; if (k.v) this.mix.fade(k.v, 0.1, v.when); this.mix.pump(0.35, delay + 0.7, 0.5); } // one note at a time, and the band listens
+    if (steel) { v.send = g * 0.05; if (k.v) this.mix.fade(k.v, 0.1, v.when); if (!o.under) { const u = this.slot('under'); if (u.v) this.mix.fade(u.v, 0.1, v.when); u.v = null; this.mix.pump(0.35, delay + 0.7, 0.5); } } // one note at a time, or the two that belong together, and the band listens
     v.gain = g; k.v = this.mix.start(t[0], b ? 'boom' : ui || (foley && !o.pos) ? 'ui' : 'sfx', v);
     if (b && g > 0.12) { this.mix.pump(1 - (1 - b.duck) * Math.min(1, g * 1.2), 0.18 + (1 - b.duck) * 0.3, 0.5); if (b.stun) this.mix.concuss(b.stun * Math.min(1, g * 1.15)); } else if (n === 'jackpot' || n === 'ui_fanfare') this.mix.pump(0.35, 1.8, 0.6);
   }
