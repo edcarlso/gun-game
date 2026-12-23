@@ -6,6 +6,7 @@ const watchdog = setTimeout(() => { console.log('FAIL took longer than 240 s'); 
 try {
   const c = await b.newContext({ viewport: { width: 480, height: 270 }, hasTouch: true, isMobile: true }), p = await c.newPage();
   p.on('pageerror', (e) => errors.push(e.stack || e.message)); await p.goto(srv.url); await p.waitForFunction('window.__gg', null, { timeout: 30000 });
+  ok('no modes to choose on the front page, four ways on', await p.evaluate(() => !document.querySelector('.home .seg') && [...document.querySelectorAll('.home .home-foot .btn')].map((x) => x.textContent.trim()).join() === 'LEVELS,GUNSMITH,SETTINGS,HOW TO PLAY'));
   ok('starts on the menu', await p.evaluate(() => { __gg.engine.renderer.setAnimationLoop(null); return __gg.state === 'menu'; }));
   await p.locator('.play-b').tap(); ok('PLAY goes to the first level with a 9mm', await p.evaluate(() => __gg.state === 'playing' && __gg.level.id === 'backyard' && __gg.build.tree.part === 'pistol_9mm'));
   await p.waitForFunction(() => __gg.audio.running === true, null, { timeout: 5000 }).catch(() => {}); ok('sound is on after one tap', await p.evaluate(() => __gg.audio.running === true));
@@ -23,6 +24,13 @@ try {
     }, [id, i, act]);
     ok(act === 2 ? `${id}, act two` : id, r.robots && r.playing && r.finite && r.shots > 0 && r.swapped && r.reloaded && r.smith && r.back && r.done && errors.length === before, JSON.stringify(r) + errors.slice(before).join('\n'));
   }
+  { // The lowest board is ten centimetres up, so its china used to sit there without a scratch while everything above it came down.
+    const r = await p.evaluate(() => {
+      const g = __gg; g.play('china_shop', 'free'); const run = (n) => { for (let k = 0; k < n; k++) g.step(1 / 60, false); }, V = g.engine.camera.position.constructor; run(20); const w = g.world, all = [...w.props.values()], shelf = all.filter((q) => q.def.id === 'shelf');
+      const low = all.filter((q) => !q.def.fixed && q.def.material === 'ceramic' && q.def.hp <= 5 && shelf.some((s) => { const d = q.pos.clone().sub(s.pos).applyQuaternion(s.quat.clone().invert()); return Math.abs(d.x) < 0.8 && Math.abs(d.z) < 0.2 && Math.abs(d.y - 0.1) < 0.1; }));
+      const one = shelf[0], near = (q) => q.pos.distanceTo(one.pos) < 0.85, hit = (s) => w.damage(s, { damage: 999, source: 'bullet', dir: new V(0, 0, 1), point: s.center.clone() }); hit(one); run(120); const rest = low.filter((q) => !near(q) && !q.alive).length; for (const s of shelf) if (s.alive) hit(s); run(120); return { had: low.length, rest, left: low.filter((q) => q.alive).length };
+    }); ok('a rack takes its bottom row with it, and only its own', r.had > 40 && r.left === 0 && r.rest < 6, JSON.stringify(r)); }
+  { const r = await p.evaluate(() => { const g = __gg, s = document.querySelector('.stylish'); g.equip('starter'); g.play('backyard', 'rampage'); for (let k = 0; k < 90; k++) g.step(1 / 60, false); s.hidden = true; g.input.fire = true; g.step(1 / 60, false); g.input.fire = false; for (let k = 0; k < 20; k++) g.step(1 / 60, false); g.input.queue.push('reload'); g.step(1 / 60, false); return { busy: g.gunner.reloading, quiet: s.hidden }; }); ok('reloads without announcing the move', r.busy && r.quiet, JSON.stringify(r)); }
   await p.evaluate(() => __gg.toMenu()); await p.waitForTimeout(300); ok('something was destroyed', await p.evaluate(() => __gg.save.destroyed > 0)); ok('no page errors', !errors.length, errors.slice(0, 3).join('\n'));
 } catch (e) { ok('ran to the end', false, `${e.message}\n${errors.join('\n')}`); }
 clearTimeout(watchdog); await b.close(); await srv.stop(); console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s`); finish(); process.exit();
