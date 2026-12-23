@@ -31,11 +31,11 @@ const lay = (p: Prop) => { const s = p.state; return (s.kids = ((s.kids ?? []) a
 /** Keeps making more of them and patches up the ones there are, for as long as the bag on her face is lit. Everything else about her is only large. Shoot the lamp first; then it is just a matter of walking faster than she does. */
 export const MOTHER: FungusDef = {
   id: 'fun_mother', name: 'Mother of Mold', value: 700, hp: 900, material: 'fungus', mass: 400, model,
-  bot: { weight: 5, r: 0.85, h: 2.9, speed: 0.8, turn: 1.5, eye: [0, 1.7, 0.7], crush: 120, stagger: 330, knock: 0.1 },
+  bot: { weight: 5, r: 0.85, h: 2.9, speed: 0.8, turn: 1.5, eye: [0, 1.7, 0.7], crush: 120, stagger: 330, knock: 0.1, plate: [145, 165] },
   colliders: [{ k: 'cyl', r: 0.68, h: 1.9, p: [0, 1.1, -0.04] }, { k: 'cyl', r: 1, h: 0.62, p: [0, 2.48, 0] }],
   parts: [{ name: 'bulb', node: 'bulb', follow: true, hp: 230, mult: 2, weak: 'UNMASKED', value: 250, label: 'BULB OUT', colliders: [{ k: 'ball', r: 0.45, p: [0, 1.5, 0.66] }] }],
   /** Three aprons deep. Anything through the front of the mask counts double, anything through the wool about as much as a brick. */
-  onHit(p, h) { muffle(h); if (h.part === 'bulb') flinch(p, h); else if (h.source === 'bullet') h.damage = 55 * (1 - Math.exp(-h.damage / 55)); },
+  onHit(p, h) { muffle(p, h, 0.3); if (h.part === 'bulb') flinch(p, h); else if (h.source === 'bullet') h.damage = 55 * (1 - Math.exp(-h.damage / 55)); },
   onUpdate(p, dt, w) {
     const s = p.state, b = p.bot!, t = b.age, lit = p.parts.bulb!.alive, body = node(p, 'body')!, head = node(p, 'cap')!, bulb = node(p, 'bulb'); shamble(p, dt, w, { body: 'body', l: 'footL', r: 'footR' }, { stride: 0.8, sway: 0.09, hop: 0.05, gain: 0.5, pitch: 0.55 });
     s.wob ??= 0; s.wobV ??= 0; const f = Math.min(dt, 0.033); s.wobV += (-s.wob * 120 - s.wobV * 7) * f; s.wob += s.wobV * f; s.sag = damp(s.sag ?? 0, lit ? 0 : 1, 3, dt); const br = Math.sin(t * 1.7) * 0.018, push = Math.max(0, (s.push = (s.push ?? 0) - dt)), heave = push > 0 ? Math.sin(push * 9) * 0.09 : 0; body.scale.set(1 - br - heave + s.sag * 0.08, 1 + br * 1.4 + heave - s.sag * 0.13, 1 - br - heave + s.sag * 0.08);

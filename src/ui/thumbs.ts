@@ -9,7 +9,7 @@ import { buildGun, getPart } from '../guns';
  * guns-on-guns get accurate pictures without a second WebGL context (phones drop contexts when they run out).
  */
 const W = 400, H = 176, SS = 2, PAD = 12;
-export interface GunStats { hurt: number; speed: number; mag: number; kick: number; weight: number; barrels: number }
+export interface GunStats { hurt: number; speed: number; mag: number; kick: number; kg: number; barrels: number }
 export interface GunCard { url: string; stats: GunStats }
 
 const cw = W * SS, ch = H * SS;
@@ -56,7 +56,7 @@ function draw(root: THREE.Object3D): string {
   big.getContext('2d')!.putImageData(img!, 0, 0); const g = small.getContext('2d')!; g.clearRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.drawImage(big, 0, 0, W, H); return small.toDataURL('image/png');
 }
 function measure(g: BuiltGun): GunStats {
-  const s: GunStats = { hurt: 0, speed: 0, mag: 0, kick: 0, weight: g.weight, barrels: g.weapons.length };
+  const s: GunStats = { hurt: 0, speed: 0, mag: 0, kick: 0, kg: g.kg, barrels: g.weapons.length };
   for (const w of g.weapons) { const t = w.stats; s.hurt += t.damage * t.pellets + (t.splash?.damage ?? 0); s.speed += t.rpm; s.mag += t.magSize; s.kick += t.recoil; } return s;
 }
 
@@ -73,7 +73,7 @@ export function portrait(b: GunBuild, cb: (c: GunCard) => void) {
 function pump() {
   if (timer || held || !jobs.length) return;
   timer = window.setTimeout(() => {
-    timer = 0; if (held) return; const j = jobs.shift(); if (!j) return; let c: GunCard = { url: '', stats: { hurt: 0, speed: 0, mag: 0, kick: 0, weight: 1, barrels: 1 } };
+    timer = 0; if (held) return; const j = jobs.shift(); if (!j) return; let c: GunCard = { url: '', stats: { hurt: 0, speed: 0, mag: 0, kick: 0, kg: 1, barrels: 1 } };
     try { const g = buildGun(j.build); c = { url: draw(g.root), stats: measure(g) }; g.dispose(); } catch (e) { console.warn('portrait failed', j.key, e); }
     cache.set(j.key, c); if (cache.size > 120) cache.delete(cache.keys().next().value!); for (const f of j.cbs) f(c); pump();
   }, 24);

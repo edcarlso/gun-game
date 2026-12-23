@@ -134,6 +134,6 @@ export class Spores {
     const w = this.w, me = w.playerPos, at = b.p.clone(); w.fx.burst(at.setY(at.y + 0.12), 'goo', 16, 0.9 + b.r * 0.2); w.fx.burst(at, 'spores', 14, 1); w.audio.play('fun_splat', { pos: at, gain: 0.8, pitch: rand(0.9, 1.1) / Math.sqrt(b.size) });
     if (Math.hypot(me.x - at.x, me.z - at.z) < b.r && Math.abs(me.y - at.y) < 1.8) w.hurt(b.dmg, at.clone(), { knock: 1.5 }); if (floor && b.puddle) this.spillAt(at, false, { r: 1.3, color: b.color, ...b.puddle }); b.land?.(at);
   }
-  private flush(ms: THREE.InstancedMesh[], on: boolean) { for (const m of ms) { m.visible = on; if (on) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; } } }
+  private flush(ms: THREE.InstancedMesh[], on: boolean) { for (const m of ms) { m.visible = on; if (on) { const e = m.instanceMatrix.array; let n = m.instanceMatrix.count; while (n > 1 && !e[n * 16 - 16] && !e[n * 16 - 15] && !e[n * 16 - 14]) n--; m.count = n; /* not the empty places behind the last one: that was 15k triangles of nothing */ m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; } } }
 }
 const UP = new THREE.Vector3(0, 1, 0);

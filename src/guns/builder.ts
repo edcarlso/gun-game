@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PartId } from '../core/catalog';
 import type { BuiltGun, BuiltPart, GunBuild, GunNode, MountedWeapon, PartBuildCtx, PartDef, SocketDef, SocketInstance } from '../core/types';
+import { kilos } from '../core/heft';
 import { getPart } from './index';
 import { partCtx } from './finishes';
 import { bracket, Field, settle } from './weapons/fit';
@@ -39,12 +40,12 @@ function instance(def: PartDef, ctx: PartBuildCtx, owned: THREE.BufferGeometry[]
 }
 
 // ── assembly ──
-interface Tally { weapons: MountedWeapon[]; metas: GunMeta[]; optics: BuiltGun['optics']; lasers: BuiltGun['lasers']; sockets: SocketInstance[]; moving: THREE.Object3D[]; ticks: { fn: NonNullable<BuiltPart['tick']>; w: number }[]; owned: THREE.BufferGeometry[]; weight: number; /** How far a passenger may stick out behind its host. */ reach: number }
+interface Tally { weapons: MountedWeapon[]; metas: GunMeta[]; optics: BuiltGun['optics']; lasers: BuiltGun['lasers']; sockets: SocketInstance[]; moving: THREE.Object3D[]; ticks: { fn: NonNullable<BuiltPart['tick']>; w: number }[]; owned: THREE.BufferGeometry[]; weight: number; kg: number; /** How far a passenger may stick out behind its host. */ reach: number }
 const metaOf = (b: BuiltPart): GunMeta => (b.group.userData.gun as GunMeta | undefined) ?? {};
 
 /** Builds a part and everything hanging off it. `quat` is the part's orientation relative to the gun root. */
 function assemble(node: GunNode, def: PartDef, path: string, depth: number, owner: number, quat: THREE.Quaternion, ctx: PartBuildCtx, t: Tally): BuiltPart {
-  const built = instance(def, ctx, t.owned), meta = metaOf(built), g = built.group; t.weight += def.weight;
+  const built = instance(def, ctx, t.owned), meta = metaOf(built), g = built.group; t.weight += def.weight; t.kg += kilos([def.weight]);
   let own = owner;
   if (def.weapon) {
     own = t.weapons.length; t.metas.push(meta);
@@ -148,7 +149,7 @@ function bake(root: THREE.Group, t: Tally) {
 
 export function buildGun(b: GunBuild): BuiltGun {
   const ctx = partCtx(b.finish), def = getPart(b.tree.part), root = new THREE.Group(); root.name = 'gun';
-  const t: Tally = { weapons: [], metas: [], optics: [], lasers: [], sockets: [], moving: [], ticks: [], owned: [], weight: 0, reach: def.size === 'handgun' ? 0.2 : 0.09 };
+  const t: Tally = { weapons: [], metas: [], optics: [], lasers: [], sockets: [], moving: [], ticks: [], owned: [], weight: 0, kg: 0, reach: def.size === 'handgun' ? 0.2 : 0.09 };
   const built = assemble(b.tree, def, '', 0, 0, new THREE.Quaternion(), ctx, t); root.add(built.group); root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root), meta = metaOf(built);
 
@@ -166,7 +167,7 @@ export function buildGun(b: GunBuild): BuiltGun {
   root.updateMatrixWorld(true); bake(root, t);
   const motion = t.weapons.map((w, i) => new Motion(w, t.metas[i]!, i === 0)), fired = t.weapons.map(() => 99);
   return {
-    root, build: b, weapons: t.weapons, optics: t.optics, lasers: t.lasers, sockets: t.sockets, bounds, weight: t.weight, size: def.size ?? 'longarm',
+    root, build: b, weapons: t.weapons, optics: t.optics, lasers: t.lasers, sockets: t.sockets, bounds, weight: t.weight, kg: t.kg, size: def.size ?? 'longarm',
     cycle: (i) => { motion[i]?.fire(); fired[i] = 0; },
     setSpin: (i, s) => motion[i]?.setSpin(s),
     setAmmo: (i, n) => motion[i]?.setAmmo(n),

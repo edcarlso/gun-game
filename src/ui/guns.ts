@@ -1,6 +1,7 @@
 import { PRICES, type WeaponId } from '../core/catalog';
 import { forSale, ownedOf } from '../core/shop';
 import type { GameApi, GunBuild } from '../core/types';
+import { scales } from '../gunsmith/tree';
 import { icon } from './icons';
 import { btn, clamp01, h, money, page, type Nav, type Screen } from './dom';
 import { gunImg, portrait, stockBuild, taglineOf, type GunStats } from './thumbs';
@@ -11,6 +12,7 @@ const BARS: [string, (s: GunStats) => number, (s: GunStats) => string][] = [
   ['Hurry', (s) => log(s.speed, 30, 9000), (s) => `${Math.round(s.speed).toLocaleString('en-US')}/min`],
   ['Rounds', (s) => log(s.mag, 1, 2000), (s) => s.mag.toLocaleString('en-US')],
   ['Kick', (s) => log(s.kick, 0.3, 60), (s) => (s.kick < 1.2 ? 'polite' : s.kick < 3 ? 'firm' : s.kick < 8 ? 'rude' : s.kick < 20 ? 'chiropractic' : 'see a doctor')],
+  ['Heft', (s) => 0.03 + scales(s.kg).load * 0.97, (s) => { const w = scales(s.kg); return `${s.kg < 10 ? s.kg.toFixed(1) : Math.round(s.kg)} kg${w.slow ? `, ${w.slow}% slower` : ''}`; }],
 ];
 /** The gun shop: everything owned, then everything for sale. Each purchase is one copy. */
 export function gunsScreen(game: GameApi, nav: Nav): Screen {

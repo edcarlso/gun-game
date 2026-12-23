@@ -34,10 +34,11 @@ export function createHud(game: GameApi) {
   const el = attrs(h('div', 'hud', scope, tele, h('div', 'mid', xh, arc, hm, clank), tl, tc, combo, ammo, hint, click), { 'aria-hidden': 'true' });
 
   const pop = (e: HTMLElement, frames: Keyframe[], ms: number, easing = 'cubic-bezier(.2,1.6,.4,1)') => { const a = e.animate(frames, { duration: ms, easing }); a.cancel(); return () => { a.currentTime = 0; a.play(); }; };
-  const hmHit = pop(hm, [{ opacity: 1, transform: 'scale(1.25)' }, { opacity: 1, transform: 'scale(.95)', offset: 0.4 }, { opacity: 0, transform: 'scale(.9)' }], 190), hmKill = pop(hm, [{ opacity: 1, transform: 'scale(2.1) rotate(12deg)' }, { opacity: 1, transform: 'scale(1.35)', offset: 0.35 }, { opacity: 0, transform: 'scale(1.7)' }], 340);
-  const clankA = pop(clank, [{ opacity: 1, transform: 'translate(26px,-16px) scale(1.5) rotate(-8deg)' }, { opacity: 1, transform: 'translate(30px,-24px) rotate(-8deg)', offset: 0.7 }, { opacity: 0, transform: 'translate(32px,-34px) rotate(-8deg)' }], 420), cbBump = pop(cbX, [{ transform: 'scale(1.5) rotate(-5deg)' }, { transform: 'none' }], 200), cbSlam = pop(cbT, [{ transform: 'scale(2.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 220), starA = marks.map((m) => pop(m, [{ transform: 'scale(3.4) rotate(-40deg)' }, { transform: 'none' }], 420));
+  // These fade, so no overshoot: it would skip straight to the invisible end after a frame or two.
+  const hmHit = pop(hm, [{ opacity: 1, transform: 'scale(1.25)' }, { opacity: 1, transform: 'scale(.95)', offset: 0.4 }, { opacity: 0, transform: 'scale(.9)' }], 190, 'linear'), hmKill = pop(hm, [{ opacity: 1, transform: 'scale(2.1) rotate(12deg)' }, { opacity: 1, transform: 'scale(1.35)', offset: 0.35 }, { opacity: 0, transform: 'scale(1.7)' }], 340, 'linear');
+  const clankA = pop(clank, [{ opacity: 1, transform: 'translate(26px,-16px) scale(1.5) rotate(-8deg)' }, { opacity: 1, transform: 'translate(30px,-24px) rotate(-8deg)', offset: 0.7 }, { opacity: 0, transform: 'translate(32px,-34px) rotate(-8deg)' }], 420, 'linear'), cbBump = pop(cbX, [{ transform: 'scale(1.5) rotate(-5deg)' }, { transform: 'none' }], 200), cbSlam = pop(cbT, [{ transform: 'scale(2.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 220), starA = marks.map((m) => pop(m, [{ transform: 'scale(3.4) rotate(-40deg)' }, { transform: 'none' }], 420));
 
-  let L = blank(), sig = '', rows: { el: HTMLElement; f: HTMLElement; n: HTMLElement; i: number; v: number }[] = [], ret: Reticle = 'ticks', nextAt = -1, hitKind = '';
+  let L = blank(), sig = '', rows: { el: HTMLElement; f: HTMLElement; n: HTMLElement; i: number; v: number }[] = [], ret: Reticle = 'ticks', nextAt = -1, hitKind = '', clanked = -999;
   function blank() { return { score: -1, len: 1, cash: -1, sec: '', low: false, pct: -1, stars: 0, combo: -1, comboT: -1, mult: 0, tier: 0, gun: '', stance: '', cur: -1, max: -1, gap: -1, on: false, vis: true, rel: false, over: '', grp: '', rlow: false }; }
   const reset = () => { L = blank(); L.len = -1; setScore(0); sig = ''; nextAt = -1; combo.classList.add('off'); cbT.textContent = ''; marks.forEach((m) => m.classList.remove('on')); clearHint(); click.hidden = scope.hidden = tele.hidden = true; t0 = 0; time.classList.remove('low'); arc.classList.remove('on'); ammo.classList.remove('low', 'rel'); xh.classList.remove('on'); xh.style.opacity = '1'; el.classList.remove('scoped'); };
 
@@ -94,7 +95,7 @@ export function createHud(game: GameApi) {
     if (ret === 'ticks') { const d = (5 + g).toFixed(1); ticks[0]!.style.transform = `translateY(-${d}px)`; ticks[1]!.style.transform = `translateX(${d}px)`; ticks[2]!.style.transform = `translateY(${d}px)`; ticks[3]!.style.transform = `translateX(-${d}px)`; }
     else if (ret === 'shot') ring.style.transform = `scale(${((18 + g) / 50).toFixed(3)})`;
   }
-  function hit(kind: 'hit' | 'kill' | 'armor' | 'weak' | 'weakkill') { if (kind !== hitKind) { hitKind = kind; hm.className = `hm ${kind}`; } if (kind === 'kill' || kind === 'weakkill') hmKill(); else hmHit(); if (kind === 'armor') clankA(); }
+  function hit(kind: 'hit' | 'kill' | 'armor' | 'weak' | 'weakkill') { if (kind !== hitKind) { hitKind = kind; hm.className = `hm ${kind}`; } if (kind === 'kill' || kind === 'weakkill') hmKill(); else hmHit(); if (kind === 'armor') { const n = performance.now(); if (n - clanked > 300) { clanked = n; clankA(); } } } // a minigun would never let it finish
 
   // ── first-run key hints (desktop) ──
   const seen = (k: string) => game.save.seen.includes(`hint:${k}`), learnt = (k: string) => { if (!seen(k)) { game.save.seen.push(`hint:${k}`); } if (showing === k && k === 'reload') clearHint(); };

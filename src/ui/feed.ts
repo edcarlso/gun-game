@@ -1,6 +1,6 @@
 import { words } from '../core/words';
 import { PRICES, type News, type WeaponId } from '../core/catalog';
-import type { GameApi } from '../core/types';
+import type { GameApi, MedalLine } from '../core/types';
 import { icon } from './icons';
 import { calm, h, money } from './dom';
 import { gunImg, peek, stockBuild } from './thumbs';
@@ -28,7 +28,7 @@ export function createFeed(game: GameApi) {
   const rows = Array.from({ length: ROWS }, () => { const what = h('b'), n = h('i'), v = h('span'), e = h('div', 'bn', what, n, v); e.hidden = true; return { e, what, n, v, label: '', count: 0, total: 0, until: 0 }; }), bonuses = h('div', 'bonuses', ...rows.map((r) => r.e)); let sweep = 0, listR = 0, listT = 0, listB = 0;
   const layer = h('div', 'pops', ...pops.map((p) => p.e)), big = h('div', 'banner'), style = h('div', 'stylish'), el = h('div', 'feed', layer, bonuses, big, style);
   big.setAttribute('role', 'status'); big.hidden = style.hidden = true;
-  let side = 1, q: Item[] = [], busy = 0, t1 = 0, t2 = 0;
+  let side = 1, q: Item[] = [], busy = 0, t1 = 0, t2 = 0, t3 = 0;
 
   /** Money floats up from whatever broke, but never through the crosshair, and a burst of breakage adds up instead of piling up. */
   function pop(x: number, y: number, text: string, tier: 0 | 1 | 2 | 3) {
@@ -48,9 +48,15 @@ export function createFeed(game: GameApi) {
   /** Named bonuses go in one short list at the side; repeats bump the line they already have. */
   function bonus(label: string, v: number) {
     const now = performance.now(); let r = rows.find((x) => x.until > now && x.label === label);
-    if (!r) { r = rows.reduce((a, b) => (b.until < a.until ? b : a)); r.label = label; r.count = r.total = 0; r.what.textContent = label; bonuses.append(r.e); }
+    if (!r) { r = rows.reduce((a, b) => (b.until < a.until ? b : a)); r.label = label; r.count = r.total = 0; r.e.className = 'bn'; r.what.textContent = label; bonuses.append(r.e); }
     r.count++; r.total += v; r.until = now + 2200; r.n.textContent = r.count > 1 ? `x${r.count}` : ''; r.v.textContent = `+${cash(r.total)}`; r.e.hidden = false;
     if (!calm()) r.v.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' }); if (!sweep) sweep = window.setInterval(tidy, 200);
+    const b = bonuses.getBoundingClientRect(); listR = b.right; listT = b.top; listB = b.bottom;
+  }
+  /** What there is to win here, for the first few seconds. Real money pushes it off the list. */
+  function goals(l: readonly MedalLine[]) { clearTimeout(t3); t3 = window.setTimeout(() => hang(l), 1750); } // the name of the place goes first
+  function hang(l: readonly MedalLine[]) {
+    const now = performance.now(); if (!l.length) return; const free = rows.filter((r) => r.until <= now); l.slice(0, 3).forEach((m, i) => { const r = free[i]; if (!r) return; r.label = ''; r.count = r.total = 0; r.until = now + 5200; r.e.className = 'bn goal'; r.what.replaceChildren(icon('medal'), m.text); r.n.textContent = ''; r.v.textContent = cash(m.pay); r.e.hidden = false; bonuses.append(r.e); }); if (!sweep) sweep = window.setInterval(tidy, 200);
     const b = bonuses.getBoundingClientRect(); listR = b.right; listT = b.top; listB = b.bottom;
   }
   function tidy() { const now = performance.now(); let any = false; for (const r of rows) if (r.until > now) any = true; else if (!r.e.hidden) { r.e.hidden = true; bonuses.prepend(r.e); } if (!any) { clearInterval(sweep); sweep = 0; } }
@@ -71,5 +77,5 @@ export function createFeed(game: GameApi) {
     }
     big.hidden = false; slam(big, 1.9); t1 = window.setTimeout(() => { busy = 0; pump(); }, ms);
   }
-  return { el, pop, announce, news, clear() { q = []; busy = 0; clearTimeout(t1); clearTimeout(t2); big.hidden = style.hidden = true; for (const p of pops) p.end = 0; for (const r of rows) r.until = 0; tidy(); } };
+  return { el, pop, goals, announce, news, clear() { q = []; busy = 0; clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); big.hidden = style.hidden = true; for (const p of pops) p.end = 0; for (const r of rows) r.until = 0; tidy(); } };
 }

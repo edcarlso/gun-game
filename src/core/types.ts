@@ -140,6 +140,7 @@ export interface BuiltGun {
   sockets: SocketInstance[];
   bounds: THREE.Box3;              // in root space
   weight: number;
+  /** What the workbench says it weighs, passengers and dice included. What that does to him: core/heft.ts. */ kg: number;
   size: 'handgun' | 'longarm' | 'heavy' | 'shoulder';
   /** Play the fire cycle (slide kick, bolt, cylinder step, pump etc.) for weapon i. */
   cycle(i: number): void;
@@ -289,6 +290,11 @@ export interface HitInfo {
   /** A robot did this, not the player: breaking crockery this way pays nothing. Killing a robot always pays. */
   foe?: boolean;
   /** A blast out of the player's own gun. */ gun?: boolean;
+  /** It was up in the air already when the shot came, and not because of him. Asked before the shot shoves it, see World.airborne. */ air?: boolean;
+  /** Where the crosshair was when something that sprays fired this. A round that finds a plated thing's soft spot by luck counts as a hit on the plate. Left out: every hit counts for what it hit. `hose`: a minigun or worse, which also has to stay on it for a moment. */ aim?: { from: THREE.Vector3; dir: THREE.Vector3; hose?: boolean };
+  /** One ordinary gun, one round per pull or small ones only: plate has no quarrel with it. Set by Gunner. */ plain?: boolean;
+  /** The thing itself, and it is about to go off: plate leaves the sums to the blast. */ shell?: boolean;
+  /** A blast of his that went off too far away to finish anything plated. Set by World.explode. */ far?: boolean;
 }
 /**
  * Makes a prop a robot: a kinematic body the core moves for it. `onUpdate` is the brain and only states wishes (w.walk, w.fly, w.face); see "How to write a robot" in ARCHITECTURE.md.
@@ -306,6 +312,9 @@ export interface BotDef {
   /** Bosses: walks through anything but scenery, breaking it, and keeps to wide routes. */ big?: boolean;
   /** Damage within half a second that makes it stagger. Default 40% of hp. Infinity = never. */ stagger?: number;
   /** Scales how far bullets and blasts throw it. Default 1, bosses 0. */ knock?: number;
+  /**
+   * Plate, for bullets and fire that miss the soft spot: the most one big round does, and how much a second gets through however many there are. The first 20 of any hit always count in full,
+   * and so do limbs, doors and soft spots. `hit` is also what a burst may take before the rate bites; for fungus, whose own `soak` sees to single rounds, it is only that. Having plate switches on the aim rule and the rule for his own far-off blasts as well. Not for bosses: they do their own sums. */ plate?: [hit: number, rate: number];
   /** Name on the boss health bar. */ boss?: string;
   /** Never moves and is not in the fight itself: a drop pod. */ still?: boolean;
   /** Fights from one spot: nothing shoves it and it is never fetched while it is a boss. Gets about with w.burrow, if at all. */ rooted?: boolean;
@@ -480,6 +489,7 @@ export interface BlastOpts {
   hurt?: number;
   /** Not damaged by it (the boss that fired). */ by?: Prop;
   /** Out of the player's own gun, not off the scenery. */ gun?: boolean;
+  /** Share of the radius inside which it does its worst to anything plated. Further out it hurts, tears limbs off and staggers, but does not finish what was healthy. 0: plate ignores it. Left out (barrels, cars, everything in the level): no difference. */ core?: number;
 }
 
 // ───────────────────────── Levels ─────────────────────────
@@ -545,8 +555,13 @@ export type FireGroup = 'all' | 'main' | 'mounted';
 
 export interface Settings { master: number; music: number; sens: number; invertY: boolean; quality: Quality | 'auto'; aimAssist: boolean; autoFire: boolean; leftHanded: boolean; shake: number; unlockAll: boolean }
 /** Where to go on from in a long invasion: `wave` counts from 0, with what the run had earned and scrapped by then. */
-export interface Checkpoint { level: LevelId; wave: number; score: number; kills: number }
-export interface LevelRecord { stars: number; best: number; bestPct: number; /** Every wave beaten. */ cleared?: boolean }
+export interface Checkpoint { level: LevelId; wave: number; score: number; kills: number; /** How he had done so far. Older ones have none: no medals that run. */ tally?: Tally }
+export interface LevelRecord { stars: number; best: number; bestPct: number; /** Every wave beaten. */ cleared?: boolean; /** By key, never by number, so thresholds can move. */ medals?: MedalKey[] }
+export type MedalKey = 'gun' | 'cheap' | 'many' | 'aim' | 'soft' | 'air' | 'hurt' | 'clock' | 'combo';
+/** What medals are judged by: quarter seconds of shooting and how many of them touched something, kills through a soft spot and in mid-air, damage taken, best combo, weapons fired and the fewest on one gun. */
+export interface Tally { beats: number; good: number; soft: number; air: number; hurt: number; combo: number; fired: string[] /* WeaponId */; fewest: number /* 0 = nothing fired yet */ }
+/** One medal as the screens show it. `now` is how it stands or what happened: "78%". */
+export interface MedalLine { key: MedalKey; text: string; now: string; state: 'open' | 'won' /* before this run */ | 'new' | 'lost' /* for this run */; pay: number }
 export interface SaveData {
   v: 1; ladder?: 2 | 3 /* 3 = guns are bought, see core/shop.ts */; career: number /* earned in all */; cash: number /* left to spend */; owned: Partial<Record<PartId, number>> /* copies */; opened: LevelId[]; shots: number; destroyed: number;
   builds: GunBuild[]; shelved?: GunBuild[] /* builds from "unlock everything" that need parts you have not bought */; equipped: string; settings: Settings;
@@ -587,7 +602,7 @@ export interface FightHud {
   /** Robots out of view: angle clockwise from straight ahead, radians, and whether it is about to attack. Reused array, `threatN` are valid. */ threats: { a: number; hot: boolean }[]; threatN: number;
   /** Recent damage: where from, and 1 fresh .. 0 gone. Fixed length. */ hits: { a: number; t: number }[];
 }
-export interface Results { level: LevelId; act?: Act; mode: GameMode; /** Set when there were robots. */ fight?: { killed: number; waves: number; beaten: number; cleared: boolean; died: boolean }; score: number; pct: number; stars: number; best: boolean; destroyed: number; shots: number; topCombo: number; biggest: { name: string; value: number } | null; news: News[] }
+export interface Results { level: LevelId; act?: Act; mode: GameMode; /** Set when there were robots. */ fight?: { killed: number; waves: number; beaten: number; cleared: boolean; died: boolean }; score: number; pct: number; stars: number; best: boolean; destroyed: number; shots: number; topCombo: number; biggest: { name: string; value: number } | null; news: News[]; /** 0..1, when he fired enough to say. */ accuracy?: number; /** Money for it, already paid. */ aimBonus?: number; medals?: MedalLine[] }
 
 /** What UI modules can ask the game to do. */
 export interface GameApi {
@@ -598,6 +613,7 @@ export interface GameApi {
   /** The next go at this place starts at a checkpoint. */ checkpoint(level: LevelId, mode: GameMode, /** Default two. */ act?: Act): boolean;
   /** What is being played now. */
   readonly act: Act; readonly mode: GameMode;
+  /** The medals of this place and act, as they stand in this run. Empty where there are none to be had. */ medalLines(): MedalLine[];
   resume(): void; pause(): void; restart(over?: boolean): void; finish(): void /* end run → results */; toMenu(): void;
   openGunsmith(buildId?: string): void; closeGunsmith(): void;
   equip(buildId: string): void;

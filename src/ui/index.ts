@@ -24,7 +24,7 @@ export function createUi(root: HTMLElement, game: GameApi): UiApi {
   setSfx((n) => game.audio.play(n));
   const fight = createFight(() => play), hud = createHud(game), feed = createFeed(game), touch = createTouch(game), rack = createRack(game), news = createWhatsNew(), bar = h('i'), lbl = h('p', 'ld-l'), mark = h('div', 'ld-logo'); mark.innerHTML = logo();
   const loading = h('div', 'loading', mark, h('div', 'bar', bar), lbl), menus = h('div', 'menus'), play = h('div', 'play', hud.el, fight.el, touch.el, feed.el, rack.el), el = h('div', 'gg', play, menus, loading, news.el); play.hidden = menus.hidden = loading.hidden = true; root.append(el, createSoundChip(game.audio));
-  let stack: ScreenId[] = [], state: GameState = 'loading', cameFrom: ScreenId | null = null, wanted: ScreenId | null = null, wantedArg: string | undefined, stance = '', keys = false, touchOn = false, clicked = false, robots = false;
+  let stack: ScreenId[] = [], state: GameState = 'loading', cameFrom: ScreenId | null = null, wanted: ScreenId | null = null, wantedArg: string | undefined, stance = '', keys = false, touchOn = false, clicked = false, robots = false, fresh = false;
 
   const nav: Nav & { levels(): void; shop(id?: string): void } = {
     go(id, arg) { const top = stack[stack.length - 1]; if (top) screens[top].hide?.(); stack.push(id); open(id, arg); },
@@ -43,7 +43,7 @@ export function createUi(root: HTMLElement, game: GameApi): UiApi {
     const top = stack[stack.length - 1]; if (top) screens[top].hide?.(); if (s === 'gunsmith') cameFrom = top ?? null; const was = state; state = s; rack.close(true);
     el.hidden = s === 'gunsmith'; loading.hidden = s !== 'loading'; play.hidden = s !== 'playing'; menus.hidden = !BASE[s]; holdThumbs(s === 'playing' || s === 'gunsmith'); stack = [];
     if (s === 'playing') {
-      (document.activeElement as HTMLElement | null)?.blur?.(); if (isCoarse() && !document.pointerLockElement) game.input.touch = true; touch.reset(); touch.measure(); showTouch(); clicked = false; hud.start(); hud.needClick(false); if (was !== 'paused' && was !== 'gunsmith') { feed.clear(); hud.reset(); fight.reset(); robots = false; }
+      (document.activeElement as HTMLElement | null)?.blur?.(); if (isCoarse() && !document.pointerLockElement) game.input.touch = true; touch.reset(); touch.measure(); showTouch(); clicked = false; hud.start(); hud.needClick(false); if (was !== 'paused' && was !== 'gunsmith') { feed.clear(); hud.reset(); fight.reset(); robots = false; fresh = true; }
       return;
     }
     touch.reset(); if (s !== 'paused') feed.clear(); const base = BASE[s]; if (!base) return;
@@ -77,7 +77,7 @@ export function createUi(root: HTMLElement, game: GameApi): UiApi {
   return {
     setLoading(p, label) { bar.style.transform = `scaleX(${p})`; lbl.textContent = label; },
     setState,
-    hud(s: HudState) { hud.update(s); fight.update(s.fight); robots = !!s.fight; stance = s.stanceName; if (touchOn) touch.update(s); const n = performance.now(); if (n > nextCheck) { nextCheck = n + 200; showTouch(); hud.needClick(!touchOn && !clicked && !document.pointerLockElement); } },
+    hud(s: HudState) { if (fresh) { fresh = false; feed.goals(game.medalLines().filter((m) => m.state === 'open')); } hud.update(s); fight.update(s.fight); robots = !!s.fight; stance = s.stanceName; if (touchOn) touch.update(s); const n = performance.now(); if (n > nextCheck) { nextCheck = n + 200; showTouch(); hud.needClick(!touchOn && !clicked && !document.pointerLockElement); } },
     hit(k) { hud.hit(k); touch.hit(k === 'kill' || k === 'weakkill'); },
     hurt(n) { fight.hurt(); touch.hurt(n); },
     pop(x, y, t, tier) { feed.pop(x, y, t, tier); if (tier === 3) touch.boom(); },

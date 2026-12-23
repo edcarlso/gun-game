@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { FinishId, GameApi, GunBuild, GunNode, GunsmithApi, SocketInstance } from '../core/types';
 import { WEAPON_IDS, type PartId } from '../core/catalog';
-import { costOf, ownedOf, shortfall, sizeOf, type Need } from '../core/shop';
+import { AKIMBO, costOf, ownedOf, shortfall, sizeOf, type Need } from '../core/shop';
 import { getPart } from '../guns';
 import { Stage } from './stage';
 import { Pins, type PinSpec } from './pins';
@@ -10,7 +10,7 @@ import { CSS } from './style';
 import { btn, el, icon, money } from './dom';
 import { renderPanel, type View } from './panels';
 import { funnyName, stupid, type Preset } from './ideas';
-import { blockOf, clone, depthOf, fitTree, gunCount, height, isWeapon, legality, MAX_DEPTH, MAX_GUNS, mirrored, neighbours, nodeAt, parentPath, setAt, tally, twinPath, walk } from './tree';
+import { blockOf, clone, depthOf, fitTree, gunCount, height, isWeapon, legality, MAX_DEPTH, MAX_GUNS, mirrored, neighbours, nodeAt, parentPath, scales, setAt, tally, twinPath, walk } from './tree';
 
 type Snap = { tree: GunNode; finish: FinishId };
 const same = (a: Snap, b: Snap) => a.finish === b.finish && JSON.stringify(a.tree) === JSON.stringify(b.tree);
@@ -162,12 +162,13 @@ export class Smith implements GunsmithApi {
   }
   private buildStats() {
     const n = el('div', 'gs-nums'), m = el('div', 'gs-mets'); for (const l of ['guns', 'shots a second', 'damage per trigger pull', 'kilograms']) { const b = el('b', 'hd'); this.nums.push(b); n.append(el('div', 'gs-num', b, el('span', '', l))); }
-    m.style.display = 'grid'; m.style.gap = '12px'; for (const l of ['Legality', 'Neighbours']) { const t = el('b'), u = el('u'); this.meters.push({ t, u }); m.append(el('div', 'gs-met', el('i', '', l), t, el('div', 'gs-bar', u))); } this.stats.append(n, m);
+    m.style.display = 'grid'; m.style.gap = '12px'; for (const l of ['Weight', 'Legality', 'Neighbours']) { const t = el('b'), u = el('u'); this.meters.push({ t, u }); m.append(el('div', 'gs-met', el('i', '', l), t, el('div', 'gs-bar', u))); } this.stats.append(n, m);
   }
   private drawStats() {
     const g = this.stage.gun; if (!g) return; const t = tally(this.cur, g.weapons), big = (v: number) => (v >= 1e4 ? `${(v / 1000).toFixed(v >= 1e5 ? 0 : 1)}k` : v >= 100 ? Math.round(v).toLocaleString('en-US') : v >= 10 ? String(Math.round(v)) : v.toFixed(1).replace('.0', '')); [String(t.guns), big(t.sps), big(t.dmg), big(t.kg)].forEach((x, i) => { this.nums[i]!.textContent = x; });
     this.nums[0]!.nextElementSibling!.textContent = t.guns === 1 ? 'gun' : 'guns'; const row = this.nums[0]!.parentElement!; if (t.guns > this.lastGuns && this.lastGuns) { row.classList.remove('up'); void row.offsetWidth; row.classList.add('up'); } this.lastGuns = t.guns;
-    [[legality(t.legal), t.legal], [neighbours(t.noise), t.noise]].forEach(([s, v], i) => { this.meters[i]!.t.textContent = s as string; this.meters[i]!.u.style.clipPath = `inset(0 ${(100 - Math.max(4, (v as number) * 100)).toFixed(0)}% 0 0)`; });
+    const pair = AKIMBO.has(this.cur.stance), w = scales(pair ? t.kg * 2 : t.kg); this.nums[3]!.nextElementSibling!.textContent = pair ? 'kilograms, twice' : 'kilograms';
+    [[w.slow ? `${w.joke}. ${w.slow}% slower` : w.joke, w.load], [legality(t.legal), t.legal], [neighbours(t.noise), t.noise]].forEach(([s, v], i) => { this.meters[i]!.t.textContent = s as string; this.meters[i]!.u.style.clipPath = `inset(0 ${(100 - Math.max(4, (v as number) * 100)).toFixed(0)}% 0 0)`; });
   }
   toast(s: string) { this.toastEl.textContent = s; this.toastEl.classList.add('on'); this.toastT = 1.8; }
   private click() { this.game.audio.play('ui_click', { gain: 0.5 }); }

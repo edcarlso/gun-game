@@ -70,13 +70,18 @@ export function rain(p: Prop, o: THREE.Object3D, w: WorldApi, names: string[], p
   for (const n of names) { const x = o.getObjectByName(n); if (!x) continue; const d = x.getWorldPosition(new THREE.Vector3()).sub(c).setY(0); if (d.lengthSq() < 0.05) d.set(rand(-1, 1), 0, rand(-1, 1)); fling(q, n, w, d.normalize(), power, { up: rand(2, 4.5), life: rand(7, 10), lights: rand(0.6, 1.6), trail: Math.random() < 0.6 ? 'smoke' : 'fire', spin: 4 }); }
 }
 /**
- * Bullets on plate, plate on robot: scales a hit by what it struck. `most` is about what he can lose in a second: ordinary guns never notice, a GAU-8 gets a fight instead of a three second one.
- * No single hit takes more than a third of him, or the nuke would be the whole wave.
+ * Bullets on plate, plate on robot: scales a hit by what it struck. `most` is about what he can lose in a second on the outside, `core` through the open door: ordinary guns never notice, a GAU-8 gets a fight instead of
+ * a three second one. Three accounts, so that hosing the belly does not spoil the shot that matters: the outside (splinters and all), the core, and arms and rockets. No single hit takes more than a third of him, or a
+ * quarter through the core, or the nuke would be the whole wave.
  */
-export function soak(p: Prop, h: HitInfo, w: WorldApi, most: number, body: number, blast: number, zones: Record<string, number>) {
+const ARMS = 340;
+export function soak(p: Prop, h: HitInfo, w: WorldApi, most: number, core: number, body: number, blast: number, zones: Record<string, number>) {
   if (h.source === 'script' || h.source === 'impact') return; const z = h.part && zones[h.part], s = p.state, m = (h.part && p.parts[h.part]?.alive && p.def.parts?.find((q) => q.name === h.part)?.mult) || 1; h.damage *= z || (h.part ? 1 : h.source === 'blast' ? blast : body);
-  s.lost = (s.lost ?? 0) * Math.exp((s.lostT ?? 0) - w.time); s.lostT = w.time; h.damage = Math.min(p.def.hp / 3, h.damage / (1 + (s.lost / most) ** 4)); s.lost += h.damage * m;
+  const k = h.part === 'core' ? 1 : h.shell || (h.part && !z) ? 2 : 0, l = (s.lost ??= [0, 0, 0]) as number[], q = Math.exp((s.lostT ?? 0) - w.time); s.lostT = w.time; for (let i = 0; i < 3; i++) l[i]! *= q;
+  h.damage = Math.min(k === 1 ? p.def.hp / 4 / m : p.def.hp / 3, h.damage / (1 + (l[k]! / [most, core, ARMS][k]!) ** 4)); l[k]! += h.damage * m;
 }
+/** First line of a boss's onHit: a core with its door shut is just more of him. It never clangs, because his middle is where every thumb points. Pass the zones on to soak. */
+export const closed = (p: Prop, h: HitInfo) => { if (h.part === 'core' && p.parts.core!.shut) h.part = undefined; };
 type Ray = (o: THREE.Vector3, d: THREE.Vector3, max: number, skip: undefined, groups: number) => { dist: number } | null;
 /** Where a shot really starts: at the muzzle, or on this side of whatever the arm is poking through. Moves `m` and returns it. 7 is everything a bolt hits. */
 export function muzzle(p: Prop, w: WorldApi, m: THREE.Vector3) { const o = _v.set(p.pos.x, m.y, p.pos.z), d = m.clone().sub(o), l = d.length(), h = l > 0.01 && (w as unknown as { raycast?: Ray }).raycast?.call(w, o, d.divideScalar(l), l, undefined, 7); return h ? m.copy(o).addScaledVector(d, Math.max(0, h.dist - 0.08)) : m; }

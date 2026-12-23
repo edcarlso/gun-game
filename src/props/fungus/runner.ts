@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, damp, rand } from '../../core/math';
 import { Sculpt } from '../../core/sculpt';
 import type { Prop } from '../../core/types';
-import { CAP, crown, FLESH2, grime, hitRock, limbs, mix, part, pop, rock, shamble, skin, splat, squelch, tendril, turn, warp, type FungusDef } from './kit';
+import { CAP, crown, FLESH2, grime, hitRock, limbs, mix, muffle, part, pop, rock, shamble, skin, splat, squelch, tendril, turn, warp, type FungusDef } from './kit';
 
 /** Seconds: sitting back, in the air, on its back. */
 const CROUCH = 0.62, AIR = 0.6, FLAT = 1.7, LEG = 0.52, SIDES = [['legL', 1], ['legR', -1]] as const, SHOES = ['#f0442e', '#2f9d94'] as const;
@@ -18,7 +18,7 @@ const HAT = [[1, 0], [0.93, 0.13], [0.7, 0.3], [0.45, 0.5], [0.26, 0.72], [0.12,
 /** Mostly legs. Zigzags in, sits back on them, and jumps at where you are heading: change your mind. Shoot it out of the air. */
 export const RUNNER: FungusDef = {
   id: 'fun_runner', name: 'Athlete Foot', value: 110, hp: 42, material: 'fungus', mass: 12,
-  bot: { weight: 0.7, r: 0.32, h: 1.15, speed: 5.6, turn: 9, eye: [0, 0.75, 0.15], crush: 12, stagger: 22, knock: 1.3 },
+  bot: { weight: 0.7, r: 0.32, h: 1.15, speed: 5.6, turn: 9, eye: [0, 0.75, 0.15], crush: 12, stagger: 22, knock: 1.3, plate: [60, 90] },
   model: () => new Sculpt().add(part('rig', 0, 0, 0, (rig) => { rig.add(part('hip', 0, LEG, 0, (hip) => {
     // Odd shoes. It came back in a pair of them and only one was yours.
     SIDES.forEach(([n, d], i) => hip.add(part(n, d * 0.09, 0, 0, (s) => { skin(s, 'matte', tendril([[0, 0.04, 0], [d * 0.05, -0.2, 0.09], [d * 0.03, -0.44, -0.01]], 0.055, 0.032, 7, 6), grime(-0.55, 0.12, '#4e3220', '#b98a52')); const c = SHOES[i]!, x = d * 0.03; s.rbox(['rubber', c], 0.125, 0.085, 0.2, 0.035, { p: [x, -LEG + 0.075, 0.03] }, 1).sphere(['rubber', '#fbf6ea'], 0.066, { p: [x, -LEG + 0.055, 0.125], s: [1, 0.72, 0.9] }, 8).box(['rubber', '#fbf6ea'], 0.135, 0.028, 0.29, { p: [x, -LEG + 0.016, 0.055] }).cyl(['matte', '#f4efe2'], 0.047, 0.05, 0.07, { p: [x, -LEG + 0.14, -0.01] }, 'y', 8).box(['matte', '#fbf6ea'], 0.07, 0.014, 0.07, { p: [x, -LEG + 0.122, 0.07], r: [0.5, 0, 0] }); })));
@@ -31,7 +31,7 @@ export const RUNNER: FungusDef = {
   colliders: [], // both follow the body, or a jump would be over the bullets
   parts: [{ name: 'body', node: 'body', follow: true, hp: Infinity, mult: 1, colliders: [{ k: 'cyl', r: 0.2, h: 0.62, p: [0, 0.52, 0] }] }, { name: 'cap', node: 'cap', follow: true, hp: Infinity, mult: 3, weak: 'CAPPED', colliders: [{ k: 'cyl', r: 0.3, h: 0.42, p: [0, 0.98, 0] }] }],
   onHit(p, h, w) {
-    const s = p.state; hitRock(p, h, 1.4); if (h.foe || h.source === 'script') return;
+    const s = p.state; muffle(p, h); if (h.far) h.damage *= 0.5; /* ducks. A grenade has to be for it, not for somebody it knows */ hitRock(p, h, 1.4); if (h.foe || h.source === 'script') return;
     if (s.leap > 0) { s.leap = 0; s.flat = FLAT; s.high = s.air ?? 0; s.crouch = 0; w.bonus(p.center, 'SWATTED', 60); w.audio.play('fun_hurt', { pos: p.center, gain: 0.9, pitch: 1.5 }); w.fx.burst(p.center, 'spores', 14, 1); } // hangs there a moment, looking let down
   },
   onUpdate(p, dt, w) {

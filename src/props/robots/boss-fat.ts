@@ -3,14 +3,14 @@ import type { PartZone, Prop, WorldApi } from '../../core/types';
 import { clamp, rand, Spring } from '../../core/math';
 import { Sculpt } from '../../core/sculpt';
 import { node, tip, type RobotDef } from './core';
-import { aerial, AMBER, BONE, bolts, brows, chat, DARK, eye, glow, hose, HOTRED, joint, part, plate, rod, SHELL, STEEL, stripes, watch } from './kit';
-import { ahead, ail, angleTo, cues, ease, enlist, flat, husk, mode, muzzle, prog, rain, relax, room, sight, soak, thump, tread, turn, walled, wrap } from './boss-kit';
+import { aerial, AMBER, BONE, bolts, brows, chat, DARK, eye, glow, hdr, hose, HOTRED, joint, part, plate, rod, SHELL, STEEL, stripes, watch } from './kit';
+import { ahead, ail, angleTo, closed, cues, ease, enlist, flat, husk, mode, muzzle, prog, rain, relax, room, sight, soak, thump, tread, turn, walled, wrap } from './boss-kit';
 
 /**
  * Big Kevin. An oven on legs with a minigun for each arm. The loop: he spins up and draws two lines on you, sweeps them across and back, slowest where you were, overheats, and the oven door drops open.
  * Get out of the arc or behind something, then shoot what glows. One arm gone: faster. None: he charges, belly first. Let him hit a wall.
  */
-const ARMS = ['arm_l', 'arm_r'] as const, HIP = 0.92, MID = 1.82, R = 1.2, ORANGE = SHELL.fat, HALF = 0.52;
+const ARMS = ['arm_l', 'arm_r'] as const, HIP = 0.92, MID = 1.82, R = 1.2, ORANGE = SHELL.fat, EMBER = hdr(0.7, 0.03, 0.02), HALF = 0.52;
 const side = (n: string) => (n.endsWith('l') ? 1 : -1);
 
 function model() {
@@ -24,7 +24,7 @@ function model() {
       // The oven. Frame, fire, grill.
       q.rbox(DARK, 1.06, 0.92, 0.4, 0.09, { p: [0, 0, 1.0] }, 1).box(['glow', AMBER], 0.78, 0.62, 0.02, { p: [0, 0.02, 1.205] }); for (let i = -2; i <= 2; i++) q.cyl(BONE, 0.022, 0.022, 0.64, { p: [i * 0.15, 0.02, 1.225] }, 'y', 5);
       bolts(q, [[-0.47, 0.39, 1.21], [0.47, 0.39, 1.21], [-0.47, -0.39, 1.21], [0.47, -0.39, 1.21]], 0.035); stripes(q, 0.9, 0.09, [0, -0.5, 1.13], 7);
-      q.add(part('lid', 0, -0.33, 1.25, (l) => { l.rbox(ORANGE, 0.86, 0.72, 0.07, 0.03, { p: [0, 0.36, 0] }, 1).box(['glow', AMBER], 0.5, 0.1, 0.01, { p: [0, 0.3, 0.041] }); rod(l, STEEL, [-0.3, 0.6, 0.1], [0.3, 0.6, 0.1], 0.03); for (const x of [-0.3, 0.3]) rod(l, STEEL, [x, 0.6, 0.02], [x, 0.6, 0.1], 0.025); }));
+      q.add(part('lid', 0, -0.33, 1.25, (l) => { l.rbox(ORANGE, 0.86, 0.72, 0.07, 0.03, { p: [0, 0.36, 0] }, 1).box(['glow', EMBER], 0.5, 0.1, 0.01, { p: [0, 0.3, 0.041] }); rod(l, STEEL, [-0.3, 0.6, 0.1], [0.3, 0.6, 0.1], 0.03); for (const x of [-0.3, 0.3]) rod(l, STEEL, [x, 0.6, 0.02], [x, 0.6, 0.1], 0.025); }));
       for (const x of [-0.42, 0.42]) { rod(q, BONE, [x, 0.4, -0.9], [x * 1.1, 1.05, -1.22], 0.12, 0.14, 9); q.cyl(['glow', HOTRED], 0.1, 0.1, 0.02, { p: [x * 1.1, 1.06, -1.225], r: [-0.45, 0, 0] }, 'y', 9); }
       q.sign('HELLO, MY NAME IS\nKEVIN', 0.5, 0.3, { bg: '#f6f3ea', fg: '#b3202a', border: '#b3202a' }, { p: [0.5, 0.66, 0.95], r: [-0.6, 0.48, 0.1] });
     }));
@@ -44,7 +44,7 @@ function pose(p: Prop, dt: number, w: WorldApi) {
   if (s.foot) { s.foot = 0; jig.kick(-1.5); } const j = clamp(jig.update(dt), -0.22, 0.22), t = b.age, lean = m === 'bump' ? -0.32 : m === 'paw' ? -0.24 : m === 'charge' ? 0.42 : m === 'vent' ? 0.2 : wild ? -0.12 + Math.sin(t * 7) * 0.1 : s.slam > 0 ? 0.4 : 0.05 * k; s.slam = (s.slam ?? 0) - dt;
   const roll = Math.sin(a) * 0.13 * k + (wild ? Math.sin(t * 5.3) * 0.16 : 0), puff = ease(p, 'puff', m === 'bump' || m === 'paw' ? 0.1 : 0, 6, dt), open = ease(p, 'open', m === 'vent' || m === 'dizzy' ? 1 : 0, 9, dt);
   const bod = node(p, 'bod')!; bod.rotation.set(ease(p, 'lean', lean, m === 'charge' || s.slam > 0 ? 14 : 5, dt), 0, roll); bod.position.y = HIP + Math.abs(Math.cos(a)) * 0.05 * k; node(p, 'belly')!.scale.set(1 + puff + j * 0.5, 1 + puff * 0.4 - j, 1 + puff + j * 0.5);
-  turn(p, 'lid', open * 1.75 + (open > 0.1 ? Math.sin(t * 30) * 0.03 : 0)); for (const n of ['leg_l', 'leg_r']) turn(p, n, Math.sin(a) * 0.55 * k * side(n), 0, -roll * 0.6); if (wild) turn(p, 'head', Math.sin(t * 9) * 0.2, Math.sin(t * 6) * 0.6); else watch(p, 'head', w, dt, 1.1, 6);
+  w.open(p, 'core', open > 0.4); turn(p, 'lid', open * 1.75 + (open > 0.1 ? Math.sin(t * 30) * 0.03 : 0)); for (const n of ['leg_l', 'leg_r']) turn(p, n, Math.sin(a) * 0.55 * k * side(n), 0, -roll * 0.6); if (wild) turn(p, 'head', Math.sin(t * 9) * 0.2, Math.sin(t * 6) * 0.6); else watch(p, 'head', w, dt, 1.1, 6);
   const spin = ease(p, 'spin', m === 'spin' || m === 'sweep' ? 1 : 0, m === 'spin' ? 2.2 : 1.4, dt); s.rot = (s.rot ?? 0) + spin * dt * 26; s.loop?.set({ pos: p.center, gain: spin * 0.75, pitch: 0.35 + spin * 0.6 });
   for (const n of ARMS) { const o = node(p, n); if (!o) continue; const want = m === 'spin' || m === 'sweep' ? s.drop ?? 0 : m === 'vent' ? 0.75 : wild ? -0.5 + Math.sin(t * 11 + side(n)) * 0.5 : 0.35 + Math.sin(a) * 0.15 * k * side(n); s[n] = (s[n] ?? want) + (want - (s[n] ?? want)) * Math.min(1, dt * 7); o.rotation.x = s[n] - bod.rotation.x; const r = node(p, `rot_${n.at(-1)}`); if (r) r.rotation.z = s.rot * side(n); }
   if (open > 0.5 && (s.puffT = (s.puffT ?? 0) - dt) <= 0) { s.puffT = 0.09; const q = tip(p, 'belly', rand(-0.3, 0.3), 0.3, 1.25); w.fx.smoke(q, new THREE.Vector3(rand(-0.4, 0.4), 1.8, rand(-0.4, 0.4)), 0.55, 0xd8d4cc, 1.1); if (Math.random() < 0.3) w.fx.burst(q, 'embers', 2, 0.8); }
@@ -55,10 +55,10 @@ export const FAT: RobotDef = {
   colliders: [{ k: 'ball', r: 1.17, p: [0, MID, 0] }, { k: 'box', half: [0.8, 0.5, 0.4], p: [0, 0.5, 0.05] }],
   parts: [
     ...ARMS.map((n): PartZone => ({ name: n, node: n, follow: true, hp: 900, mult: 0.4, value: 600, label: 'DISARMED', colliders: [{ k: 'box', half: [0.3, 0.38, 0.85], p: [side(n) * 1.46, 2.2, 0.72] }] })),
-    { name: 'core', node: 'bod', follow: true, hp: Infinity, colliders: [{ k: 'box', half: [0.48, 0.42, 0.12], p: [0, MID, 1.2] }] }, { name: 'head', node: 'bod', follow: true, hp: Infinity, colliders: [{ k: 'box', half: [0.36, 0.28, 0.33], p: [0, 3.17, 0.12] }] },
+    { name: 'core', node: 'bod', follow: true, hp: Infinity, mult: 3, weak: 'COOKED', shut: true, colliders: [{ k: 'box', half: [0.48, 0.42, 0.12], p: [0, MID, 1.2] }] }, { name: 'head', node: 'bod', follow: true, hp: Infinity, colliders: [{ k: 'box', half: [0.36, 0.28, 0.33], p: [0, 3.17, 0.12] }] },
   ],
   onSpawn(p, w) { enlist(p, w); p.state.loop = w.own(w.audio.loop('minigun_spin', { pos: p.pos, gain: 0 })); p.state.mode = ''; },
-  onHit(p, h, w) { soak(p, h, w, 340, 0.27, 0.45, { core: p.state.open > 0.4 ? 0.92 : 0.33, head: 0.62 }); (p.state.jig as Spring | undefined)?.kick(clamp(h.damage / 60, 0.15, 1.6) * (Math.random() < 0.5 ? 1 : -0.7)); },
+  onHit(p, h, w) { closed(p, h); soak(p, h, w, 140, 340, 0.27, 0.45, { core: 0.8, head: 0.62 }); (p.state.jig as Spring | undefined)?.kick(clamp(h.damage / 60, 0.15, 1.6) * (Math.random() < 0.5 ? 1 : -0.7)); },
   onPart(p, part, h, w) { const at = p.center.clone().addScaledVector(h.dir, -0.6); w.explode(at, { style: 'small', radius: 2.4, damage: 60, force: 6, by: p }); relax(p, w); mode(p, 'oops', 1.1); p.state.cd = 0.8; chat(p, w, 0.42, 0.9); w.audio.play('bot_hurt', { pos: p.center, gain: 1, pitch: 0.55 }); if (!ARMS.some((n) => p.parts[n]!.alive)) w.after(1.2, () => p.alive && w.audio.play('hiss', { pos: p.center, gain: 0.8 })); },
   onUpdate(p, dt, w) {
     const b = p.bot!, s = p.state, me = w.playerPos, d = flat(p.pos, me), arms = ARMS.filter((n) => p.parts[n]!.alive), n = arms.length, ill = clamp(1 - p.hp / (p.def.hp * 0.4)), k = 1 + (2 - n) * 0.2 + (ill > 0 ? 0.15 : 0); s.t -= dt; s.cd = (s.cd ?? 1.6) - dt; s.bd = (s.bd ?? 0) - dt; pose(p, dt, w); ail(p, dt, w, ill, 2.4, 1.1);

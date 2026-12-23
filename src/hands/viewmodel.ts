@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { AudioApi, BuiltGun, StanceId, ViewFrame, ViewModelApi } from '../core/types';
+import { heft } from '../core/heft';
 import { clamp, damp, lerp, Spring } from '../core/math';
 import { Arm, lerpPose } from './arm';
 import { GunInfo } from './gunInfo';
@@ -51,15 +52,16 @@ export class ViewModel implements ViewModelApi {
   equip(right: BuiltGun, left: BuiltGun | null, stance: StanceId) {
     this.drop_(); this.resetObject(); this.assign(this.sides.right, right); this.assign(this.sides.left, left); this.stance = this.legal(stance, left); this.layout(); this.aimT = 0;
     for (const h of SIDES) { const s = this.sides[h]; s.carryK = s.hCarryK = 0; s.pitch.reset(); s.back.reset(); s.roll.reset(); s.side.reset(); s.arm.mesh.visible = true; }
-    this.start(buildDraw(this.stage, this.infos(), this.stance));
+    this.weigh(); this.start(buildDraw(this.stage, this.infos(), this.stance)); if (this.tl) this.tl.rate /= this.load.draw;
   }
   setStance(s: StanceId, left: BuiltGun | null) {
     const next = this.legal(s, left); if (next === this.stance && left === this.sides.left.gun) return;
-    this.cancel(); this.resetObject(); const was = this.sides.left.gun; this.hold(4.2); this.assign(this.sides.left, left); this.stance = next; if (!this.sides.right.gun) return; this.layout();
-    if (left && !was) { this.sides.left.carryK = 0; this.start(buildDraw(this.stage, [null, this.sides.left.info], next)); } else { this.audio.play('whoosh', { gain: 0.35, pitch: 1.2 }); this.audio.play('twirl', { gain: 0.4, delay: 0.08 }); }
+    this.cancel(); this.resetObject(); const was = this.sides.left.gun; this.hold(4.2); this.assign(this.sides.left, left); this.weigh(); this.stance = next; if (!this.sides.right.gun) return; this.layout();
+    if (left && !was) { this.sides.left.carryK = 0; this.start(buildDraw(this.stage, [null, this.sides.left.info], next)); if (this.tl) this.tl.rate /= this.load.draw; } else { this.audio.play('whoosh', { gain: 0.35, pitch: 1.2 }); this.audio.play('twirl', { gain: 0.4, delay: 0.08 }); }
   }
   /** Akimbo without a second gun falls back to the plain stance. */
   private legal(s: StanceId, left: BuiltGun | null): StanceId { return AKIMBO.has(s) && !left ? 'classic' : s; }
+  /** Everything in both hands counts. */ private weigh() { this.load = heft((this.sides.right.gun?.kg ?? 0) + (this.sides.left.gun?.kg ?? 0)); } private load = heft(0);
   private infos(): [GunInfo | null, GunInfo | null] { return [this.sides.right.info, this.sides.left.info]; }
   private layout() {
     const main = this.sides.right.gun; this.peek = !!main && !main.optics[0]?.overlay && main.weapons.filter((w) => !w.def.underslung).length > 1;
@@ -111,7 +113,7 @@ export class ViewModel implements ViewModelApi {
     const R = this.sides.right; if (!R.gun || !R.info) return; const dt = Math.min(f.dt, 0.05), tl0 = this.tl;
     if (Math.abs(f.aspect - this.aspect) > 0.02) { this.aspect = f.aspect; this.resetObject(); this.layout(); }
     this.resetObject(); const heavy = clamp(R.gun.weight / 6), locked = this.busy;
-    this.aimT = damp(this.aimT, f.aim && !locked ? 1 : 0, lerp(17, 10, heavy), dt); if (this.aimT > 0.999) this.aimT = 1; else if (this.aimT < 0.001) this.aimT = 0; this.aim01 = this.aimT; const E = aimEase(this.aimT);
+    this.aimT = damp(this.aimT, f.aim && !locked ? 1 : 0, lerp(17, 10, heavy) / this.load.aim, dt); if (this.aimT > 0.999) this.aimT = 1; else if (this.aimT < 0.001) this.aimT = 0; this.aim01 = this.aimT; const E = aimEase(this.aimT);
     this.sprint = damp(this.sprint, f.sprint && !locked && !f.aim ? 1 : 0, 9, dt); this.bob = damp(this.bob, f.grounded ? f.speed01 : 0, 8, dt); this.walk += dt * lerp(7.5, 11.5, this.sprint) * (0.35 + 0.65 * f.speed01) * (f.speed01 > 0.02 ? 1 : 0);
     this.air = damp(this.air, f.grounded ? 0 : clamp(-f.velY * 0.02, -0.09, 0.07), 9, dt); if (f.grounded && !this.grounded) this.drop.kick(-0.85 - heavy * 0.5); this.grounded = f.grounded; this.drop.update(dt);
     const inv = dt > 0 ? 1 / dt : 0; this.lagX.target = clamp(f.lookDX * inv * 0.022, -0.16, 0.16) * (1 + heavy); this.lagY.target = clamp(f.lookDY * inv * 0.02, -0.13, 0.13) * (1 + heavy); this.lagX.update(dt); this.lagY.update(dt);

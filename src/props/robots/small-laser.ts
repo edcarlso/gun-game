@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { clamp, damp, rand } from '../../core/math';
 import { aim, tip, type RobotDef } from './core';
-import { aerial, barrel, bolts, BONE, CHROME, CREAM, DARK, eye, flattened, fling, gait, glow, hitRock, hose, INK, joint, limbs, part, pop, reel, remark, rock, rod, SHELL, singe, smoulder, STEEL, chat, watch } from './kit';
+import { aerial, AMBER, barrel, bolts, BONE, CHROME, CREAM, DARK, eye, flattened, fling, gait, glow, hitRock, hose, INK, joint, limbs, part, pop, reel, remark, rock, rod, SHELL, singe, smoulder, STEEL, chat, watch } from './kit';
 
 /** A blue filing cabinet with a tie, chicken legs and two laser pistols. Shoot the guns off and it is just a cabinet. Shoot the head off and it guesses. */
 const BLUE = SHELL.laser, SIDES = [['l', 1], ['r', -1]] as const, HIP = 0.92, _v = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 
 export const LASER: RobotDef = {
-  id: 'bot_laser', name: 'Desk Trooper', value: 130, hp: 130, material: 'metal', mass: 85, bot: { weight: 1.4, r: 0.4, h: 1.95, speed: 2.8, eye: [0, 1.75, 0.2] },
+  id: 'bot_laser', name: 'Desk Trooper', value: 130, hp: 130, material: 'metal', mass: 85, bot: { weight: 1.4, r: 0.4, h: 1.95, speed: 2.8, eye: [0, 1.75, 0.2], plate: [50, 100] },
   model: () => {
     const root = new THREE.Group();
     for (const [n, d] of SIDES) root.add(part(`leg_${n}`, d * 0.17, HIP, 0, (s) => { joint(s, 0.085, 0.13, [0, 0, 0]); rod(s, BONE, [0, 0, 0], [0, -0.38, 0.13], 0.07, 0.055, 7); s.ico(STEEL, 0.072, 0, { p: [0, -0.38, 0.13] }); rod(s, BLUE, [0, -0.38, 0.13], [0, -0.72, -0.13], 0.075, 0.045, 7); rod(s, STEEL, [0, -0.72, -0.13], [0, -0.88, 0], 0.035, 0.035, 6); s.box(DARK, 0.15, 0.06, 0.3, { p: [0, -0.89, 0.06] }); for (const x of [-0.05, 0.05]) s.box(STEEL, 0.045, 0.05, 0.1, { p: [x, -0.895, 0.24] }); }));
@@ -15,16 +15,16 @@ export const LASER: RobotDef = {
       s.cyl(BONE, 0.16, 0.2, 0.16, { p: [0, 0.03, 0] }, 'y', 10); s.rbox(BLUE, 0.54, 0.6, 0.34, 0.04, { p: [0, 0.42, 0] }, 1); // the cabinet: two drawers, handles, a label nobody filled in
       for (const y of [0.27, 0.55]) { s.box(BLUE, 0.44, 0.24, 0.03, { p: [0, y, 0.175] }); s.box(DARK, 0.47, 0.27, 0.01, { p: [0, y, 0.166] }); s.box(CHROME, 0.14, 0.025, 0.03, { p: [0.12, y + 0.02, 0.2] }); s.box(CREAM, 0.09, 0.05, 0.01, { p: [-0.14, y + 0.03, 0.194] }); }
       s.box(['paint', '#d3322a'], 0.07, 0.07, 0.03, { p: [0, 0.66, 0.205] }).box(['paint', '#d3322a'], 0.085, 0.3, 0.02, { p: [0, 0.5, 0.215] }).box(['paint', '#d3322a'], 0.07, 0.07, 0.02, { p: [0, 0.345, 0.215], r: [0, 0, Math.PI / 4] }).box(CREAM, 0.26, 0.05, 0.05, { p: [0, 0.71, 0.17] }); // dressed for work
-      s.box(DARK, 0.3, 0.4, 0.12, { p: [0, 0.42, -0.21] }); for (const x of [-0.08, 0.08]) s.cyl(STEEL, 0.05, 0.05, 0.34, { p: [x, 0.44, -0.27] }, 'y', 8); s.cyl(BONE, 0.075, 0.1, 0.12, { p: [0, 0.76, 0] }, 'y', 8); hose(s, [[0.12, 0.6, -0.28], [0.2, 0.82, -0.2], [0.06, 0.86, -0.08]], 0.02); for (const [, d] of SIDES) s.sphere(BLUE, 0.13, { p: [d * 0.33, 0.62, 0], s: [1, 0.9, 1.1] }, 8);
+      s.box(DARK, 0.3, 0.4, 0.12, { p: [0, 0.42, -0.21] }); for (const x of [-0.08, 0.08]) s.cyl(STEEL, 0.05, 0.05, 0.34, { p: [x, 0.44, -0.27] }, 'y', 8); s.cyl(BONE, 0.075, 0.1, 0.12, { p: [0, 0.76, 0] }, 'y', 8).sphere(['glow', AMBER], 0.085, { p: [0, 0.85, 0] }, 8); /* what the head was sitting on */ hose(s, [[0.12, 0.6, -0.28], [0.2, 0.82, -0.2], [0.06, 0.86, -0.08]], 0.02); for (const [, d] of SIDES) s.sphere(BLUE, 0.13, { p: [d * 0.33, 0.62, 0], s: [1, 0.9, 1.1] }, 8);
       s.add(part('head', 0, 0.8, 0, (q) => { q.sphere(BLUE, 0.19, { p: [0, 0.15, -0.02], s: [1, 0.95, 1.05] }, 12).cyl(BONE, 0.2, 0.2, 0.045, { p: [0, 0.1, -0.02] }, 'y', 12); eye(q, 0.12, [0, 0.16, 0.17], { lid: 0.45, brow: 0, shell: BLUE }); for (const [, d] of SIDES) q.cyl(DARK, 0.06, 0.06, 0.05, { p: [d * 0.2, 0.15, -0.02] }, 'x', 8); aerial(q, [0.13, 0.28, -0.04], 0.3, 0.3); aerial(q, [-0.13, 0.28, -0.04], 0.24, -0.3); }));
       for (const [n, d] of SIDES) s.add(part(`gun_${n}`, d * 0.38, 0.62, 0, (q) => { joint(q, 0.075, 0.12, [0, 0, 0]); rod(q, BONE, [0, 0, 0], [d * 0.08, -0.17, 0.12], 0.05, 0.045, 7); q.ico(STEEL, 0.058, 0, { p: [d * 0.08, -0.17, 0.12] }); rod(q, BLUE, [d * 0.08, -0.17, 0.12], [d * 0.01, -0.05, 0.38], 0.055, 0.05, 7); q.box(DARK, 0.085, 0.1, 0.1, { p: [0, -0.05, 0.42] }); // pistol: big enough to notice
         q.box(CREAM, 0.085, 0.11, 0.26, { p: [0, 0.03, 0.52] }).box(DARK, 0.06, 0.16, 0.07, { p: [0, -0.08, 0.45], r: [0.25, 0, 0] }).sphere(['glow', new THREE.Color(0.45, 2.1, 0.3) as unknown as string], 0.045, { p: [0, 0.1, 0.46] }, 8); barrel(q, [0, 0.03, 0.62], 0.24, 0.034, { rings: 3 }); bolts(q, [[d * 0.045, 0.03, 0.46]], 0.018, 'x'); }));
     })); return root;
   },
   colliders: [{ k: 'box', half: [0.3, 0.34, 0.24], p: [0, 1.32, 0] }, { k: 'box', half: [0.28, 0.48, 0.2], p: [0, 0.48, 0] }],
-  parts: [{ name: 'head', node: 'head', hp: 56, mult: 1.7, value: 25, label: 'LOST HIS HEAD', colliders: [{ k: 'ball', r: 0.22, p: [0, 1.88, 0.02] }] }, ...SIDES.map(([n, d]) => ({ name: `gun_${n}`, node: `gun_${n}`, follow: true, hp: 42, mult: 0.6, value: 25, label: 'DISARMED', colliders: [{ k: 'box' as const, half: [0.1, 0.13, 0.36] as const, p: [d * 0.4, 1.5, 0.45] as const }] }))],
-  onHit(p, h, w) { if (flattened(p, h, w)) return true; hitRock(p, h); singe(p, h); if (p.parts.head!.alive) p.state.flinch = 0.25; return false; },
-  onPart(p, n, _h, w) { const s = p.state; s.shots = 0; s.cd = 0.5; chat(p, w, n === 'head' ? 0.6 : 1.5, 0.5, 'bot_hurt'); if (!p.parts.gun_l!.alive && !p.parts.gun_r!.alive) s.panic = 2.2; },
+  parts: [{ name: 'head', node: 'head', follow: true, hp: 56, mult: 3, weak: 'HEADHUNTED', value: 25, label: 'LOST HIS HEAD', colliders: [{ k: 'ball', r: 0.23, p: [0, 1.88, 0.06] }] }, { name: 'neck', node: 'hull', follow: true, hp: Infinity, mult: 3, weak: 'HEADHUNTED', shut: true, colliders: [{ k: 'ball', r: 0.15, p: [0, 1.76, 0] }] }, ...SIDES.map(([n, d]) => ({ name: `gun_${n}`, node: `gun_${n}`, follow: true, hp: 42, mult: 0.6, value: 25, label: 'DISARMED', colliders: [{ k: 'box' as const, half: [0.1, 0.13, 0.36] as const, p: [d * 0.4, 1.5, 0.45] as const }] }))],
+  onHit(p, h, w) { if (h.part === 'neck' && p.parts.neck!.shut) h.part = h.aim ? undefined : 'head'; if (flattened(p, h, w)) return true; hitRock(p, h); singe(p, h); if (p.parts.head!.alive) p.state.flinch = 0.25; return false; },
+  onPart(p, n, _h, w) { const s = p.state; s.shots = 0; s.cd = 0.5; if (n === 'head') w.open(p, 'neck'); chat(p, w, n === 'head' ? 0.6 : 1.5, 0.5, 'bot_hurt'); if (!p.parts.gun_l!.alive && !p.parts.gun_r!.alive) s.panic = 2.2; },
   onUpdate(p, dt, w) {
     const b = p.bot!, s = p.state, L = limbs(p, 'hull', 'head', 'gun_l', 'gun_r', 'leg_l', 'leg_r'), r = rock(p, dt); if (!smoulder(p, dt, w)) return; const g = gait(p, dt, w, 0.62, { gain: 0.32 }), pace = s.pace as number, eyeAt = w.playerEye, blind = !p.parts.head!.alive, guns = SIDES.filter(([n]) => p.parts[`gun_${n}`]!.alive), far = p.pos.distanceTo(w.playerPos);
     s.cd = (s.cd ?? rand(0.6, 1.6)) - dt; s.move = (s.move ?? 0) - dt; s.t = (s.t ?? rand(5)) + dt; s.flinch = (s.flinch ?? 0) - dt; const back = b.vel.x * Math.sin(b.yaw) + b.vel.z * Math.cos(b.yaw) < -0.2 ? -1 : 1;
