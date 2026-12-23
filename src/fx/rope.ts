@@ -28,17 +28,17 @@ const FX = {
   oil: style({ ...ST.drop, c0: [0.13, 0.062, 0.02], g: -11, stretch: 0.014, die: style({ spr: SPR.splash, s0: 0.8, s1: 2.6, grow: 0.5, c0: [0.1, 0.05, 0.018], a: 0.7, flat: true, fout: 0.2 }) }),
 };
 
-interface Pool { on: boolean; gen: number; p: THREE.Vector3; r: number; to: number; lit: boolean; left: number; /** How much of it burns: the fire runs across. */ k: number; flare: number; seed: number; t: number; e: number }
+interface Pool { /** Metres up per metre of x and of z. */ sx: number; sz: number; on: boolean; gen: number; p: THREE.Vector3; r: number; to: number; lit: boolean; left: number; /** How much of it burns: the fire runs across. */ k: number; flare: number; seed: number; t: number; e: number }
 
 /** Everything the flamethrower draws: the cord of burning liquid, what lights it, where it lands and what stays lying. */
 export class Rope {
   private j = new Float32Array(NJ * J); private n = 0; private noz = new Float32Array(NN * 7); private nn = 0; private held = false; private q: Quality = 'medium';
-  readonly pools: Pool[] = Array.from({ length: NP }, () => ({ on: false, gen: 0, p: new THREE.Vector3(), r: 0, to: 0, lit: false, left: 1, k: 0, flare: 0, seed: 0, t: 0, e: 0 }));
-  readonly mesh: THREE.Mesh; private geo = new THREE.InstancedBufferGeometry(); private a = new THREE.InstancedBufferAttribute(new Float32Array(NP * 4), 4); private b = new THREE.InstancedBufferAttribute(new Float32Array(NP * 4), 4); private u;
+  readonly pools: Pool[] = Array.from({ length: NP }, () => ({ sx: 0, sz: 0, on: false, gen: 0, p: new THREE.Vector3(), r: 0, to: 0, lit: false, left: 1, k: 0, flare: 0, seed: 0, t: 0, e: 0 }));
+  readonly mesh: THREE.Mesh; private geo = new THREE.InstancedBufferGeometry(); private a = new THREE.InstancedBufferAttribute(new Float32Array(NP * 4), 4); private b = new THREE.InstancedBufferAttribute(new Float32Array(NP * 4), 4); private s = new THREE.InstancedBufferAttribute(new Float32Array(NP * 2), 2); private u;
   private puff = 0; private drop = 0; private curl = 0; private time = 0; private smokeT = 0; private lx = 0; private ly = 0; private lz = 0; private lk = 0;
 
   constructor(private c: Ctx, amb: { value: THREE.Color }) {
-    this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1]), 3)); this.geo.setIndex([0, 1, 2, 0, 2, 3]); this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute('ia', this.a); this.geo.setAttribute('ib', this.b);
+    this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1]), 3)); this.geo.setIndex([0, 1, 2, 0, 2, 3]); this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute('ia', this.a); this.geo.setAttribute('ib', this.b); this.s.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute('ic', this.s);
     this.u = { uT: { value: 0 }, uAmb: amb };
     this.mesh = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, vertexShader: VERT, fragmentShader: FRAG, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; this.mesh.visible = false;
@@ -60,15 +60,15 @@ export class Rope {
     if (this.smokeT <= 0 && sp.load < 0.8) { this.smokeT = 0.22; sp.emit(ST.smoke, x, y + 0.5, z, rand(-0.3, 0.3), rand(1, 1.8), rand(-0.3, 0.3), rand(0.9, 1.5), rand(0.35, 0.55), 0.16, 0.15, 0.145); }
   }
 
-  puddle(p: THREE.Vector3, r: number, lit: boolean): PuddleFx {
-    const x = this.pools.find((q) => !q.on); if (!x) return { set() {}, stop() {} }; const gen = ++x.gen; x.on = true; x.p.copy(p); x.r = r * 0.4; x.to = r; x.lit = lit; x.left = 1; x.k = lit ? 0.4 : 0; x.flare = lit ? 0.5 : 0; x.seed = rand(TAU); x.t = x.e = 0;
+  puddle(p: THREE.Vector3, r: number, lit: boolean, up?: THREE.Vector3): PuddleFx {
+    const x = this.pools.find((q) => !q.on); if (!x) return { set() {}, stop() {} }; const gen = ++x.gen; x.on = true; x.p.copy(p); const lean = up && up.y < 0.9999 ? up : null; x.sx = lean ? -lean.x / lean.y : 0; x.sz = lean ? -lean.z / lean.y : 0; x.r = r * 0.4; x.to = r; x.lit = lit; x.left = 1; x.k = lit ? 0.4 : 0; x.flare = lit ? 0.5 : 0; x.seed = rand(TAU); x.t = x.e = 0;
     return {
       set: (nr, l, left) => { if (x.gen !== gen) return; if (l && !x.lit) { x.flare = 1; this.whump(x); } x.to = nr; x.lit = l; x.left = left; },
-      stop: () => { if (x.gen !== gen || !x.on) return; x.on = false; x.gen++; if (x.k > 0.5) this.c.de.add(x.p.x, x.p.y, x.p.z, 0, 1, 0, x.to * 1.25, 30, SPR.scorch, 0, 0, 0, false, true, 0.7); },
+      stop: () => { if (x.gen !== gen || !x.on) return; x.on = false; x.gen++; if (x.k > 0.5) this.c.de.add(x.p.x, x.p.y, x.p.z, ...facing(x), x.to * 1.25, 30, SPR.scorch, 0, 0, 0, false, true, 0.7); },
     };
   }
   /** Wet, and now it is not. */
-  private whump(x: Pool) { const { sp } = this.c; for (let i = 0, k = this.c.n(9 * x.to); i < k; i++) { const a = rand(TAU), r = x.to * Math.sqrt(Math.random()); sp.emit(FX.splash, x.p.x + Math.cos(a) * r, x.p.y + 0.1, x.p.z + Math.sin(a) * r, Math.cos(a) * 0.8, rand(1.4, 3.4), Math.sin(a) * 0.8, rand(0.35, 0.6), rand(0.26, 0.46)); } }
+  private whump(x: Pool) { const { sp } = this.c; for (let i = 0, k = this.c.n(9 * x.to); i < k; i++) { const a = rand(TAU), r = x.to * Math.sqrt(Math.random()); sp.emit(FX.splash, x.p.x + Math.cos(a) * r, x.p.y + 0.1 + x.sx * Math.cos(a) * r + x.sz * Math.sin(a) * r, x.p.z + Math.sin(a) * r, Math.cos(a) * 0.8, rand(1.4, 3.4), Math.sin(a) * 0.8, rand(0.35, 0.6), rand(0.26, 0.46)); } }
 
   /** Throws the particles. Before the sprites are sorted. */
   update(dt: number) {
@@ -93,11 +93,11 @@ export class Rope {
       if (!x.on) continue; live++; x.r = damp(x.r, x.to, 9, dt); x.k = damp(x.k, x.lit ? 1 : 0, x.lit ? 5 : 3, dt); x.flare = Math.max(0, x.flare - dt * 2.4); if (!x.lit) continue;
       const share = (x.to * (0.3 + 0.7 * clamp(x.left * 4))) / Math.max(hot, 2.2), d = x.p.distanceTo(c.cam), lod = clamp(26 / (d + 6), 0.35, 1); x.t += TONGUES[this.q] * share * lod * busy * dt; let g = 0;
       while (x.t >= 1 && g++ < 4) {
-        x.t--; const a = rand(TAU), k = Math.sqrt(Math.random()), r = x.r * k * 0.92, h = (1.15 - k * 0.55) * (0.55 + 0.45 * clamp(x.left * 4)) * (0.7 + x.r * 0.35), X = x.p.x + Math.cos(a) * r, Z = x.p.z + Math.sin(a) * r;
-        if (Math.random() < 0.72) sp.emit(ST.tongue, X, x.p.y + 0.16 * h, Z, -Math.cos(a) * k * 0.35, rand(0.5, 1.1) * h, -Math.sin(a) * k * 0.35, rand(0.35, 0.65), rand(0.22, 0.4) * h * (this.q === 'low' ? 1.3 : 1));
-        else sp.emit(ST.flamePuff, X, x.p.y + 0.12, Z, 0, rand(0.5, 1) * h, 0, rand(0.35, 0.6), rand(0.14, 0.24) * h);
+        x.t--; const a = rand(TAU), k = Math.sqrt(Math.random()), r = x.r * k * 0.92, h = (1.15 - k * 0.55) * (0.55 + 0.45 * clamp(x.left * 4)) * (0.7 + x.r * 0.35), X = x.p.x + Math.cos(a) * r, Z = x.p.z + Math.sin(a) * r, Y = x.p.y + x.sx * Math.cos(a) * r + x.sz * Math.sin(a) * r;
+        if (Math.random() < 0.72) sp.emit(ST.tongue, X, Y + 0.16 * h, Z, -Math.cos(a) * k * 0.35, rand(0.5, 1.1) * h, -Math.sin(a) * k * 0.35, rand(0.35, 0.65), rand(0.22, 0.4) * h * (this.q === 'low' ? 1.3 : 1));
+        else sp.emit(ST.flamePuff, X, Y + 0.12, Z, 0, rand(0.5, 1) * h, 0, rand(0.35, 0.6), rand(0.14, 0.24) * h);
       }
-      if ((x.e -= dt) <= 0) { x.e = rand(0.25, 0.6) / c.q; const a = rand(TAU); sp.emit(ST.ember, x.p.x + Math.cos(a) * x.r * 0.6, x.p.y + 0.2, x.p.z + Math.sin(a) * x.r * 0.6, rand(-0.4, 0.4), rand(0.8, 2), rand(-0.4, 0.4), rand(0.7, 1.4), rand(0.009, 0.018)); }
+      if ((x.e -= dt) <= 0) { x.e = rand(0.25, 0.6) / c.q; const a = rand(TAU); sp.emit(ST.ember, x.p.x + Math.cos(a) * x.r * 0.6, x.p.y + 0.2 + (x.sx * Math.cos(a) + x.sz * Math.sin(a)) * x.r * 0.6, x.p.z + Math.sin(a) * x.r * 0.6, rand(-0.4, 0.4), rand(0.8, 2), rand(-0.4, 0.4), rand(0.7, 1.4), rand(0.009, 0.018)); }
     }
     this.lay(live);
 
@@ -114,9 +114,9 @@ export class Rope {
   }
 
   private lay(live: number) {
-    this.mesh.visible = live > 0; this.geo.instanceCount = live; this.u.uT.value = this.time; if (!live) return; let i = 0; const { array: a } = this.a, { array: b } = this.b;
-    for (const x of this.pools) { if (!x.on) continue; const o = i++ * 4, end = smooth(clamp(x.left / 0.12)); a[o] = x.p.x; a[o + 1] = x.p.y + 0.016 + (i % 4) * 0.004; a[o + 2] = x.p.z; a[o + 3] = x.r * (0.55 + 0.45 * end); b[o] = x.k; b[o + 1] = end; b[o + 2] = x.seed; b[o + 3] = x.flare; }
-    this.a.needsUpdate = this.b.needsUpdate = true;
+    this.mesh.visible = live > 0; this.geo.instanceCount = live; this.u.uT.value = this.time; if (!live) return; let i = 0; const { array: a } = this.a, { array: b } = this.b, { array: s } = this.s;
+    for (const x of this.pools) { if (!x.on) continue; const o = i++ * 4, end = smooth(clamp(x.left / 0.12)); a[o] = x.p.x; a[o + 1] = x.p.y + 0.016 + (i % 4) * 0.004; a[o + 2] = x.p.z; a[o + 3] = x.r * (0.55 + 0.45 * end); b[o] = x.k; b[o + 1] = end; b[o + 2] = x.seed; b[o + 3] = x.flare; s[o / 2] = x.sx; s[o / 2 + 1] = x.sz; }
+    this.a.needsUpdate = this.b.needsUpdate = this.s.needsUpdate = true;
   }
   /** So the shader is compiled before anybody spills anything. */
   warm() { if (this.mesh.visible) return; this.a.array.fill(0, 0, 4); this.a.needsUpdate = true; this.geo.instanceCount = 1; this.mesh.visible = true; }
@@ -154,9 +154,11 @@ export class Rope {
 /** Unlit it has to be seen by its shape alone: a soft edge and a core that nothing shows through. */
 const BODY = [[1, 0.9], [0.55, 1]] as const;
 const _w: [number, number, number] = [0, 0, 0];
+/** The way up from a puddle. */
+const facing = ({ sx, sz }: Pool): [number, number, number] => { const l = Math.hypot(sx, 1, sz); return [-sx / l || 0, 1 / l, -sz / l || 0]; };
 
-const VERT = /* glsl */ `attribute vec4 ia,ib; varying vec2 vP; varying vec4 vB; varying vec3 vW;
-void main(){ vP=position.xz*1.12; vB=ib; vW=ia.xyz+vec3(vP.x*ia.w,0.,vP.y*ia.w); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
+const VERT = /* glsl */ `attribute vec4 ia,ib; attribute vec2 ic; varying vec2 vP; varying vec4 vB; varying vec3 vW;
+void main(){ vP=position.xz*1.12; vB=ib; vec2 d=vP*ia.w; vW=ia.xyz+vec3(d.x,dot(d,ic),d.y); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
 /** Burning: crust and cracks, and a bright lip where it starts to hurt. Only wet: nearly black, shiny, no lip. */
 const FRAG = /* glsl */ `uniform float uT; uniform vec3 uAmb; varying vec2 vP; varying vec4 vB; varying vec3 vW;
 float h2(vec2 p){ p=fract(p*vec2(.1031,.1130)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*37.7); }

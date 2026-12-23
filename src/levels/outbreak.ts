@@ -7,10 +7,13 @@ import { overgrownSky } from '../game/sky';
 import { AMBER_GLOW, FLESH, FLESH2, GILL_GLOW } from '../props/fungus/kit';
 import { backyard } from './backyard';
 import { OUTBREAKS_B } from './outbreak-b';
-import { Growth, at, byHand, g, wave } from './outbreak-kit';
+import { Growth, at, byHand, g, sooner, wave } from './outbreak-kit';
+import { OUTBREAK as park } from './park-fights';
+import { OUTBREAK as ruins } from './ruins-fights';
+import { OUTBREAK as wall } from './wall-fights';
 
 /**
- * Act three: the twelve places at home, with something growing in them. This is the first half, up to the depot; the rest is in outbreak-b.ts.
+ * Act three: the places at home, with something growing in them. This is the first half, up to the depot; the rest is in outbreak-b.ts, and the ruins, the wall and the fair have a file each, *-fights.ts.
  * One new face per place: shambler and runner in the yard, puffer among the china, spitter at the pumps, husk at the party, mother in the museum, and the depot has the lot.
  * Everything arrives as 'sprout'. The `at` in a group is an index into `arrivals`; two kinds on one index come up as company, which is what a puffer is for.
  */
@@ -173,7 +176,7 @@ export const OUTBREAKS: Partial<Record<LevelId, InvasionDef>> = {
       s.later(18.6, -30, (q) => q.giant(0, 0, 13, { solid: false, skin: 'violet', seg: 18 }), { when: 0, size: 1 }).later(-14, -33, (q) => q.giant(0, 0, 11, { solid: false, skin: 'ochre', seg: 18 }), { when: 0, delay: 0.7, size: 1 }).later(4, -72, (q) => bigCloud(q, 60), { when: 1, delay: 0.8, size: 1 });
     }),
   },
-  ...OUTBREAKS_B,
+  ...OUTBREAKS_B, mayan_ruins: sooner(ruins), great_wall: sooner(wall), amusement_park: sooner(park),
 };
 /** The yard waits: all its growth is `later`, and nothing is dressed by itself. */
 function outsideLater(seed: number, more: (s: Growth, b: LevelBuilder) => void) { return (b: LevelBuilder) => { const s = new Growth(b, seed); wild = s; more(s, b); s.done(); }; }

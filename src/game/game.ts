@@ -3,12 +3,12 @@ import { Engine } from '../core/engine';
 import { DesktopInput, makeInput } from '../core/input';
 import { freshSave, loadSave, writeSave } from '../core/save';
 import { actOf, AKIMBO, costOf, forSale, isOpen, openInvasion, openLevels, openOutbreak, ownedOf, recordOf, sectionOf, shortfall, starsToBeat, type Need } from '../core/shop';
-import { ATTACHMENT_IDS, clockOf, INVASION_PAY, isFungus, LEVEL_IDS, LEVEL_PAY, OUTBREAK_PAY, PRICES, RANKS, WEAPON_IDS, type Act, type LevelId, type News, type PropId, type WeaponId } from '../core/catalog';
+import { ATTACHMENT_IDS, clockOf, INVASION_PAY, isFungus, LEVEL_IDS, LEVEL_PAY, OUTBREAK_PAY, PRICES, RANKS, RUNG, WEAPON_IDS, type Act, type LevelId, type News, type PropId, type WeaponId } from '../core/catalog';
 import type { AudioApi, BuiltGun, Checkpoint, FightHud, FxApi, GameApi, GameMode, GameState, GunBuild, GunNode, GunsmithApi, HitInfo, HudState, InputAction, InvasionDef, LevelDef, MedalKey, MedalLine, PartZone, Quality, Results, SaveData, StanceId, UiApi, ViewModelApi } from '../core/types';
 import { heft } from '../core/heft';
 import { altOf } from '../core/jet';
 import { clamp, damp } from '../core/math';
-import { accuracyOf, judge, medalPay, medalsFor, placeOf } from '../core/medals';
+import { accuracyOf, judge, medalPay, medalsFor } from '../core/medals';
 import { words } from '../core/words';
 import { mats } from '../core/mats';
 import { World, type PropImpl } from './world';
@@ -175,7 +175,7 @@ export class Game implements GameApi {
     act = actOf(id, act); const inv = this.robots(id, act); if (inv ? mode === 'rampage' : mode === 'invasion') mode = inv ? 'invasion' : 'rampage';
     this.mode = mode; this.act = act; if (!this.world || !this.fresh || this.level?.id !== id || this.builtAct !== act) this.loadLevel(id, act); this.fresh = false; this.save.lastLevel = id; this.save.lastAct = act; if (over && mode === 'invasion') this.forget(id, act); const from = this.checkAt(id, mode, act); this.sharp = this.soft = 0; this.enlist(inv, from); this.bar = recordOf(this.save, id, act)?.best ?? 0; this.comboRoom = COMBO_BURST; this.bonusAt.clear(); this.score = this.combo = this.comboT = this.topCombo = this.shots = this.kills = 0; this.score = this.carried = from?.score ?? 0; this.gunner.beats.load(from?.tally); this.uncounted = !!from && !from.tally; this.gongs = []; this.settled = false; this.threeAt = null; this.hinted = false; this.clean = true; this.biggest = null; this.runNews = []; this.advert = null; this.endT = -1; this.timeLeft = mode === 'rampage' ? clockOf(id, act) : null; this.slow.t = 0; this.lastTick = 0;
     this.audio.setBoss(false); this.gunner.refill(); this.equipBuild(this.build); this.setState('playing'); this.desktop.lock(); this.prebuild();
-    const hello = () => this.ui.announce(this.level!.name, from ? words(act).again : mode === 'rampage' ? `Wreck everything. ${this.timeLeft} seconds.` : inv && !inv.calm ? inv.hello ?? (mode === 'free' ? words(act).helloFree : words(act).hello) : inv ? (act === 3 && inv.hello) || 'Wreck everything. Take your time.' : 'No clock. No rules.', 'star');
+    const hello = () => this.ui.announce(this.level!.name, from ? words(act).again : mode === 'rampage' ? `Wreck everything. ${Math.ceil(this.timeLeft!)} seconds.` : inv && !inv.calm ? inv.hello ?? (mode === 'free' ? words(act).helloFree : words(act).hello) : inv ? (act === 3 && inv.hello) || 'Wreck everything. Take your time.' : 'No clock. No rules.', 'star');
     if (this.warming) { this.ui.setState('loading'); this.ui.setLoading(0.8, 'LOADING AMMO'); this.onWarm = () => { if (this.state === 'playing') { this.ui.setState('playing'); hello(); } }; } else hello();
   }
   /** Who turns up here, if anybody. */
@@ -186,7 +186,7 @@ export class Game implements GameApi {
   checkpoint(id: LevelId, mode: GameMode, act: Act = 2) { return !!this.checkAt(id, mode, actOf(id, act)); }
   /** Free Fire has no clock and no death, so nothing to be proud of. */
   private medals() { return this.level && this.mode !== 'free' ? medalsFor(this.act, this.level.id, !!this.save.invasion.seen) : []; }
-  private gongPay() { return medalPay(this.act, placeOf(this.act, this.level!.id)); }
+  private gongPay() { return medalPay(this.act, RUNG[this.level!.id]); }
   private standing(over: boolean) { return { stars: this.stars(), cleared: !!this.fight?.cleared, timeLeft: this.threeAt ?? this.timeLeft, over }; }
   medalLines(): MedalLine[] {
     const all = this.medals(); if (!all.length) return []; const has = recordOf(this.save, this.level!.id, this.act)?.medals ?? [], tally = this.gunner.beats.save(), run = this.standing(this.state === 'results'), pay = this.gongPay(), out = this.uncounted;
@@ -229,8 +229,8 @@ export class Game implements GameApi {
       slowmo: (t, k) => { if (this.slow.t <= 0) this.slow = { t, k }; }, bonus: (p, label, v) => this.onBonus(p, label, v),
       launch: (k, p, v, s) => this.proj?.add(k, p, v, s),
       hurt: (n, from, knock) => { const p = this.player, h = this.health; if (this.state !== 'playing' || !p || !h || this.endT >= 0) return false; h.guard = carries(this.build.tree, 'apple_pie') ? PIE : 1; if (!h.hurt(n, from)) return false; if (knock) { const x = p.pos.x - from.x, z = p.pos.z - from.z, q = Math.hypot(x, z) || 1; p.nudge((x / q) * knock, (z / q) * knock); } return true; },
-      part: (p, z) => this.onPart(p, z), weak: (p, z, k) => this.onWeak(p, z, k), gone: (p) => this.fight?.gone(p), sky: (d, s) => this.sky?.shift(d, s),
-    })); w.bounds = l.bounds; w.act = act;
+      part: (p, z, at) => this.onPart(p, z, at), weak: (p, z, k) => this.onWeak(p, z, k), gone: (p) => this.fight?.gone(p), sky: (d, s) => this.sky?.shift(d, s),
+    })); w.bounds = l.bounds; w.climb = l.climb; w.act = act;
     w.scene.add(this.fxHost); this.engine.applySky(w.scene, sky, indoor); this.sky = new SkyShift(w.scene, sky); this.audio.setSpace(l.space); l.build(w); if (act !== 1 && inv) inv.extras?.(w); if (act === 3) w.spores.soil.set(inv?.soil ?? (indoor ? 0xa89c8a : 0x6b4b31)); w.settle();
     this.player = new Player(w, l); w.playerPos.copy(this.player.pos); this.proj = new Projectiles(w, (k) => { this.mark(k); }, this.gunner.beats);
     this.player.onStep = () => this.audio.play('footstep', { gain: 0.25 }); this.player.onLand = () => this.audio.play('land', { gain: 0.4 });
@@ -297,7 +297,7 @@ export class Game implements GameApi {
   /** The mark on the crosshair. True when it was a soft spot and that has its own noise. */
   private mark(kill: boolean) { const s = this.soft; this.soft = 0; this.ui.hit(s === 2 ? 'weakkill' : kill ? 'kill' : s ? 'weak' : 'hit'); if (s) this.audio.play(s === 2 ? 'weak_kill' : 'weak_hit', { gain: s === 2 ? 0.75 : 0.5, pitch: s === 2 ? Math.min(1.6, 0.94 + this.sharp * 0.06) : 1 }); return s > 0; }
   /** Something came off a robot. */
-  private onPart(p: PropImpl, z: PartZone) { if (this.state !== 'playing') return; this.ui.hit('kill'); if (z.value) this.onBonus(p.center, z.label ?? 'PART OFF', z.value, !!p.bot); }
+  private onPart(p: PropImpl, z: PartZone, at = p.center) { if (this.state !== 'playing') return; this.ui.hit('kill'); if (z.value) this.onBonus(at, z.label ?? 'PART OFF', z.value, !!p.bot); }
   /** Trick bonus. Nine pellets in one bullseye are one bullseye. */
   private onBonus(p: THREE.Vector3, label: string, v: number, bots = false) {
     if (this.state !== 'playing' || !(v > 0)) return; let b = this.bonusAt.get(label); if (!b) this.bonusAt.set(label, (b = { paid: -9, shown: -9 })); if (this.time - b.paid < 0.35) return; b.paid = this.time; v = this.pay(v, bots); this.award(v);

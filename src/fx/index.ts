@@ -172,7 +172,7 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
     rope(a, b, out, lit, load) { rope.rope(a, b, out, lit, load); },
     nozzle(p, d, lit) { rope.nozzle(p, d, lit); if (!lit) return; gunLight.position.set(p.x, p.y + 0.05, p.z - 0.06); gunLight.color.setRGB(1, 0.5, 0.16); gunI = rand(1.1, 1.7); gunT = 1; },
     splat(p, n, lit) { rope.splat(p, n, lit); },
-    puddle: (p, r, lit) => rope.puddle(p, r, lit),
+    puddle: (p, r, lit, up) => rope.puddle(p, r, lit, up),
     laser(slot, a, b, color, on) {
       if (slot < 0 || slot >= NL) return; lsOn[slot] = on ? 1 : 0; if (!on) return; const o = slot * 10, h = col(color); ls[o] = a.x; ls[o + 1] = a.y; ls[o + 2] = a.z; ls[o + 3] = b.x; ls[o + 4] = b.y; ls[o + 5] = b.z; ls[o + 6] = h.r; ls[o + 7] = h.g; ls[o + 8] = h.b;
     },

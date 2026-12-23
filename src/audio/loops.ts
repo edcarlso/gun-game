@@ -3,6 +3,7 @@ import type { LoopName } from '../core/types';
 import { type Kit, R, type Recipes } from './dsp';
 import { RIP } from './gau8';
 import { bubble, squelch } from './materials';
+import { ROLLING } from './places';
 
 /** Nearest frequency that completes whole cycles in the loop. */
 const whole = (f: number, len: number) => Math.round(f * len) / len;
@@ -11,6 +12,7 @@ const TAU = Math.PI * 2;
 function steady(k: Kit, len: number, make: (sec: number) => Float32Array): Float32Array { const n = Math.round(len * k.sr), b = make((n * 2) / k.sr); return b.slice(n, n * 2); }
 
 export const LOOPS: Recipes<LoopName> = {
+  ...ROLLING,
   gau8: RIP.loop,
   fire: R(1, 32000, function* (k) {
     const L = 3.4, b = k.grit(k.lp(k.noise(L, 'brown'), 420), 9, 0.55, 1); k.norm(b, 0.5); yield; k.mix(b, k.grit(k.bp(k.noise(L, 'pink'), 900, 0.5), 14, 0.7, 1), 0, 0.5); yield;

@@ -1,5 +1,5 @@
 import { ACT_ONE, ACT_THREE, ACT_TWO, clockOf, LEVEL_GOAL, PRICES, type Act, type LevelId } from '../core/catalog';
-import { actIsOpen, actOf, actTwoOpen, beaten, forSale, isOpen, lastActOpen, nextUp, recordOf, stepBefore, type Step } from '../core/shop';
+import { actIsOpen, actOf, actTwoOpen, beaten, forSale, isLate, isOpen, lastActOpen, nextUp, recordOf, stepBefore, type Step } from '../core/shop';
 import type { GameApi, GameMode, LevelDef } from '../core/types';
 import { words } from '../core/words';
 import { icon, iconSvg } from './icons';
@@ -67,7 +67,7 @@ export function levelsScreen(game: GameApi, nav: Nav): Screen {
   const card = (l: LevelDef) => {
     const ok = isOpen(game.save, l.id, act), r = recordOf(game.save, l.id, act), before = stepBefore(l.id, act), art = h('span', 'lv-art'), name = before ? game.displayName(before.id) : 'the last one'; art.style.background = l.poster;
     const b = h('button', `lv ${ok ? '' : 'locked'} ${act > 1 ? 'inv' : ''} ${act === 3 ? 'fun' : ''} ${r?.cleared ? 'clear' : ''}`, art, h('span', 'lv-txt', h('b', 'lv-name', l.name), h('span', 'lv-blurb', act > 1 && l.id !== 'mars' ? (act === 3 && DAMP[l.id]) || words(act).blurb : l.blurb), ok && medalList(medalsAt(game, act, l.id), 'card'),
-      ok ? h('span', 'lv-rec', starRow(r?.stars ?? 0), h('span', '', act > 1 && game.checkpoint(l.id, 'invasion', act) ? 'Checkpoint: the final boss' : r ? `Best ${money(r.best)}` : act > 1 ? words(act).fresh : l.id === 'downtown' ? 'Still intact. No clock' : 'Still intact')) : h('span', 'lv-rec', h('span', 'lv-price', icon('lock'), act > 1 ? h('span', '', `Clear ${name}`, h('small', '', `or 90% of the ${words(act).foes} in it. Not for sale`)) : h('span', '', `3 stars in ${name}`, h('small', '', `or earn ${money(Math.max(0, LEVEL_GOAL[l.id] - game.save.career))} more`))))));
+      ok ? h('span', 'lv-rec', starRow(r?.stars ?? 0), h('span', '', act > 1 && game.checkpoint(l.id, 'invasion', act) ? 'Checkpoint: the final boss' : r ? `Best ${money(r.best)}` : act > 1 ? words(act).fresh : l.id === 'downtown' ? 'Still intact. No clock' : isLate(game.save, { id: l.id, act }) ? 'New. Still intact' : 'Still intact')) : h('span', 'lv-rec', h('span', 'lv-price', icon('lock'), act > 1 ? h('span', '', `Clear ${name}`, h('small', '', `or 90% of the ${words(act).foes} in it. Not for sale`)) : h('span', '', `3 stars in ${name}`, h('small', '', `or earn ${money(Math.max(0, LEVEL_GOAL[l.id] - game.save.career))} more`))))));
     b.type = 'button'; b.style.setProperty('--ac', l.accent); b.onclick = () => { if (ok) { game.audio.play('ui_click'); launch(game, nav, l.id, modeRef.v, act); } else nope(b); };
     if (ok && l.id === game.save.lastLevel) b.dataset.auto = '1'; if (!ok) b.setAttribute('aria-disabled', 'true'); return b;
   };

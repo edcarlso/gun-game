@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { BotId } from '../core/catalog';
-import type { Arrival, ColliderSpec, LevelBuilder, V3, Wave, WaveGroup } from '../core/types';
+import type { Arrival, ColliderSpec, InvasionDef, LevelBuilder, V3, Wave, WaveGroup } from '../core/types';
 import type { SignStyle } from '../core/mats';
 import type { Sculpt, Surf } from '../core/sculpt';
 import type { World } from '../game/world';
@@ -129,6 +129,8 @@ export class Growth extends Site {
 const PACE = 0.72;
 export const g = (kind: string, count: number, delay = 0, gap = 1.1, at?: number): WaveGroup => ({ bot: `fun_${kind}` as BotId, count, delay: delay * PACE, gap: gap * PACE, at });
 export const wave = (title: string, sub: string, ...groups: WaveGroup[]): Wave => ({ title, sub, groups });
+/** The later the wave, the less anybody waits for anybody. On a phone the ninth still queues. */
+export const sooner = (d: InvasionDef) => { d.waves.forEach((w, i, all) => { if (!w.boss) for (const q of w.groups) q.delay = (q.delay ?? 0) * (0.9 - (0.22 * i) / all.length); }); return d; };
 export const at = (x: number, z: number, y = 0): Arrival => ({ p: [x, y, z], how: 'sprout' });
 export const grow = (seed: number, o: Parameters<Growth['overrun']>[0], more?: (s: Growth) => void) => (b: LevelBuilder) => { const s = new Growth(b, seed); more?.(s); s.overrun(o); s.done(); };
 

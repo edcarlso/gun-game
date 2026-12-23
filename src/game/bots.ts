@@ -27,7 +27,7 @@ export class Mech {
   list: PropImpl[] = []; private batches = new Map<string, Batch>(); private grid: Nav | null = null; private tick = 0;
   /** How many may attack at once. */ tokens = { shoot: 2, melee: 3 }; /** The run is over: everybody stands where he is. */ truce = false;
   constructor(private w: World) {}
-  get nav() { return (this.grid ??= new Nav(this.w.bounds.min, this.w.bounds.max, this.w.solids, this.w.props.values())); }
+  get nav() { return (this.grid ??= new Nav(this.w.bounds.min, this.w.bounds.max, this.w.solids, this.w.props.values(), this.w.climb)); }
   get mapped() { return !!this.grid; }
 
   // ── drawing ──
@@ -148,7 +148,7 @@ export class Mech {
     if (p.pos.distanceTo(w.playerPos) < r + 0.3) w.hurt(22, p.pos.clone(), { knock: 5 });
   }
   private glide(p: PropImpl, mx: number, mz: number, dt: number, nav: Nav, me: THREE.Vector3) {
-    const b = p.bot!, d = b.d, floor = nav.floorAt(p.pos.x, p.pos.z), h = b.want === 2 ? b.height : b.stun > 0 ? 0.5 : d.fly!; b.grounded = false; const want = clamp(Math.max(floor, b.want === 2 ? nav.floorAt(me.x, me.z) : floor) + h - p.pos.y, -1, 1) * (b.stun > 0 ? 3 : 5); b.vy = damp(b.vy, want, 5, dt); b.vel.y = b.vy;
+    const b = p.bot!, d = b.d, floor = nav.bare(p.pos.x, p.pos.z) ? nav.floorAt(me.x, me.z) /* over the edge: as high as he is, or it dips */ : nav.floorAt(p.pos.x, p.pos.z), h = b.want === 2 ? b.height : b.stun > 0 ? 0.5 : d.fly!; b.grounded = false; const want = clamp(Math.max(floor, b.want === 2 ? nav.floorAt(me.x, me.z) : floor) + h - p.pos.y, -1, 1) * (b.stun > 0 ? 3 : 5); b.vy = damp(b.vy, want, 5, dt); b.vel.y = b.vy;
     _a.set(mx, b.vy, mz); const s = _a.length(); if (s > 0.05) {
       _a.divideScalar(s); _b.copy(p.pos); _b.y += d.h * 0.5; const hit = this.w.raycast(_b, _a, d.r + 0.15 + s * dt, undefined, SOLID);
       if (hit) { const n = hit.normal, v = mx * n.x + b.vy * n.y + mz * n.z; if (v < 0) { mx -= n.x * v; mz -= n.z * v; b.vy -= n.y * v; b.kick.multiplyScalar(0.5); if (hit.surf.kind === 'prop' && Math.abs(n.y) < 0.6) b.vy = Math.max(b.vy, 2.4); } }

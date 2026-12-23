@@ -7,6 +7,7 @@ import { compile, type Kitline, rot, type Score, type Tune } from './score';
 import { A } from './scores/a';
 import { B } from './scores/b';
 import { C } from './scores/c';
+import { D } from './scores/d';
 
 const PENT_FILLS: Kitline[] = [
   { snare: '........x.xoX.X.', tom_lo: '..............x.', kick: 'x.......x.....x.' },
@@ -50,7 +51,7 @@ const RAMPAGE: Score = {
   heat: [[0.3, { hat_open: '..x...x...x...x.' }], [0.55, { kick: 'xxxxxxxxxxxxxxxx' }], [0.8, { anvil: '....x..x....x..x', tom_lo: 'x.......x.......' }]],
   leads: [[[0, 88, 2], [2, 86, 2], [4, 83, 2], [6, 81, 2], [8, 79, 2], [10, 76, 2], [12, 79, 4]], [[0, 76, 1], [1, 79, 1], [2, 83, 1], [3, 79, 1], [4, 76, 1], [5, 79, 1], [6, 83, 1], [7, 79, 1], [8, 77, 1], [9, 81, 1], [10, 84, 1], [11, 81, 1], [12, 77, 1], [13, 81, 1], [14, 84, 1], [15, 81, 1]], [[0, 88, 8], [8, 89, 4], [12, 88, 4]], [[0, 82, 4], [4, 81, 4], [8, 79, 4], [12, 77, 2], [14, 76, 2]]],
 };
-export const SONGS: Record<string, Score> = { menu: MENU, play: PLAY, rampage: RAMPAGE, ...A, ...B, ...C };
+export const SONGS: Record<string, Score> = { menu: MENU, play: PLAY, rampage: RAMPAGE, ...A, ...B, ...C, ...D };
 const tunes = new Map<string, Tune>();
 /** "museum", or "museum~" for the one that has gone off (act three). */
 export function tune(name: string): Tune { let t = tunes.get(name); if (!t) { tunes.set(name, (t = compile(name.endsWith('~') ? rot(SONGS[name.slice(0, -1)]!) : SONGS[name]!))); if (t.errors.length) console.warn(`song ${name}:`, t.errors); } return t; }

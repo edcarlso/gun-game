@@ -1,11 +1,17 @@
 import * as THREE from 'three';
-import type { ColliderSpec, V3 } from '../core/types';
+import type { ColliderSpec, LevelDef, V3 } from '../core/types';
 import { rand } from '../core/math';
 import type { PropImpl } from './world';
 
-/** Cell size, small robot clearance, wide (boss) clearance, step a robot climbs, head height, highest thing that can be a floor. */
+/** Cell size, small robot clearance, wide (boss) clearance, step a robot climbs, head height, highest thing that can be a floor where the level does not say (LevelDef.climb). */
 const S = 0.5, NEAR = 0.34, WIDE = 0.95, STEP = 0.55, HEAD = 1.7, TOP = 2.2, FAR = 65535;
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Vector3(), _h = new THREE.Vector3(), _u = new THREE.Vector3(), _l = new THREE.Vector3(), I = new THREE.Quaternion(), O = new THREE.Vector3();
+/** Metres up per metre of x and of z, and how high the floor is at the point that was asked about. */
+export interface Slope { x: number; z: number; y: number }
+/** Lay something that was drawn for a level floor along a sloping one, round `p`. Every edge stays above the same spot on the map, which is what hurts or does not. */
+export function lay(m: THREE.Matrix4, p: THREE.Vector3, s: Slope | null) { if (s) { const e = m.elements; for (let i = 0; i < 12; i += 4) e[i + 1]! += s.x * e[i]! + s.z * e[i + 2]!; e[13]! += s.x * (e[12]! - p.x) + s.z * (e[14]! - p.z); } return m; }
+/** How far up or down the floor is that far from the middle. */
+export const rise = (s: Slope | null, dx: number, dz: number) => (s ? s.x * dx + s.z * dz : 0);
 /** Things robots walk round rather than through. Everything else gets trampled or shoved. */
 export const isHeavy = (p: PropImpl) => !p.def.bot && (p.def.fixed ? p.def.hp > 60 || !!p.def.explosive : p.mass > 60 && p.def.hp > 20);
 
@@ -16,14 +22,16 @@ export const isHeavy = (p: PropImpl) => !p.def.bot && (p.def.fixed ? p.def.hp > 
 export class Nav {
   readonly nx: number; readonly nz: number; private x0: number; private z0: number;
   /** Height of the walkable surface per cell. */ readonly floor: Float32Array;
-  /** Bit 1: too close to scenery for anyone. Bit 2: too tight for a boss. */ private solid: Uint8Array; private heavy: Uint8Array;
+  /** Bit 1: too close to scenery for anyone. Bit 2: too tight for a boss. Bit 4: no floor at all. */ private solid: Uint8Array; private heavy: Uint8Array;
   private small: Uint16Array; private wide: Uint16Array; private squeeze: Uint16Array; private queue: Int32Array; private marks = new Map<PropImpl, { cells: number[]; x: number; y: number; z: number }>();
   private src = -1; private age = 9; private dirty = true; private wideFor = -1; private squeezeFor = -1; private flood = 0; private sweep = 0;
+  /** Which way the last shape rastered leans, null when level; and the cells whose floor does. Only kept where the level has a `climb`. */ private lean: { x: number; z: number } | null = null; private slopes = new Map<number, { x: number; z: number }>();
 
-  constructor(min: V3, max: V3, statics: readonly ColliderSpec[], props: Iterable<PropImpl>) {
+  constructor(min: V3, max: V3, statics: readonly ColliderSpec[], props: Iterable<PropImpl>, private climb?: LevelDef['climb']) {
     this.x0 = min[0]; this.z0 = min[2]; const nx = (this.nx = Math.max(4, Math.min(260, Math.ceil((max[0] - min[0]) / S)))), nz = (this.nz = Math.max(4, Math.min(260, Math.ceil((max[2] - min[2]) / S)))), n = nx * nz;
     this.floor = new Float32Array(n).fill(min[1]); this.solid = new Uint8Array(n); this.heavy = new Uint8Array(n); this.small = new Uint16Array(n).fill(FAR); this.wide = new Uint16Array(n).fill(FAR); this.squeeze = new Uint16Array(n).fill(FAR); this.queue = new Int32Array(n);
-    for (const c of statics) this.raster(c, O, I, 1, 0, (i, _y0, y1) => { if (y1 <= min[1] + TOP && y1 > this.floor[i]!) this.floor[i] = y1; });
+    const top = typeof climb === 'function' ? Float32Array.from({ length: n }, (_, i) => min[1] + climb(this.x(i), this.z(i))) : null, most = min[1] + (typeof climb === 'number' ? climb : TOP); if (top) for (let i = 0; i < n; i++) if (top[i] === -Infinity) this.solid[i] = 7;
+    for (const c of statics) this.raster(c, O, I, 1, 0, (i, _y0, y1) => { if (y1 <= (top ? top[i]! : most) && y1 > this.floor[i]!) { this.floor[i] = y1; if (climb !== undefined) this.lean ? this.slopes.set(i, this.lean) : this.slopes.delete(i); } });
     for (const c of statics) this.raster(c, O, I, 1, WIDE, (i, y0, y1, d) => { const f = this.floor[i]!; if (y1 > f + STEP && y0 < f + HEAD) this.solid[i]! |= d < NEAR ? 3 : 2; });
     for (let i = 0; i < n; i++) { const x = (i % nx) + 0.5, z = Math.floor(i / nx) + 0.5, e = Math.min(x, z, nx - x, nz - z) * S; if (e < WIDE) this.solid[i]! |= e < NEAR ? 3 : 2; }
     for (const p of props) this.add(p);
@@ -40,6 +48,7 @@ export class Nav {
       const ax = (k: 'x' | 'z' | 'y') => { let t = 0; for (const [v, h] of [[_l.set(1, 0, 0), _h.x], [_l.clone().set(0, 1, 0), _h.y], [_l.clone().set(0, 0, 1), _h.z]] as const) t += Math.abs(v.applyQuaternion(_q)[k]) * h; return t; };
       ex = ax('x'); ez = ax('z'); hy = ax('y'); if (Math.abs(_u.y) < 0.7) { _q.identity(); _u.set(0, 1, 0); _h.set(ex, hy, ez); } else tilt = Math.abs(_u.y) < 0.999; if (_u.y < 0) _u.negate();
     }
+    this.lean = tilt ? { x: -_u.x / _u.y, z: -_u.z / _u.y } : null;
     const i0 = Math.max(0, Math.floor((_c.x - ex - pad - this.x0) / S)), i1 = Math.min(this.nx - 1, Math.floor((_c.x + ex + pad - this.x0) / S)), j0 = Math.max(0, Math.floor((_c.z - ez - pad - this.z0) / S)), j1 = Math.min(this.nz - 1, Math.floor((_c.z + ez + pad - this.z0) / S)); if (i1 < i0 || j1 < j0) return;
     _q.invert(); const px = _c.x + _u.x * _h.y, py = _c.y + _u.y * _h.y, pz = _c.z + _u.z * _h.y;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -64,6 +73,10 @@ export class Nav {
   x(c: number) { return this.x0 + ((c % this.nx) + 0.5) * S; } z(c: number) { return this.z0 + (Math.floor(c / this.nx) + 0.5) * S; }
   ok(c: number, big = false) { return c >= 0 && !(this.solid[c]! & 1) && (big || !this.heavy[c]); }
   floorAt(x: number, z: number) { const c = this.cell(x, z); return c < 0 ? 0 : this.floor[c]!; }
+  /** Nobody walks here, whatever it looks like: `climb` said -Infinity. */
+  bare(x: number, z: number) { const c = this.cell(x, z); return c >= 0 && !!(this.solid[c]! & 4); }
+  /** The ramp under a point, or null where the floor is level, and everywhere in a place without `climb`. */
+  slope(x: number, z: number): Slope | null { const c = this.slopes.size ? this.cell(x, z) : -1, s = c < 0 ? undefined : this.slopes.get(c); return s ? { x: s.x, z: s.z, y: this.floor[c]! + s.x * (x - this.x(c)) + s.z * (z - this.z(c)) } : null; }
   /** Call every frame. Refloods when the player has moved to another cell or something heavy went away, a few times a second at most. */
   update(dt: number, player: THREE.Vector3) {
     this.age += dt; if ((this.sweep -= dt) <= 0) { this.sweep = 0.6; for (const [p, m] of this.marks) if (Math.abs(p.pos.x - m.x) + Math.abs(p.pos.y - m.y) + Math.abs(p.pos.z - m.z) > 0.3) { this.drop(p); this.add(p); } }
@@ -110,7 +123,7 @@ export class Nav {
   private roomy(c: number, k: number) { const i = c % this.nx, j = Math.floor(c / this.nx), h = this.floor[c]!; if (i < k || j < k || i >= this.nx - k || j >= this.nz - k) return false; for (let b = -k; b <= k; b++) for (let a = -k; a <= k; a++) { const e = c + b * this.nx + a; if (!this.ok(e) || Math.abs(this.floor[e]! - h) > 0.3) return false; } return true; }
   /** Open, reachable, spread out, away from the player and not inside anything. Gives way on distance and elbow room before it gives up. */
   arrivals(n: number, minDist: number, props: Iterable<PropImpl>): THREE.Vector3[] {
-    const px = this.x(Math.max(0, this.src)), pz = this.z(Math.max(0, this.src)), low: PropImpl[] = []; for (const q of props) if (!q.def.bot && q.pos.y < 1.6) low.push(q); const pool: number[] = [], all = this.nx * this.nz;
+    const px = this.x(Math.max(0, this.src)), pz = this.z(Math.max(0, this.src)), low: PropImpl[] = []; for (const q of props) if (!q.def.bot && (this.climb === undefined ? q.pos.y : q.pos.y - this.floorAt(q.pos.x, q.pos.z)) < 1.6) low.push(q); const pool: number[] = [], all = this.nx * this.nz;
     for (const [room, far, gap] of [[3, 1, 0.7], [2, 1, 0.5], [2, 0.7, 0.3], [1, 0.5, 0], [0, 0.2, 0]] as const) {
       for (let k = 0; k < 900 && pool.length < 60; k++) { const c = Math.floor(Math.random() * all); if (this.small[c]! === FAR) continue; const x = this.x(c), z = this.z(c); if (Math.hypot(x - px, z - pz) < minDist * far || !this.roomy(c, room) || low.some((q) => Math.abs(q.center.x - x) < q.size.x / 2 + gap && Math.abs(q.center.z - z) < q.size.z / 2 + gap)) continue; pool.push(c); }
       if (pool.length >= n * 2) break;

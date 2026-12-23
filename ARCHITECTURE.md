@@ -61,7 +61,7 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 - Shop: a build is legal when `shortfall(save, tree)` is empty. Builds are loadouts, so one Uzi may be in several of them, but each copy on one gun must be owned; akimbo needs two of everything. Gunsmith edits go through `Smith.pay()`: free if owned, otherwise the first tap names the price and the second pays. "Unlock everything" makes every count infinite; builds it leaves behind wait in `save.shelved`.
 - The campaign is `CAMPAIGN`: act one is `ACT_ONE` (downtown last), act two is `ACT_TWO` (the same places with robots, mars last). `play(level, mode, act)`; act two has its own records in `save.invasion` and only opens by winning, never by money. "Unlock everything" opens it too, but only once the aliens have turned up downtown (`save.invasion.seen`); until then no menu mentions them. `'rampage'` in a place with robots becomes `'invasion'`; `'free'` there means the player cannot die.
 - `clockOf(id, act)` is the only place that knows how long a run lasts: 90 s in the first two places, 80 s after that, null where nobody counts. Every text about the clock asks it.
-- Act one places are never bought. The next in `ACT_ONE` opens at 90% destruction of the one before, or at `LEVEL_GOAL` career. Release version: `package.json`, shown bottom left. Every release needs an entry in `core/changelog.ts` (the build checks); players see it once after updating (`ui/whatsnew.ts`).
+- Act one places are never bought. The next in `ACT_ONE` opens at 90% destruction of the one before, or at `LEVEL_GOAL` career. A place put in between later gets a half `RUNG` (`catalog.ts`: pay in acts two and three and for medals goes by that, so nobody else's moves) and goes on `ADDED`: old saves that are past it find it open (`openAdded`), and PLAY only sends them there when nothing is waiting ahead. Release version: `package.json`, shown bottom left. Every release needs an entry in `core/changelog.ts` (the build checks); players see it once after updating (`ui/whatsnew.ts`).
 - Ammo stays with a gun that is put away (`Gunner.stash`); a run starts with everything full. Built guns are cached in `Game.guns`, so never dispose one you were handed.
 - `play()` is synchronous, but the clock and picture hold (`game.warming > 0`, loading screen up) until shaders have compiled. Direct `step()` calls ignore that.
 
@@ -89,7 +89,8 @@ A robot is a `PropDef` with a `bot` block (`BotDef` in `types.ts`), in `src/prop
 - Ask `w.mayAttack` before the wind-up. Show the wind-up for at least 0.4 s (`p.bot.tint`, a sound, `w.warn` for anything with an area). Drop the attack while `p.bot.stun > 0`.
 - Hurt the player with `w.hurt` (claw about 10), `w.bolt` (5 to 9), `w.missile`, or `w.explode` with `hurt`. An explosion without `hurt` never touches the player.
 - Named groups in the model are the moving parts: `node(p, 'claw_l').rotation.x`. Everything else fuses into one mesh. Robots draw in batches of 14 per type, one call per moving part: keep to about 5 named groups and 2500 triangles, 7000 for a boss. Shared `mats` only.
-- `parts` are hit zones with their own hp; `h.part` says which one was hit, `p.parts.arm_l.alive` whether it is still on. `node` falls off by itself. Set `follow` only if the zone swings.
+- `parts` are hit zones with their own hp, on any prop; `h.part` says which one was hit, `p.parts.arm_l.alive` whether it is still on. `node` falls off by itself. Set `follow` only if the zone swings.
+- `ghost: true` on a zone: shot and blown up, never touched. For what moves on a fixed prop, a gondola or a train: draw it yourself and move the zone with `w.pose(p, 'car_3', m)`, twenty times a second, `m` being where it is now compared with where it was built. A blast counts by the distance to such a zone. `keep: true` in `DebrisOpts`: this piece goes last (a boulder that is still rolling).
 - `onDestroy: (p, h, w) => scrap(p, h, w, ['claw_l'])` throws the named parts. Stop loops there; also hand them to `w.own`.
 - Machines only: metal, glowing eyes, wires. Nothing that ever looked alive.
 
@@ -104,7 +105,7 @@ A robot is a `PropDef` with a `bot` block (`BotDef` in `types.ts`), in `src/prop
 ```
 
 ## How to write an invasion level
-Downtown and mars carry `invasion` on their `LevelDef`; the other eleven have an entry in `src/levels/invasion.ts`. Only `waves` is required.
+Downtown and mars carry `invasion` on their `LevelDef`; the other places have an entry in `src/levels/invasion.ts`, and the ruins, the wall and the fair a file each, `src/levels/*-fights.ts`, with both acts in it. Only `waves` is required.
 ```ts
 { waves: [
   { title: 'WALK-INS', sub: 'No appointment.', groups: [{ bot: 'bot_claw', count: 4 }] },
@@ -118,10 +119,12 @@ Downtown and mars carry `invasion` on their `LevelDef`; the other eleven have an
 - Stars and the next place count robots killed by `weight`. Robots from `w.summon` count for nothing. Props pay as always, but what a robot breaks pays nobody.
 - At most 8 robots at once on low, 10 medium, 12 high (`BOTS` in `game.ts`), the rest queue. 7 s between waves, in which the player heals.
 - `bot_boss_big` is 5.6 m tall: not under a low ceiling. `sky` recolours a place for act two; fog only changes where the place has fog.
-- Music per place: `LEVEL_SONGS` in `src/audio/songs.ts`.
+- Music per place: `src/audio/scores/`, by level id. How to write one: `src/audio/score.ts`. A place without one gets the general tune and no error, so `tests/places.mjs` asks.
+- Robots walk no higher than 2.2 m above `bounds.min.y`. A level with stairs or slopes sets `climb`: a height, or a function of x and z for one that has roofs they must keep off (`-Infinity` = nobody walks here). One floor per half metre. With `climb`, rings, holes, puddles and the flamethrower's fuel lie along the ramps; without it nothing changes, however crooked the floor. Fuel does not lie on anything steeper than 29 degrees.
+- `decks` keep the player on rectangles inside the bounds without a wall, so that bullets and boulders go over the edge and he does not. Rectangles that touch are one floor.
 
 ## Act three
-`ACT_THREE` is the twelve places on Earth again, downtown last. It opens by winning mars (old saves too), and keeps its records and checkpoint in `save.outbreak`. Its levels are entries in `OUTBREAKS`, same shape as above; downtown's own `invasion` is not used. `b.act` tells a level which act it is built for.
+`ACT_THREE` is the places on Earth again, downtown last. It opens by winning mars (old saves too), and keeps its records and checkpoint in `save.outbreak`. Its levels are entries in `OUTBREAKS`, same shape as above; downtown's own `invasion` is not used. `b.act` tells a level which act it is built for.
 - Only objects and fungus. No people, no bodies, no animals, no blood: hits give spores, caps and goo. A soft arm is never debris (last argument of `splat`): on the floor it looks like a person's.
 - Everything arrives as `'sprout'`: 1.5 s of cracking floor under a ring (2.6 s for a boss), then it grows out. While `bot.sink` is above 0.2 it cannot attack, above 0.9 it cannot be hurt. `soil` on the `InvasionDef` is the colour of the floor that breaks.
 - Soft spots work as on robots, but look like caps instead of glowing. Hits there get their own marker and sound; kills there in a row (5 s) pay up to three times. `shut: true` keeps it closed until `w.open(p, name)`.
@@ -144,8 +147,9 @@ One idea: fuel is seconds of burning, wherever it is. In the air it is a glob, o
 - `tests/flame.mjs` covers the jet, puddles, wet and lit, the tank and how much of a shop one match may take. `jet`, `floor`, `wet`, `tank` or `town` runs one part.
 - `tests/skill.mjs` covers plate, the aim rule, blasts, beats and weight. Run it after touching any `plate`: it checks how many hits a cheap gun needs and prints what hosing takes.
 - `tests/medals.mjs` covers the table of medals, what each one is judged by and what is paid. Move its inputs along with a threshold.
-- `tests/fungus.mjs rules` covers act three's campaign, saves and mechanics, `places` wins all twelve. Without an argument it does both.
-- `tests/robots.mjs` covers the invasion rules, `tests/smoke.mjs` every place in act one and two of them in act two.
+- `tests/fungus.mjs rules` covers act three's campaign, saves and mechanics, `places` wins every place in it. Without an argument it does both.
+- `tests/robots.mjs` covers the invasion rules, `tests/smoke.mjs` every place in act one and five of them in act two.
+- `tests/places.mjs` has the pay of every old place typed out, plays the ladder on paper, and tries `climb`, `decks`, `keep`, ghost zones and tilted rings on a hill of its own. It also asks every place for its own song and its waves in both later acts. `LEVEL_PAY` of a new place is measured: ten rounds, median near what its `RUNG` should bring.
 - Set `save.settings.quality` explicitly in tests: on `auto` a slow software renderer steps the tier down after 5 s.
 - `NO_HMR=1 npx vite --port <port> --strictPort` then `node tests/shot.mjs <url> .shots/x.png --eval "..."` (software GL: slow, keep viewports small).
 - `window.__gg` is the `Game`. For deterministic runs: `__gg.engine.renderer.setAnimationLoop(null)` then `__gg.step(1/60, false)` in a loop, last call with `true` to draw.

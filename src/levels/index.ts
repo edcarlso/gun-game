@@ -12,6 +12,9 @@ import { balloonFactory } from './balloonFactory';
 import { oilRefinery } from './oilRefinery';
 import { downtown } from './downtown';
 import { mars } from './mars';
+import { mayanRuins } from './mayanRuins';
+import { greatWall } from './greatWall';
+import { amusementPark } from './amusementPark';
 
 /** In LEVEL_IDS order. */
-export const LEVELS: LevelDef[] = [backyard, chinaShop, gasStation, pinataShop, museum, armyDepot, aquarium, fireworksFactory, balloonFactory, everythingStore, oilRefinery, downtown, mars];
+export const LEVELS: LevelDef[] = [backyard, chinaShop, gasStation, pinataShop, museum, armyDepot, aquarium, mayanRuins, fireworksFactory, balloonFactory, greatWall, everythingStore, amusementPark, oilRefinery, downtown, mars];
