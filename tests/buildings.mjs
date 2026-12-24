@@ -1,7 +1,7 @@
 // Downtown, three houses shorter: what brings one down and what does not, what is left of it, who gets out of the way, and that the rest of the day goes on. Then where a mushroom cloud stands. ONLY=part runs one part.
 import { browser, finish, ok, serve } from './lib.mjs';
 const srv = await serve(), b = await browser(), errors = [], js = (x) => JSON.stringify(x), only = process.env.ONLY;
-const watchdog = setTimeout(() => { console.log('FAIL took longer than 290 s'); process.exit(1); }, 290000);
+const watchdog = setTimeout(() => { console.log('FAIL took longer than 340 s'); process.exit(1); }, 340000);
 const NAMES = ['corner_brick', 'corner_tower', 'corner_shops'];
 try {
   const c = await b.newContext({ viewport: { width: 667, height: 375 } }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(e.stack || e.message)); await p.goto(srv.url); await p.waitForFunction('window.__gg', null, { timeout: 30000 });
@@ -40,6 +40,14 @@ try {
     go(); h = block('corner_brick'); put(0, 0.1, 21); g.fight.phase = 'fight'; g.fight.update = () => {}; const b = g.world.summon('bot_boss_fat', new V(-10.6, 0.15, -17.5)), hp = b.hp; drop('corner_brick'); run(9, () => { if (!h.struck) { b.bot.stun = 9; b.pos.set(-10.6, 0.15, -17.5); } return h.phase === 'down'; }); out.boss = [b.alive, b.hp < hp, Math.abs(b.pos.x + 17.5) > 7.6 || Math.abs(b.pos.z + 17.5) > 7.6]; const at = b.pos.clone(); b.bot.stun = 0; run(5); out.boss.push(b.pos.distanceTo(at) > 3); return out;
   });
   if (last) { ok('a nuke in a house that was nearly down anyway looks like any other', last.foot?.[0] === -17.5 && last.foot[1] === -17.5 && last.stood > 2.5, js(last)); ok('a boss under it is hurt, put outside and walks on', last.boss.every(Boolean), js(last)); }
+
+  const grown = await part('grown over', (names) => {
+    const g = __gg, w = go(3), all = w.shrooms.all, out = {}; for (const id of names) {
+      const h = block(id), mine = () => all.filter((s) => s.on && !s.follow && s.hi > 0.4 && h.over(s.x, s.z, 1.3)), was = g.save.destroyed, n = mine().length, list = mine(), others = all.filter((s) => s.on).length - n; drop(id); const now = mine().length; run(9, () => h.phase === 'down'); run(1);
+      const kill = g.save.destroyed; let any = 0; for (const s of list) { const o = new V(s.x, (s.lo + s.hi) / 2, s.z); o.x += 3; if (w.shrooms.prune(o, new V(-1, 0, 0), 3.2, { damage: 5 }) && list.some((q) => q.ray === w.shrooms.ray)) any++; } out[id] = { n, now, others, ghosts: any, booked: kill - was, stems: list.filter((s) => s.stem).length };
+    } return out;
+  }, NAMES);
+  if (grown) { const l = Object.values(grown); ok('what grows on a building goes down with it, in the book and out of the way of bullets', l.some((x) => x.n > 5) && l.every((x) => !x.now && !x.ghosts && !x.stems && x.booked >= x.n), js(grown)); }
 
   // ───────── what is left ─────────
   const rubble = await part('rubble', (names) => {

@@ -31,6 +31,7 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/game/gunner.ts` | `Gunner` | Firing, ammo, hitscan |
 | `src/game/projectiles.ts` | `Projectiles` | Rockets, grenades, thrown fuel tanks, fireworks, the nuke |
 | `src/core/jet.ts`, `spill.ts` | `JET`, `altOf`, `bite` | Numbers of the flamethrower that rules, picture and shop share; what ALT does on a build |
+| `src/game/shrooms.ts` | `Shrooms` | Act three's scenery as something that breaks. `w.shrooms`, made the first time anything grows |
 | `src/game/fuel.ts` | `Fuel` | Liquid fire: globs in flight, puddles, what sticks to things. One per `World`, as `w.fuel` |
 | `src/fx/rope.ts` | `Rope` | Everything the flamethrower draws |
 | `src/game/game.ts` | `Game` | State machine, scoring, unlocks, implements `GameApi` |
@@ -114,6 +115,7 @@ What keeps an expensive gun from playing the game by itself. Cheap guns must nev
 - The first shot sorts out whose triangles are whose (about 3 ms), the last cuts them into lumps in slices of 2.4 ms a step. Then one mesh per material moves on the CPU. No bodies, except a few capped chunks.
 - `strike` swaps house for heap: `w.raze` takes the colliders, `heap()` gives boxes that are drawn and solid from the same list, `w.replan` does that corner of the floor grid again (`Nav.redo`), robots under it are his, he is put outside. What is scattered on top for looks is ankle high and not solid.
 - `w.detour` sends arrivals from a roof that is gone, or into the rubble, somewhere else.
+- Mushrooms of the scenery that grow on one are handed over when it lets go (`World.bury`): in the book, no longer there for bullets, and down they come.
 - Anything new that is fixed to one of them goes along if it is a prop, or scenery inside the footprint plus 1.3 m. Something of its own on a roof has to be a child of the scene there, like the trees of act three.
 - **The cloud.** `fx.ground` and `fx.foot` are set by the `World`. `Nukes.stand` puts the foot of a mushroom cloud on the ground under the burst, or in the middle of the building that is about to go; the fireball starts where it went off and settles. Where the ground falls away the skirt goes on down.
 
@@ -193,6 +195,9 @@ Downtown and mars carry `invasion` on their `LevelDef`; the other places have an
 - `w.cloud` and `w.puddle` hurt inside their drawn edge only, and overlapping ones do not add up. `w.lob` shows a ring where it lands and can be shot down. `w.burrow(p, to)` goes under and comes up elsewhere with the full warning; `rooted: true` for what cannot walk. `w.heal(p, hp, by)` draws the thread.
 - What walks wears `rimmed` materials (an ink line that gets heavier with distance, `core/mats.ts`), what only grows does not: that is how you tell them apart in a balloon factory. Whoever calls for help checks `w.bots.length < w.crowd` first.
 - Dress a place with `Growth` in `extras`: `overrun()` does a decent job by itself, the rest is by hand. It adds about 10k to 25k triangles.
+- Every mushroom of the scenery can be shot. It stays fused into two meshes per place: whatever draws one does it inside `s.own(() => ...)`, one `art()` for each mushroom, and `s.join(() => ...)` for what stands on it. `Growth` remembers whose vertices are whose, `Shrooms` moves them onto one spot. A new kind of mushroom outside `own` cannot be broken, and that is a bug.
+- They have no body. The bullet code asks `w.prune(eye, dir, metres)` once it knows how far a round got, so they stop nothing, nobody aims at them, and a beat that only met a mushroom is no hit and no miss (`Beats.graze`). Blasts and fire come in by `explode` and `w.blaze`. No money, no combo, no percentage: only `credit`, through the `weed` hook.
+- A giant with a stem to bump into has a collider in `stem`; `w.uproot(c)` takes it out of the physics, `w.solids` and `Nav`. What comes up `later()` is planted when it is up. Whoever moves or hides a mushroom himself calls `shrooms.drop` first (`Credits`), and what floats about says where it is with `follow`.
 - Music is each place's own song gone off: `rot()` in `audio/score.ts` puts every note in the phrygian mode, `Band` plays it lower, slower and out of true. `node dev/tunes.mjs lint rotten` checks them, `museum~` is one by name. A sound that means "move" needs its message above 300 Hz (phones) and an entry in `CARRY` (`audio/index.ts`).
 
 ## The flamethrower
@@ -211,7 +216,7 @@ One idea: fuel is seconds of burning, wherever it is. In the air it is a glob, o
 - `tests/steel.mjs` covers the tunes, their pitch, the window and who gets paid when. `notes` needs no browser.
 - `tests/signs.mjs` does the same for every metal sign, and counts the notices on scenery and machines.
 - `tests/medals.mjs` covers the table of medals, what each one is judged by and what is paid. Move its inputs along with a threshold.
-- `tests/fungus.mjs rules` covers act three's campaign, saves and mechanics, `places` wins every place in it. Without an argument it does both.
+- `tests/fungus.mjs rules` covers act three's campaign, saves and mechanics, `places` wins every place in it, `scenery` shoots the mushrooms that only stand about, `weeding` breaks every one of them in every place. Without an argument it does all four.
 - `tests/smart.mjs` covers what the robots do together: deliveries, going round, queueing, notice from behind, and that acts one and three have none of it.
 - `tests/buildings.mjs` covers the three buildings downtown (what it takes, what is left, who gets out, waves with all of them gone) and where the nuke's cloud stands. `ONLY=nukes`, `rockets`, `last`, `rubble`, `people`, `war`, `again` or `cloud` runs one part.
 - `tests/robots.mjs` covers the invasion rules, `tests/smoke.mjs` every place in act one and five of them in act two.

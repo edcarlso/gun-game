@@ -214,7 +214,7 @@ class Block {
   // ── going ──
   /** The bill has been paid already (World.wreck). Glass and stock first, then a second of second thoughts. */
   go(h: HitInfo) {
-    if (this.phase !== 'up') return; const { w, plan } = this, c = v3(plan.X, 3, plan.Z); this.phase = 'going'; this.t = 0; this.face(h.point); this.job = this.cut(); w.audio.play('groan', { pos: c, gain: 1.3, pitch: 0.75 }); w.shake(0.5);
+    if (this.phase !== 'up') return; const { w, plan } = this, c = v3(plan.X, 3, plan.Z); this.phase = 'going'; this.t = 0; this.face(h.point); this.job = this.cut(); w.bury((x, z) => this.over(x, z, 1.3), h.build, h.foe); w.audio.play('groan', { pos: c, gain: 1.3, pitch: 0.75 }); w.shake(0.5);
     const at = h.point.clone(), mine: PropImpl[] = [], b = this.box; for (const p of w.props.values()) if (!p.def.bot && p !== this.prop && (this.over(p.center.x, p.center.z, SPILL - 0.1) || (plan.Z > 0 && (p.def.id as string) === 'city_banner'))) mine.push(p);
     for (const p of mine) { if (p.pos.y > b.max.y - 0.4) { this.riders.push({ o: p.object ?? new THREE.Group(), p, y: p.pos.y }); continue; } const d = p.center.distanceTo(at); w.after(clamp(d / 26 + rand(0.25), 0.03, this.wait + 0.35), () => this.take(p)); }
     // whatever else somebody has stood on the roof

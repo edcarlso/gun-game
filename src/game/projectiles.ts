@@ -44,7 +44,7 @@ export class Projectiles {
     if (k === 'firework') this.w.audio.play('firework_whistle', { pos: p, gain: 0.5, pitch: rand(0.85, 1.25) });
   }
   private kill(x: P) { const i = this.list.indexOf(x); if (i >= 0) this.list.splice(i, 1); x.o?.removeFromParent(); x.loop?.stop(); }
-  private boom(x: P, weak = false) { this.kill(x); if (x.k === 'tank') this.w.fuel.spill(x.p, DREGS, true); if (x.s) { if (x.beat && !x.beat.good) for (const q of this.w.near(x.p, x.s.radius)) this.beats?.touch(x.beat, q, true); this.w.explode(x.p, x.mine ? { ...x.s, gun: true, build: x.build, core: x.k === 'nuke' ? CORE_NUKE : x.aim && !weak ? -1 : CORE } : x.s); } }
+  private boom(x: P, weak = false) { this.kill(x); if (x.k === 'tank') this.w.fuel.spill(x.p, DREGS, true); if (x.s) { if (x.beat && !x.beat.good) for (const q of this.w.near(x.p, x.s.radius)) this.beats?.touch(x.beat, q, true); if (this.w.explode(x.p, x.mine ? { ...x.s, gun: true, build: x.build, core: x.k === 'nuke' ? CORE_NUKE : x.aim && !weak ? -1 : CORE } : x.s)) this.beats?.graze(x.beat); } }
   update(dt: number) {
     const fx = this.w.fx;
     for (const x of [...this.list]) {
@@ -52,7 +52,7 @@ export class Projectiles {
       x.life -= dt; x.v.y -= (G[x.k] ?? 0) * dt; if (x.k === 'rocket' || (x.k === 'nuke' && x.v.lengthSq() < 95 * 95)) x.v.multiplyScalar(1 + 0.9 * dt);
       if (x.k === 'firework') { x.v.x += rand(-14, 14) * dt; x.v.y += rand(-12, 14) * dt; x.v.z += rand(-14, 14) * dt; }
       const dist = x.v.length() * dt; _d.copy(x.v).normalize();
-      const h = dist > 1e-5 ? this.w.raycast(x.p, _d, dist + 0.03) : null;
+      const h = dist > 1e-5 ? this.w.raycast(x.p, _d, dist + 0.03) : null; if (x.mine && dist > 1e-5 && this.w.prune(x.p, _d, h ? h.dist : dist, { damage: x.dmg, build: x.build })) this.beats?.graze(x.beat);
       if (h) {
         const prop = h.surf.kind === 'prop' ? h.surf.prop : null, part = h.surf.kind === 'prop' ? h.surf.part : undefined;
         if (x.k === 'rocket' || x.k === 'nuke' || x.k === 'firework' || (x.k === 'grenade' && prop)) { x.p.copy(h.point).addScaledVector(h.normal, 0.05); if (prop) { const air = x.mine && this.w.airborne(prop), bit = this.w.damage(prop, { damage: x.dmg, point: h.point, normal: h.normal, dir: _d.clone(), source: 'bullet', impulse: 0, part, air, shell: true, aim: x.aim, build: x.build }); this.beats?.touch(x.beat, prop, bit); if (x.mine && bit) this.onHit(!prop.alive); } else if (x.k !== 'nuke' /* the blast is enough, and it has to find the house standing */ && h.surf.kind === 'static' && h.surf.of) this.w.damage(h.surf.of, { damage: x.dmg, point: h.point, normal: h.normal, dir: _d.clone(), source: 'bullet', shell: true, build: x.build }); this.boom(x, !!prop && !!part && !!prop.def.parts?.some((z) => z.weak && z.name === part)); continue; }

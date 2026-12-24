@@ -1,6 +1,13 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.15', title: 'URBAN RENEWAL', items: [
+    ['Downtown', 'The three buildings on the corners come down, with everything in them. It takes a lot. Or one nuke.'],
+    ['The nuke', 'The cloud now stands on the ground, like it is supposed to.'],
+  ] },
+  { v: '2.14', title: 'WEEDING', items: [
+    ['Later on', 'If you have got far enough to wonder why some of the scenery would not break: now it does.'],
+  ] },
   { v: '2.13', title: 'SOMEBODY IS WINNING', items: [
     ['The players', 'Now in order, by money ever earned. Favourite gun, where they are, and how much they have ruined.'],
     ['First place', 'Comes with a hat.'],
