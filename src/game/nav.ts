@@ -102,9 +102,9 @@ export class Nav {
   clear(ax: number, az: number, bx: number, bz: number, big = false) {
     const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.25); let h = this.floorAt(ax, az); for (let k = 1; k <= n; k++) { const c = this.cell(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n); if (!this.ok(c, big) || (big && this.solid[c]! & 2 && k > 4)) return false; const g = this.floor[c]!; if (g - h > STEP) return false; h = g; } return true;
   }
-  /** Next point to head for on the way to the player. False when there is no way. */
-  next(x: number, z: number, big: boolean, out: THREE.Vector3): boolean {
-    let c = this.cell(x, z); if (c < 0) return false; const f = this.field(big, c), nx = this.nx;
+  /** Next point to head for on the way to the player, or wherever `to` leads. False when there is no way. */
+  next(x: number, z: number, big: boolean, out: THREE.Vector3, to?: Uint16Array): boolean {
+    let c = this.cell(x, z); if (c < 0) return false; const f = to ?? this.field(big, c), nx = this.nx;
     if (f[c] === FAR) { let best = FAR, at = -1; const ci = c % nx, cj = Math.floor(c / nx); for (let r = 1; r <= 5 && at < 0; r++) for (let j = Math.max(0, cj - r); j <= Math.min(this.nz - 1, cj + r); j++) for (let i = Math.max(0, ci - r); i <= Math.min(nx - 1, ci + r); i++) { const e = j * nx + i; if (f[e]! < best) { best = f[e]!; at = e; } } if (at < 0) return false; out.set(this.x(at), this.floor[at]!, this.z(at)); return true; }
     let keep = -1; for (let k = 0; k < 12; k++) {
       let best = f[c]!, to = -1; const i = c % nx; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if ((!di && !dj) || i + di < 0 || i + di >= nx) continue; const e = c + dj * nx + di; if (e < 0 || e >= f.length || f[e]! >= best) continue; if (di && dj && (f[c + di] === FAR || f[c + dj * nx] === FAR)) continue; best = f[e]!; to = e; }
@@ -131,5 +131,24 @@ export class Nav {
     const out: THREE.Vector3[] = []; while (out.length < n && pool.length) { let bi = 0, bs = -1; for (let k = 0; k < pool.length; k++) { let s = rand(6) + Math.min(14, Math.hypot(this.x(pool[k]!) - px, this.z(pool[k]!) - pz)); for (const o of out) s = Math.min(s, Math.hypot(this.x(pool[k]!) - o.x, this.z(pool[k]!) - o.z)); if (s > bs) { bs = s; bi = k; } } const c = pool.splice(bi, 1)[0]!; out.push(new THREE.Vector3(this.x(c), this.floor[c]!, this.z(c))); }
     if (!out.length) out.push(new THREE.Vector3(px, this.floorAt(px, pz), pz)); const k = out.length; while (out.length < n) out.push(out[out.length % k]!.clone()); return out;
   }
+  /** A second way of getting somewhere: to `post`, and never within `keep` metres of him. Worked off a slice at a time by `Detour.work`. */
+  detour() { return new Detour(this, this.nx, this.nz, this.floor, (c) => !(this.solid[c]! & 1) && !this.heavy[c]); }
   reachable(x: number, z: number) { const c = this.cell(x, z); return c >= 0 && this.small[c] !== FAR; }
+}
+
+/** Two fields, one to walk by and one being made: a phone gets a few thousand cells a frame, and nobody follows half a map. */
+export class Detour {
+  /** Cells left to the post, FAR where there is no way round. Null until the first one is ready. */ to: Uint16Array | null = null; busy = false;
+  private made: Uint16Array[]; private queue: Int32Array; private a = 0; private b = 0; private mx = 0; private mz = 0; private keep = 0;
+  constructor(private nav: Nav, private nx: number, nz: number, private floor: Float32Array, private open: (c: number) => boolean) { const n = nx * nz; this.made = [new Uint16Array(n), new Uint16Array(n)]; this.queue = new Int32Array(n); }
+  start(x: number, z: number, me: THREE.Vector3, keep: number) { const c = this.nav.cell(x, z), out = this.made[0]!; if (c < 0) return; out.fill(FAR); out[c] = 0; this.queue[0] = c; this.a = 0; this.b = 1; this.busy = true; this.mx = me.x; this.mz = me.z; this.keep = keep * keep; }
+  work(cells: number) {
+    const { nx, floor: f, queue: q, nav, mx, mz, keep } = this, out = this.made[0]!, n = out.length; let k = cells;
+    while (this.a < this.b && k-- > 0) {
+      const c = q[this.a++]!, d = out[c]! + 1, i = c % nx, h = f[c]!;
+      for (let s = 0; s < 4; s++) { const e = s === 0 ? (i > 0 ? c - 1 : -1) : s === 1 ? (i < nx - 1 ? c + 1 : -1) : s === 2 ? c - nx : c + nx; if (e < 0 || e >= n || out[e] !== FAR || !this.open(e)) continue; const up = h - f[e]!; if (up > STEP || up < -3) continue; const x = nav.x(e) - mx, z = nav.z(e) - mz; if (x * x + z * z < keep) continue; out[e] = d; q[this.b++] = e; }
+    }
+    if (this.a >= this.b) { this.busy = false; this.made.reverse(); this.to = out; }
+  }
+  /** Metres left, roughly. */ left(x: number, z: number) { const c = this.nav.cell(x, z), d = c < 0 || !this.to ? FAR : this.to[c]!; return d === FAR ? Infinity : d * S * 0.82; }
 }

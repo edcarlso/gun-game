@@ -12,6 +12,7 @@ import { WINDOW } from '../core/tunes';
 import { accuracyOf, judge, medalPay, medalsFor } from '../core/medals';
 import { words } from '../core/words';
 import { mats } from '../core/mats';
+import { Squad, wits } from './squad';
 import { World, type PropImpl } from './world';
 import { Player } from './player';
 import { Projectiles } from './projectiles';
@@ -71,7 +72,7 @@ export class Game implements GameApi {
   state: GameState = 'loading'; save: SaveData = loadSave(); input = makeInput(); audio: AudioApi; levels = LEVELS as readonly LevelDef[];
   engine: Engine; fx: FxApi; vm: ViewModelApi; ui: UiApi; smith: GunsmithApi; gunner: Gunner; desktop: DesktopInput;
   world: World | null = null; player: Player | null = null; proj: Projectiles | null = null; level: LevelDef | null = null; mode: GameMode = 'rampage'; act: Act = 1; /** Set where there are robots, now or later. */ fight: Invasion | null = null; health: Health | null = null; private sky: SkyShift | null = null; private builtAct: Act = 1;
-  private fightHud: FightHud = { hp: 1, immortal: false, wave: 1, waves: 1, title: '', left: 0, breather: null, boss: null, threats: Array.from({ length: 8 }, () => ({ a: 0, hot: false })), threatN: 0, hits: Array.from({ length: 4 }, () => ({ a: 0, t: 0 })) };
+  private fightHud: FightHud = { hp: 1, immortal: false, wave: 1, waves: 1, title: '', left: 0, breather: null, boss: null, threats: Array.from({ length: 8 }, () => ({ a: 0, hot: false })), threatN: 0, drop: { what: '', t: 0 }, hits: Array.from({ length: 4 }, () => ({ a: 0, t: 0 })) };
   right: BuiltGun | null = null; left: BuiltGun | null = null; build: GunBuild;
   score = 0; combo = 0; comboT = 0; timeLeft: number | null = null; topCombo = 0; shots = 0; kills = 0; biggest: Results['biggest'] = null;
   /** What he is carrying does this to him. */ private load = heft(0); /** No damage in this wave so far. */ private clean = true; /** He has been told what the combo wants. */ private hinted = false; /** On the clock when the third star came. */ private threeAt: number | null = null; /** What a checkpoint brought along: paid for already. */ private carried = 0; /** The aim bonus has been seen to. */ private settled = true; /** Medals won in this run. */ private gongs: MedalKey[] = []; /** From a checkpoint that nobody kept count at: no medals. */ private uncounted = false;
@@ -237,6 +238,7 @@ export class Game implements GameApi {
     this.player = new Player(w, l); w.playerPos.copy(this.player.pos); this.proj = new Projectiles(w, (k) => { this.mark(k); }, this.gunner.beats);
     this.player.onStep = () => this.audio.play('footstep', { gain: 0.25 }); this.player.onLand = () => this.audio.play('land', { gain: 0.4 });
     w.maxDebris = MAX_DEBRIS[this.engine.quality]; w.crowd = BOTS[this.engine.quality][0]; this.fresh = true;
+    const plan = act === 2 && inv ? wits(id) : null; if (plan) w.mech.squad = new Squad(w, plan);
     if (inv) w.arm(new Set<PropId>(inv.waves.flatMap((x) => x.groups.map((g) => g.bot))), BOTS[this.engine.quality][1]); this.warm();
   }
   private unload() { this.gunner.leave(); this.fight = this.health = this.sky = null; this.proj?.clear(); this.fx.clear(); this.fxHost.removeFromParent(); this.world?.dispose(); this.world = null; this.player = null; this.proj = null; }
@@ -354,7 +356,7 @@ export class Game implements GameApi {
       }
     }
     const g = this.right!, opt = g.optics[0]; const aiming = i.aim && !this.gunner.reloading, want = aiming ? (this.vm.peek ? Math.max(1.6, opt?.zoom ?? 1) : opt?.zoom ?? 1) : 1; this.zoom = damp(this.zoom, want, 16 / this.load.aim, real); e.zoom = this.zoom; e.applyFov();
-    p.pace = this.load.pace; this.gunner.heft = 1 + (this.load.kick - 1) * (i.touch ? THUMB : 1); p.update(dt, i, this.vm.aim01, e.camera, s.shake); w.playerPos.copy(p.pos); w.playerEye.copy(p.eye); w.playerVel.copy(p.vel); e.follow(p.pos, p.yaw); const cd = e.camera.getWorldDirection(_w); this.audio.setListener(p.eye, cd);
+    p.pace = this.load.pace; this.gunner.heft = 1 + (this.load.kick - 1) * (i.touch ? THUMB : 1); p.update(dt, i, this.vm.aim01, e.camera, s.shake); w.playerPos.copy(p.pos); w.playerYaw = p.yaw; w.playerEye.copy(p.eye); w.playerVel.copy(p.vel); e.follow(p.pos, p.yaw); const cd = e.camera.getWorldDirection(_w); this.audio.setListener(p.eye, cd);
     const cr = w.raycast(p.eye, cd, 80), onT = cr?.surf.kind === 'prop' && (cr.surf.prop.def.counts !== false || !!cr.surf.prop.bot); this.onTarget = onT; this.gunner.magnet = !onT && near && near.a < 2.2 ? near.d : null;
     const wet = altOf(g.weapons.map((mw) => mw.def)) === 'wet', short = g.weapons[0]!.stats.projectile === 'flame' && (onT ? cr!.dist : near?.far ?? 0) > SQUIRT, auto = i.touch && s.autoFire && !this.died && !(wet && i.alt) /* he is laying it out, not lighting it */ && !short && (onT || !!this.gunner.magnet), fire = i.fire || auto;
     this.vm.update({ dt, time: this.time, aim: aiming, sprint: i.sprint && i.moveY > 0.3 && !fire, grounded: p.grounded, firing: fire, speed01: p.speed01, lookDX: lx, lookDY: ly, velY: p.vel.y, aspect: e.w / e.h }); e.vmScene.updateMatrixWorld();
@@ -375,7 +377,7 @@ export class Game implements GameApi {
   private bossWas = false;
   /** Waves, health and who is where. */
   private war(dt: number, p: Player, w: World) {
-    const f = this.fight!, h = this.fightHud; if (!this.died) f.update(dt); this.health!.update(dt, f.resting, p.pos, p.yaw, h); f.hud(h); if (f.calm) return;
+    const f = this.fight!, h = this.fightHud; if (!this.died) f.update(dt); this.health!.update(dt, f.resting, p.pos, p.yaw, h); f.hud(h); const sq = w.mech.squad; if (sq) { sq.dry = this.gunner.reloading; sq.over(p.pos, h.drop); } else h.drop.what = ''; if (f.calm) return;
     if (!!h.boss !== this.bossWas) { this.bossWas = !!h.boss; this.audio.music(this.tune(), this.level!.id); }
     const half = (Math.atan(Math.tan((this.engine.camera.fov * Math.PI) / 360) * this.engine.camera.aspect)) * 0.92; let n = 0;
     for (const b of w.bots) {

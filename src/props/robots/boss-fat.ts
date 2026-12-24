@@ -90,7 +90,7 @@ export const FAT: RobotDef = {
     glow(p, 0); if (d < 2 && (s.boing = (s.boing ?? 0) - dt) <= 0) { s.boing = 0.5; w.hurt(3, p.pos, { knock: 7 }); (s.jig as Spring).kick(5); w.audio.play('squeak', { pos: p.center, gain: 0.8, pitch: 0.5 }); } // lean on him and he leans back
     const see = w.sees(p); if (!room(p, w, dt, see ? d : 99, 3.2, 2.6 * k)) w.walk(p, undefined, { stop: see && n ? 4.5 : see ? 3.4 : 2, face: see ? w.playerEye : undefined, speed: p.def.bot!.speed * k });
     if (s.bd <= 0 && d < 3.7 && (see || !walled(p, w, angleTo(p, me), d, 1, 0))) { mode(p, 'bump', 0.8); w.warn(ahead(p, angleTo(p, me), 1.7), 2.5, 0.8); w.audio.play('bot_arm', { pos: p.center, gain: 0.7, pitch: 0.7 }); }
-    else if (s.cd <= 0 && see && d < 24) { if (n) { mode(p, 'spin', 1.25 / k); s.dir = Math.random() < 0.5 ? 1 : -1; s.n = 0; w.audio.play('bot_arm', { pos: p.center, gain: 1 }); } else if (d < 14) { mode(p, 'paw', 1.15); s.n = 0; chat(p, w, 0.45, 0.8); } }
+    else if (s.cd <= 0 && see && d < 24) { if (n && !(w.stood > 0.95 && d < 14 && Math.random() < 0.6) /* he does not queue for people who will not move */) { mode(p, 'spin', 1.25 / k); s.dir = Math.random() < 0.5 ? 1 : -1; s.n = 0; w.audio.play('bot_arm', { pos: p.center, gain: 1 }); } else if (d < 14) { mode(p, 'paw', 1.15); s.n = 0; chat(p, w, 0.45, 0.8); } }
   },
   /** He was mostly gas and snacks. Swells up, thinks about it, goes. */
   onDestroy(p, _h, w) {

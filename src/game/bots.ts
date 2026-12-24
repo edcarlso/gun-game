@@ -3,6 +3,7 @@ import type { BotDef, BotState, Prop, WorldApi } from '../core/types';
 import { isFungus } from '../core/catalog';
 import { clamp, damp, rand, smooth } from '../core/math';
 import { isHeavy, Nav } from './nav';
+import { post, type Squad } from './squad';
 import { rimmed } from '../core/mats';
 import { SOLID, type PropImpl, type World } from './world';
 
@@ -16,7 +17,7 @@ export class Bot implements BotState {
   vel = new THREE.Vector3(); eye = new THREE.Vector3(); stun = 0; grounded = true; age = 0; sink = 0; /** On its way through the floor: down, waiting under the lid, or up. */ dig: { way: 'down' | 'under' | 'up'; t: number; len: number; to: THREE.Vector3; warn: number; done?: () => void } | null = null; path = Infinity; yaw = 0; tint = new THREE.Color(1, 1, 1);
   /** This frame's wish. */ want: 0 | 1 | 2 = 0; goal = new THREE.Vector3(); speed = 0; stop = 0; height = 0; look = new THREE.Vector3(); looking = false;
   way = new THREE.Vector3(); wayT = 0; kick = new THREE.Vector3(); vy = 0; stuck = 0; lastX = 0; lastZ = 0; checkT = 1; dodge = 0; hurtSum = 0; flash = 0; seeT = 0; saw = false; ask: Record<'shoot' | 'melee', number> = { shoot: 0, melee: 0 }; rest = 0; stompT = 0;
-  /** What the plate still lets through, and what his far-off blasts have had out of it lately. Both by World. */ room: number; roomT = 0; soot = 0; sootT = 0; /** Of the last hit from a hose, the share that got through: it shoves that much. */ give = 1; /** Since when, and when last, a hose was on the soft spot. */ eyed = -9; eyedT = -9;
+  /** What the plate still lets through, and what his far-off blasts have had out of it lately. Both by World. */ room: number; roomT = 0; soot = 0; sootT = 0; /** Of the last hit from a hose, the share that got through: it shoves that much. */ give = 1; /** Since when, and when last, a hose was on the soft spot. */ eyed = -9; eyedT = -9; late = 0; /** What the others have told it to do. */ post = post();
   batch: Batch | null = null; slot = -1; nodes: { zone: number; node: THREE.Object3D; rest: THREE.Matrix4 }[] = [];
   constructor(readonly d: BotDef) { this.room = d.plate?.[0] ?? 0; this.stompT = rand(0.12); this.wayT = rand(0.2); }
 }
@@ -25,7 +26,7 @@ interface Batch { meshes: THREE.InstancedMesh[]; free: number[] }
 /** Moves, draws and referees the robots of one level. Their brains are in props/robots. */
 export class Mech {
   list: PropImpl[] = []; private batches = new Map<string, Batch>(); private grid: Nav | null = null; private tick = 0;
-  /** How many may attack at once. */ tokens = { shoot: 2, melee: 3 }; /** The run is over: everybody stands where he is. */ truce = false;
+  /** How many may attack at once. */ tokens = { shoot: 2, melee: 3 }; /** Act two: what they are up to together. */ squad: Squad | null = null; /** The run is over: everybody stands where he is. */ truce = false;
   constructor(private w: World) {}
   get nav() { return (this.grid ??= new Nav(this.w.bounds.min, this.w.bounds.max, this.w.solids, this.w.props.values(), this.w.climb)); }
   get mapped() { return !!this.grid; }
@@ -56,18 +57,26 @@ export class Mech {
   private stain(p: PropImpl) { const { heat: h, lit, fuel } = p.coat!, wet = lit ? 0 : Math.min(1, fuel); if (wet > h) return LOOK.setRGB(1 - wet * 0.42, 1 - wet * 0.48, 1 - wet * 0.54); return isFungus(p.def.id) ? LOOK.setRGB(1 - h * 0.55, 1 - h * 0.62, 1 - h * 0.66) : LOOK.setRGB(1, 1 - h * 0.4, 1 - h * 0.46); }
 
   // ── wishes ──
-  walk(p: Prop, to = this.w.playerPos, o: Parameters<WorldApi['walk']>[2] = {}) { const b = (p as PropImpl).bot!; b.want = 1; b.goal.copy(to); b.speed = o.speed ?? b.d.speed; b.stop = o.stop ?? 0; b.looking = !!o.face; if (o.face) b.look.copy(o.face); return Math.hypot(to.x - p.pos.x, to.z - p.pos.z); }
+  walk(p: Prop, to = this.w.playerPos, o: Parameters<WorldApi['walk']>[2] = {}) { const b = (p as PropImpl).bot!; b.want = 1; b.goal.copy(to); b.speed = o.speed ?? b.d.speed; b.stop = o.stop ?? 0; b.looking = !!o.face; if (o.face) b.look.copy(o.face); if (this.squad && b.post.on !== 'off' && Math.hypot(to.x - this.w.playerPos.x, to.z - this.w.playerPos.z) < 1.6) this.squad.steer(p as PropImpl); return Math.hypot(to.x - p.pos.x, to.z - p.pos.z); }
   fly(p: Prop, to = this.w.playerPos, o: Parameters<WorldApi['fly']>[2] = {}) { const b = (p as PropImpl).bot!; b.want = 2; b.goal.copy(to); b.speed = o.speed ?? b.d.speed; b.height = o.height ?? b.d.fly ?? 2; b.looking = !!o.face; if (o.face) b.look.copy(o.face); return Math.hypot(to.x - p.pos.x, this.nav.floorAt(to.x, to.z) + b.height - p.pos.y, to.z - p.pos.z); }
   face(p: Prop, at = this.w.playerPos) { const b = (p as PropImpl).bot!; b.looking = true; b.look.copy(at); return Math.abs(wrap(Math.atan2(at.x - p.pos.x, at.z - p.pos.z) - b.yaw)); }
   sees(q: Prop) {
     const p = q as PropImpl, b = p.bot!; if (b.seeT > 0) return b.saw; b.seeT = 0.15; _a.copy(this.w.playerEye).sub(b.eye); const d = _a.length(); return (b.saw = d < 0.5 || !this.w.raycast(b.eye, _a.divideScalar(d), d - 0.3, undefined, SOLID));
   }
   mayAttack(q: Prop, kind: 'shoot' | 'melee', hold = 1.6) {
-    const p = q as PropImpl, b = p.bot!; if (!p.alive || b.stun > 0 || b.sink > 0.2 || this.truce) return false; if (b.d.boss) { b.ask[kind] = hold; return true; } if (b.ask[kind] <= 0) { if (b.rest > 0) return false; let n = 0; for (const x of this.list) if (x.bot!.ask[kind] > 0 && !x.bot!.d.boss) n++; if (n >= this.tokens[kind]) return false; } b.ask[kind] = hold; return true;
+    const p = q as PropImpl, b = p.bot!; if (!p.alive || b.stun > 0 || b.sink > 0.2 || this.truce) return false; if (b.d.boss) { b.ask[kind] = hold; return true; } if (b.ask[kind] <= 0) { if (b.rest > 0) return false; let n = 0; for (const x of this.list) if (x.bot!.ask[kind] > 0 && !x.bot!.d.boss) n++; if (n >= this.tokens[kind]) return false; this.tell(p); } b.ask[kind] = hold; return true;
   }
+  /** Whatever starts where he is not looking starts a little later, and says so. */
+  private tell(p: PropImpl) { const b = p.bot!; b.late = 0; if (!this.squad || this.w.offView(p.pos.x, p.pos.z) < 0.75) return; b.late = 0.25; this.w.audio.play('bot_beep', { pos: p.center, gain: 0.8, pitch: 0.75 }); }
   spot(q: Prop, dist: number) {
-    const p = q as PropImpl, c = this.w.playerPos, a0 = Math.atan2(p.pos.x - c.x, p.pos.z - c.z), eye = this.w.playerEye; let rays = 0;
+    const p = q as PropImpl, c = this.w.playerPos, a0 = Math.atan2(p.pos.x - c.x, p.pos.z - c.z) + (this.squad?.fan(p) ?? 0), eye = this.w.playerEye; let rays = 0;
     for (let k = 0; k < 14; k++) { const a = a0 + rand(-1, 1) * (0.3 + k * 0.14), r = dist * rand(0.8, 1.2), x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r; if (!this.nav.reachable(x, z)) continue; if (rays++ > 4) break; _a.set(x, this.nav.floorAt(x, z) + (p.bot!.d.eye?.[1] ?? p.bot!.d.h * 0.85), z); _b.copy(eye).sub(_a); const d = _b.length(); if (!this.w.raycast(_a, _b.divideScalar(d), d - 0.3, undefined, SOLID)) return new THREE.Vector3(x, _a.y, z); }
+    return null;
+  }
+  /** A step or two away and out of his sight, if they are in the mood for tactics. */
+  cover(q: Prop) {
+    if (!this.squad?.ducks()) return null; const p = q as PropImpl, eye = this.w.playerEye, h = p.bot!.d.h * 0.8, a0 = rand(6.28); let rays = 0;
+    for (let k = 0; k < 40 && rays < 4; k++) { const a = a0 + k * 2.4, r = 1 + k * 0.085, x = p.pos.x + Math.sin(a) * r, z = p.pos.z + Math.cos(a) * r; if (!this.nav.reachable(x, z) || Math.hypot(x - eye.x, z - eye.z) < 5 || this.nav.clear(eye.x, eye.z, x, z) /* open floor hides nobody, and asking the map is free */ || !this.nav.clear(p.pos.x, p.pos.z, x, z)) continue; rays++; _a.set(x, this.nav.floorAt(x, z) + h, z).sub(eye); const d = _a.length(); if (this.w.raycast(eye, _a.divideScalar(d), d - 0.3, undefined, SOLID)) { this.squad.log.duck++; return new THREE.Vector3(x, this.nav.floorAt(x, z), z); } }
     return null;
   }
   /** Thrown by a hit. `v` in m/s. */
@@ -80,7 +89,7 @@ export class Mech {
 
   // ── every frame ──
   update(dt: number) {
-    if (!this.list.length) return; const w = this.w, nav = this.nav, me = w.playerPos; this.tick++; nav.update(dt, me);
+    if (!this.truce) this.squad?.update(dt, this.list); if (!this.list.length) return; const w = this.w, nav = this.nav, me = w.playerPos; this.tick++; nav.update(dt, me);
     for (const p of [...this.list]) if (p.alive) { this.move(p, dt, nav, me); if (!p.alive) continue; w.place(p); this.zones(p); this.draw(p); const b = p.bot!, e = b.d.eye ?? ((EYE[1] = b.d.h * 0.85), EYE); b.eye.set(e[0], e[1], e[2]).multiplyScalar(p.scale).applyQuaternion(p.quat).add(p.pos); b.want = 0; b.looking = false; }
   }
   private zones(p: PropImpl) { for (const n of p.bot!.nodes) { const z = p.zones[n.zone]!; if (!z.alive) continue; _m1.multiplyMatrices(_m2.copy(p.object!.matrixWorld).invert(), n.node.matrixWorld).multiply(n.rest); this.w.poseZone(z, _m1); } }

@@ -38,7 +38,7 @@ export const SAW: RobotDef = {
       if (d < 1 && Math.abs(p.center.y - me.y - 1) < 1.1) { w.hurt(9, p.center, { knock: 1.8 }); w.fx.burst(local(p, 0, 0.1, 0.6), 'sparks', 8, 1); w.audio.play('zap', { pos: p.center, gain: 0.4, pitch: 0.7 }); s.dive = 0; s.cd = rand(2, 3.2); } else if (s.dive < 0.6 && sp < 2.5 && p.pos.distanceTo(s.goal) > 1.6) { s.dive = 0; s.daze = 1.3; s.cd = 2.4; w.audio.play('clank', { pos: p.center, gain: 0.8, pitch: 1.2 }); w.fx.burst(p.center, 'sparks', 14, 1); } else if (s.dive <= 0) s.cd = rand(1.4, 2.4); return;
     }
     glow(p, 0); if ((s.flip = (s.flip ?? 2) - dt) <= 0) { s.flip = rand(1.2, 3); s.side *= -1; } const a = Math.atan2(p.pos.x - me.x, p.pos.z - me.z) + s.side * 0.8, q = s.cd > 0 ? 5.2 + Math.sin(s.t * 1.9) : 3.6; w.fly(p, _v.set(me.x + Math.sin(a) * q, me.y, me.z + Math.cos(a) * q), { height: 2.05 + Math.sin(s.t * 3.1) * 0.5, face: eyeAt }); pose(0);
-    if (s.cd <= 0 && d < 7 && w.sees(p) && w.mayAttack(p, 'melee', 1.8)) { s.dive = 1.5; chat(p, w, 2.2, 0.5); w.audio.play('bot_beep', { pos: p.center, gain: 0.5, pitch: 1.8 }); }
+    if (s.cd <= 0 && d < 7 && w.sees(p) && w.mayAttack(p, 'melee', 1.8)) { s.dive = 1.5 + b.late; chat(p, w, 2.2, 0.5); w.audio.play('bot_beep', { pos: p.center, gain: 0.5, pitch: 1.8 }); }
   },
   onDestroy(p, h, w) {
     const s = p.state, k = h.source === 'blast' ? 1.7 : 1.1; s.loop?.stop(); pop(p, h, w, 0.8); w.audio.play('bot_die', { pos: p.center, gain: 0.5, pitch: 1.7 }); if (s.end) { w.explode(p.center, { style: 'small', radius: 1.9, damage: 90, force: 6 }); w.bonus(p.center, s.end, s.end === 'CARPOOL' ? 40 : 20); }
