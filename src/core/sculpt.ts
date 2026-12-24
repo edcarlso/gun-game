@@ -120,7 +120,7 @@ export class Sculpt {
     if (t?.p) m.position.set(...t.p as [number, number, number]);
     if (t?.r) m.rotation.set(...t.r as [number, number, number]);
     if (t?.s) typeof t.s === 'number' ? m.scale.setScalar(t.s) : m.scale.set(...t.s as [number, number, number]);
-    this.extras.push(m);
+    if (style.dull) m.userData.dull = style.dull; if (style.paint) m.userData.paint = true; this.extras.push(m);
     return this;
   }
   /** Attach an already-built child object (kept separate, animatable). */
@@ -130,6 +130,7 @@ export class Sculpt {
     this.extras.push(o);
     return this;
   }
+  /** Flat signs in it, so far. */ get signs() { return this.extras.filter((o) => ((o as THREE.Mesh).material as THREE.Material | undefined)?.userData.sign) as THREE.Mesh<THREE.PlaneGeometry>[]; }
   build(): THREE.Group {
     const g = new THREE.Group(); g.name = this.name;
     for (const [id, list] of this.parts) {

@@ -13,7 +13,7 @@ function hangar(f: Frame, r: number, d: number, num: string) {
     const n = 18; for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI, w = (Math.PI * r) / n + 0.05; s.box(i % 2 ? OLIVE : OLIVE2, w, 0.16, d, { p: [Math.cos(a) * r, Math.sin(a) * r * 0.86, 0], r: [0, 0, a - Math.PI / 2] }); }
     for (let i = 0; i < 26; i++) { const x = -r + ((i + 0.5) / 26) * 2 * r, h = Math.sqrt(Math.max(0, r * r - x * x)) * 0.86; if (Math.abs(x) > r * 0.62) s.box(i % 2 ? CONC : CONC2, (2 * r) / 26, h, 0.2, { p: [x, h / 2, d / 2 - 0.3] }); else s.box(i % 2 ? CONC : CONC2, (2 * r) / 26, h - r * 0.62, 0.2, { p: [x, (h + r * 0.62) / 2, d / 2 - 0.3] }); }
     s.box(BLK, r * 1.24, r * 0.62, 0.1, { p: [0, r * 0.31, d / 2 - 1.4] }); for (let i = 0; i < 9; i++) s.box(i % 2 ? YEL : BLK, r * 0.14, 0.3, 0.1, { p: [(i - 4) * r * 0.14, r * 0.62 + 0.15, d / 2 - 0.15] });
-    s.sign(num, r * 0.36, r * 0.24, { bg: 'transparent', fg: '#fff6dc' }, { p: [0, r * 0.76 - 0.05, d / 2 - 0.17] });
+    s.sign(num, r * 0.36, r * 0.24, { paint: true, bg: 'transparent', fg: '#fff6dc' }, { p: [0, r * 0.76 - 0.05, d / 2 - 0.17] });
   });
   f.solid(r * 0.4, r * 0.7, d, -r * 0.8, 0, 0, 'metal').solid(r * 0.4, r * 0.7, d, r * 0.8, 0, 0, 'metal').solid(r * 2, r * 0.8, 0.4, 0, 0, d / 2 - 1.5, 'metal');
 }
@@ -101,7 +101,7 @@ export const armyDepot: LevelDef = {
     // ── bunker with the dish on top ──
     const k = st.at(0, 0, -30);
     k.art((s) => { s.profile(CONC, [[4, 0], [3, 3.4], [-3, 3.4], [-4, 0]], 13); s.box(CONC2, 13.6, 0.5, 6.8, { p: [0, 3.65, 0] }); s.box(BLK, 8, 0.6, 0.3, { p: [0, 2.35, 3.25] }); s.box(CONC2, 8.6, 0.2, 0.5, { p: [0, 2.75, 3.4] }); s.box(['paint', '#59633f'], 1.8, 2, 0.4, { p: [4.8, 1, 3.55] }); for (let i = 0; i < 9; i++) s.box(i % 2 ? YEL : BLK, 13.6 / 9, 0.3, 0.05, { p: [(i - 4) * (13.6 / 9), 3.65, 3.42] }); });
-    k.solid(13.6, 3.9, 6.6, 0, 0, 0).sign('NOTHING TO SEE HERE', 6.4, 0.7, -1.2, 1.35, 3.64, { dull: true, bg: 'transparent', fg: '#4a5238' });
+    k.solid(13.6, 3.9, 6.6, 0, 0, 0).sign('NOTHING TO SEE HERE', 6.4, 0.7, -1.2, 1.35, 3.64, { dull: true, paint: true, bg: 'transparent', fg: '#4a5238' });
     k.put('radar_dish', -2.6, 3.905, 0, { ry: 0.3 }); k.put('missile', 3.4, 3.905, 0, { ry: 1.2 });
     for (const sd of [-1, 1]) st.at(sd * 4.2, 0, -25.4).breaks(BAGS, (f) => sandbags(f, 3.6, 3));
 

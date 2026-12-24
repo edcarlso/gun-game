@@ -67,7 +67,7 @@ export class Stage {
     box.getCenter(at).setY(box.min.y); const size = box.getSize(new THREE.Vector3()), mid = at.clone(); for (const q of t.bits) q.mid.sub(mid); at.applyAxisAngle(Y, ry);
     const cols = t.cols.map((c): ColliderSpec => { const p = _v.set(...((c.p ?? [0, 0, 0]) as [number, number, number])).sub(at).applyAxisAngle(Y, -ry).toArray(); return c.k === 'box' ? { ...c, p, ry: (c.ry ?? 0) - ry } : { ...c, p }; });
     if (!cols.length) cols.push({ k: 'box', half: [size.x / 2, size.y / 2, size.z / 2], p: [0, size.y / 2, 0] });
-    const w: Wreck = { bits: t.bits, cols, kids: t.kids, plates: t.plates }, p = this.b.stand(extra(o, w, size, cols), [at.x, at.y, at.z], ry, t.cols); up?.kids.push(p); return p;
+    const w: Wreck = { bits: t.bits, cols, kids: t.kids, plates: t.plates }, p = this.b.stand(extra(o, w, size, cols), [at.x, at.y, at.z], ry, t.cols, t.plates); up?.kids.push(p); return p;
   }
   /** Same shapes, same order as bake(s.build()), but each by itself. */
   scatter(s: Sculpt, m: THREE.Matrix4, shadow: boolean) {
@@ -87,6 +87,8 @@ export class Stage {
   }
   collide(mat: MaterialKind, c: ColliderSpec) { const l = this.cols.get(mat); if (l) l.push(c); else this.cols.set(mat, [c]); this.now?.cols.push(c); }
   /** See Frame.plate. */ chime(c: Parameters<LevelBuilder['chime']>[0]) { this.b.chime(c); this.now?.plates.push(c); }
+  /** Every sign drawn that is not in something that breaks: those that nobody has called metal by the end are not. */ readonly boards: [Parameters<LevelBuilder['chime']>[0], 'wood' | 'paper'][] = [];
+  private hang() { const f = (this.b as Partial<World>).faces; for (const [c, of] of this.boards.splice(0)) { const a = c.ry ?? 0; if (!f?.some((q) => q.n.x * Math.sin(a) + q.n.z * Math.cos(a) > 0.9 && Math.hypot(q.at.x - c.p![0], q.at.y - c.p![1], q.at.z - c.p![2]) < 0.12)) this.b.chime({ ...c, p: [c.p![0] - Math.sin(a) * 0.008, c.p![1], c.p![2] - Math.cos(a) * 0.008] }, of); } }
   shade(x: number, z: number, hw: number, hd: number, ry: number) { this.ao.push([x, z, hw, hd, ry]); }
 
   ground(size: number, color: string, material: MaterialKind, draw?: (g: CanvasRenderingContext2D, px: number, m: number, rng: Rng) => void) {
@@ -124,7 +126,7 @@ export class Stage {
       m.castShadow = shadow; m.receiveShadow = !(mat instanceof THREE.MeshBasicMaterial); if (mat.transparent) m.renderOrder = 2;
       vis.add(m);
     }
-    this.where.clear(); this.b.statics(vis, []);
+    this.where.clear(); this.b.statics(vis, []); this.hang();
     for (const [mat, list] of this.cols) this.b.statics(new THREE.Group(), list, mat);
     this.settle();
     // Every shadow caster is an extra draw call. Teacups are below the shadow map's resolution, and a car's shadow does not need its mirrors.
@@ -145,7 +147,7 @@ export class Frame {
   w(x: number, y: number, z: number): [number, number, number] { return [this.x + x * this.c + z * this.s, this.y + y, this.z - x * this.s + z * this.c]; }
   at(x: number, y: number, z: number, ry = 0) { const p = this.w(x, y, z); return new Frame(this.st, p[0], p[1], p[2], this.ry + ry); }
   /** Sculpt visual-only scenery in this frame. */
-  art(fn: (s: Sculpt) => void, shadow = true) { const s = new Sculpt(); fn(s); if (this.st.breaking) this.st.scatter(s, this.mtx, shadow); else this.st.bake(s.build(), this.mtx, shadow); return this; }
+  art(fn: (s: Sculpt) => void, shadow = true) { const s = new Sculpt(); fn(s); if (!this.st.breaking) for (const m of s.signs) if (!m.userData.paint && Math.abs(m.rotation.x) + Math.abs(m.rotation.z) < 0.01) { const { width, height } = m.geometry.parameters, a = this.ry + m.rotation.y; this.st.boards.push([{ k: 'box', half: [width / 2, height / 2, 0.02], p: this.w(m.position.x, m.position.y, m.position.z), ry: a }, m.userData.dull === 'paper' ? 'paper' : 'wood']); } if (this.st.breaking) this.st.scatter(s, this.mtx, shadow); else this.st.bake(s.build(), this.mtx, shadow); return this; }
   /**
    * Scenery that breaks. Put whatever draws it inside, art(), geo(), solid() and all, and nothing else changes: same look, same place, same dice, no draw call. When it is shot to bits, what flies is what was drawn.
    * One inside another comes down with it. Things that stand or hang on it are looked after. A metal sign inside goes on playing until it does: that takes hits elsewhere.
@@ -179,8 +181,8 @@ export class Frame {
   }
   /** This is sheet metal, it faces local +Z (turned by ry), and it plays when shot. */
   plate(w: number, h: number, x: number, y: number, z: number, ry = 0) { const a = this.ry + ry, p = this.w(x, y, z); this.st.chime({ k: 'box', half: [w / 2, h / 2, 0.02], p: [p[0] - Math.sin(a) * 0.008, p[1], p[2] - Math.cos(a) * 0.008], ry: a }); return this; }
-  /** Signs are metal unless they say `dull`: wood, cloth, paper, or paint on something. */
-  sign(text: string, w: number, h: number, x: number, y: number, z: number, style: SignStyle & { dull?: boolean } = {}, glow = false, ry = 0) {
+  /** Signs are metal unless they say `dull`: wood, or 'paper' (cloth too). Those break without a tune, and sooner. Say `paint` as well if it is only painted on something. */
+  sign(text: string, w: number, h: number, x: number, y: number, z: number, style: SignStyle = {}, glow = false, ry = 0) {
     if (!style.dull) this.plate(w, h, x, y, z, ry);
     return this.art((s) => s.sign(text, w, h, style, { p: [x, y, z], r: [0, ry, 0] }, glow), false);
   }

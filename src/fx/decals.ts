@@ -3,7 +3,7 @@ import { rand } from '../core/math';
 import { ATLAS_UV } from './atlas';
 
 const CAP = 220;
-const _q = new THREE.Quaternion(), _z = new THREE.Vector3(0, 0, 1), _t = new THREE.Vector3(), _b = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _z = new THREE.Vector3(0, 0, 1), _t = new THREE.Vector3(), _b = new THREE.Vector3(), _z2 = new THREE.Vector3();
 
 /** Ring buffer of surface marks. Fading runs on the GPU, so an idle decal costs no CPU. */
 export class Decals {
@@ -41,6 +41,10 @@ export class Decals {
   /** Remove marks left hanging in the air when whatever they were on has gone. Keeps ground marks. */
   erase(x: number, y: number, z: number, r: number) {
     for (let i = 0; i < this.n; i++) { const o = i * 4, dx = this.pos[o]! - x, dy = this.pos[o + 1]! - y, dz = this.pos[o + 2]! - z; if (this.pos[o + 1]! > 0.03 && dx * dx + dy * dy + dz * dz < r * r && this.bit[o + 3]! > 0) { this.bit[o + 3] = 0; this.dirty = true; } }
+  }
+  /** Marks on something that moves: `f` gets the place and both sides of each one within `r`, and says whether it goes along. */
+  carry(x: number, y: number, z: number, r: number, f: (p: THREE.Vector3, u: THREE.Vector3, v: THREE.Vector3) => boolean) {
+    for (let i = 0; i < this.n; i++) { const o = i * 4; if (!(this.bit[o + 3]! > 0) || Math.hypot(this.pos[o]! - x, this.pos[o + 1]! - y, this.pos[o + 2]! - z) > r) continue; if (f(_z2.fromArray(this.pos, o), _t.fromArray(this.tan, o), _b.fromArray(this.bit, o))) { _z2.toArray(this.pos, o); _t.toArray(this.tan, o); _b.toArray(this.bit, o); this.dirty = true; } }
   }
   update(dt: number, warm = false) {
     this.time += dt; this.uniforms.uT.value = this.time; this.mesh.visible = this.n > 0 || warm; this.geo.instanceCount = this.n || 1;
