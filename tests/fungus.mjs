@@ -1,4 +1,4 @@
-// Act three. Two parts with nothing in common, each on its own clock: `node tests/fungus.mjs rules` (campaign, saves, spoilers, the ways of the fungus) or `places` (all of them start and can be won). SHOTS=dir also saves pictures.
+// Act three. Four parts with nothing in common, each on its own clock: `node tests/fungus.mjs rules` (campaign, saves, spoilers, the ways of the fungus), `places` (all of them start and can be won), `scenery` (the mushrooms that only stand about can be shot) or `weeding` (all of them, everywhere). SHOTS=dir also saves pictures.
 import { browser, finish, ok, serve } from './lib.mjs';
 const srv = await serve(), b = await browser(), errors = [], dir = process.env.SHOTS, js = (x) => JSON.stringify(x);
 const part = async (name, f, limit = 110) => { if (process.argv[2] && process.argv[2] !== name) return; const t0 = Date.now(), dog = setTimeout(() => { console.log(`FAIL ${name} took longer than ${limit} s`); process.exit(1); }, limit * 1000); try { await f(); } catch (e) { ok(`${name} ran to the end`, false, `${e.message}\n${errors.join('\n')}`); } clearTimeout(dog); console.log(`${name}: ${((Date.now() - t0) / 1000).toFixed(0)} s`); };
@@ -79,4 +79,78 @@ await part('places', async () => {
   }
   ok('nothing went NaN (places)', await p.evaluate(() => window.bad === 0)); await c.close();
 }, 150); // three more places than when this was 110
+/** Its own page for the scenery: what breaks, what breaks it, and what it must not touch. Real rounds through the gunner wherever a round is the question. */
+const garden = async () => {
+  const { p, c } = await page({ ...base, invasion: { opened: ['backyard', 'mars'], met: true, seen: true, levels: { mars: { best: 1, stars: 3, bestPct: 1, cleared: true } } }, settings: { quality: 'low', unlockAll: true, autoFire: false, festive: false } });
+  await p.evaluate(() => {
+    const g = __gg; window.V = g.player.pos.constructor; window.S = () => g.world.shrooms;
+    window.still = (id, all = true) => { g.play(id, 'rampage', 3); g.fight.update = () => {}; g.fight.phase = 'fight'; g.health.hurt = () => {}; if (all) for (let n = 0; n < 9; n++) g.fight.def.onWave?.(n, g.world); if (all) g.fight.def.alarm?.(g.world); run(all ? (id === 'backyard' ? 16 : 6) : 1); };
+    window.gun = (id) => { g.equip(`stock:${id}`); run(1.8); g.gunner.refill(); g.gunner.setGuns(g.right, g.left); };
+    window.look = (at) => { const d = at.clone().sub(g.player.eye).normalize(); g.player.yaw = Math.atan2(-d.x, -d.z) - g.player.recoilYaw.value; g.player.pitch = Math.asin(d.y) - g.player.recoilPitch.value; g.player.trauma = 0; };
+    /** Whole, gone, or half of each: how many of its corners are where they were drawn. */ window.left = (s) => { let n = 0; for (const { m, from, n: c } of s.parts) { const a = m.geometry.attributes.position.array; for (let i = from * 3 + 3; i < (from + c) * 3; i += 3) if (a[i] !== a[i - 3] || a[i + 1] !== a[i - 2] || a[i + 2] !== a[i - 1]) n++; } return n + s.loose.filter((o) => { for (let q = o; q; q = q.parent) if (!q.visible || q.scale.x === 0) return false; return true; }).length; };
+    window.kind = (s) => s.cap ? 'giant' : s.follow ? 'loose' : s.root === s.hi ? 'strand' : s.root > s.lo ? 'shelf' : 'small'; window.mid = (s) => s.follow ? (s.follow(window.tmp ??= new V()), tmp.clone()) : new V(s.x, s.cap ? s.lo + 0.9 : (s.lo + s.hi) / 2, s.z);
+    /** The bullet code itself, one round from `e` towards `q`. */ window.round = (e, q) => { const cam = g.engine.camera, d = q.clone().sub(e).normalize(); cam.position.copy(e); g.gunner.hitscan(e.clone(), d, g.gunner.slots[0], g.world, 1, null, undefined); };
+    /** Stands `d` from it where nothing is in the way. */ window.face = (s, d = 3) => { const w = g.world, q = mid(s); for (let k = 0; k < 24; k++) { const a = k * 0.2618, x = q.x + Math.sin(a) * d, z = q.z + Math.cos(a) * d, floor = w.raycast(new V(x, s.lo + 2.2, z), new V(0, -1, 0), 6); if (!floor) continue; const e = new V(x, floor.point.y + 1.55, z), v = q.clone().sub(e), l = v.length(), h = w.raycast(e, v.divideScalar(l), l + 1); if (h && h.dist < l - (s.cap ? 0.6 : 0.12)) continue; if (S().all.some((o) => o !== s && o.cap && o.on && Math.hypot(o.x - x, o.z - z) < 1)) continue; g.player.pos.set(x, floor.point.y + 0.02, z); g.player.vel.set(0, 0, 0); g.player.body.setTranslation({ x, y: floor.point.y + 0.9, z }, true); run(0.05); return true; } return false; };
+    window.tap = (at) => { g.gunner.refill(); g.gunner.setGuns(g.right, g.left); look(at); g.input.fire = true; g.step(1 / 60, false); g.input.fire = false; for (let k = 0; k < 24; k++) g.step(1 / 60, false); };
+  }); return { p, c };
+};
+await part('scenery', async () => {
+  const { p, c } = await garden();
+  const small = await p.evaluate(() => {
+    const g = __gg, out = {}; still('china_shop'); g.world.damage = () => false; gun('pistol_9mm'); const B = g.gunner.beats; const pops = []; const pop = g.ui.pop; g.ui.pop = (x, y, t, k) => { pops.push(t); pop(x, y, t, k); };
+    for (const k of ['small', 'giant']) { const all = S().all.filter((s) => s.on && kind(s) === k), s = all.find((s) => (k !== 'small' || s.r > 0.14) && face(s, 3)); if (!s) { out[k] = 'nowhere to stand'; continue; } const o = (out[k] = { whole: left(s) > 0, solid: g.world.solids.includes(s.stem) }), stem = s.stem, was = { d: g.save.destroyed, r: { ...g.save.ruined }, cash: g.score, combo: g.combo, kills: g.fight.kills }; B.load(); o.shots = 0; while (s.on && o.shots < 8) { tap(mid(s)); o.shots++; } o.beats = [B.beats, B.good]; o.off = !s.on; run(4); o.left = left(s); o.count = g.save.destroyed - was.d; o.fav = (g.save.ruined['stock:pistol_9mm'] ?? 0) - (was.r['stock:pistol_9mm'] ?? 0); o.free = g.score === was.cash && g.combo === was.combo && g.fight.kills === was.kills;
+      if (stem) { o.gone = !g.world.solids.includes(stem) && !g.world.raycast(new V(s.x + 2, s.lo + 1, s.z), new V(-1, 0, 0), 2.6); const n = g.world.mech.nav; n.update(9, g.world.playerPos); o.walk = n.reachable(s.x, s.z); } }
+    B.load(); look(new V(g.player.eye.x, 50, g.player.eye.z + 0.1)); g.gunner.refill(); g.gunner.setGuns(g.right, g.left); g.input.fire = true; g.step(1 / 60, false); g.input.fire = false; run(0.4); out.ceiling = [B.beats, B.good]; out.pops = pops.length; return out;
+  });
+  const S1 = small.small, G = small.giant; ok('a small one goes with one round', S1.whole && S1.off && S1.shots === 1 && S1.left === 0, js(S1)); ok('a giant takes a few, and falls over', G.whole && G.off && G.shots >= 2 && G.shots <= 5 && G.left === 0, js(G)); ok('its stem is not in the way afterwards, of him or of them', G.solid && G.gone && G.walk, js(G));
+  ok('neither a hit nor a miss, and the ceiling is one', S1.beats.join() === '0,0' && G.beats.join() === '0,0' && small.ceiling.join() === '1,0', js([S1.beats, G.beats, small.ceiling])); ok('no money, no combo, nothing on the screen, but it goes in the book, for that gun', S1.free && G.free && S1.count >= 1 && S1.fav === S1.count && G.count >= 1 && !small.pops, js(small));
+
+  const more = await p.evaluate(() => {
+    const g = __gg, out = {}; const at = (e, s) => { round(e, mid(s)); return !s.on; }; still('gas_station'); gun('pistol_9mm'); const w = g.world, try1 = (k) => { let n = 0, ok = 0; for (const s of S().all.filter((s) => s.on && kind(s) === k)) { for (let a = 0; a < 16 && s.on; a++) { const q = mid(s), e = new V(q.x + Math.sin(a * 0.3927) * 1.2, q.y + (a % 2 ? 0.25 : 0), q.z + Math.cos(a * 0.3927) * 1.2), h = w.raycast(e, q.clone().sub(e).normalize(), 1.2); if (h && (h.dist < 0.9 || h.dist < 0.01)) continue; n++; if (at(e, s)) ok++; break; } } return [n, ok]; };
+    out.strand = try1('strand'); out.shelf = try1('shelf');
+    // Fire, from the nozzle.
+    const f = S().all.filter((s) => s.on && kind(s) === 'small' && s.r > 0.15 && s.lo < 0.3).find((s) => face(s, 4)); gun('flamethrower'); const m0 = left(f); g.input.fire = true; let mid1 = 0; run(1.5, () => { look(mid(f)); if (!f.on && !mid1) mid1 = left(f); }); g.input.fire = false; run(2); out.flame = [m0 > 0, mid1 > 0, f.on, left(f)]; run(9);
+    const wet = S().all.filter((s) => s.on && kind(s) === 'small' && s.lo < 0.3 && s.x > -20).find((s) => face(s, 4)); w.fuel.pour(mid(wet), 4, false, null); run(1); out.wet = wet.on; w.fuel.light(mid(wet), 1); run(2.5); out.lit = !wet.on;
+    // A blast: all of them within reach, not in one frame, and not the ones outside.
+    const c = S().all.filter((s) => s.on && kind(s) === 'small'); let best = null, most = 0; for (const s of c) { const n = c.filter((q) => Math.hypot(q.x - s.x, q.z - s.z) < 1.5 && Math.abs(q.lo - s.lo) < 0.5).length; if (n > most) { most = n; best = s; } } const where = mid(best), near = c.filter((s) => Math.hypot(s.x - where.x, s.z - where.z) < 2.4 && Math.abs(s.lo - best.lo) < 1), away = c.filter((s) => mid(s).distanceTo(where) > 5 && s.r < 1); w.damage = () => false; w.explode(where, { radius: 3, damage: 100, force: 5, style: 'fuel' }); const seen = new Set(); run(0.6, () => { seen.add(near.filter((s) => !s.on).length); }); out.blast = [near.length, near.filter((s) => s.on).length, seen.size, away.filter((s) => !s.on).length];
+    // His own blast counts, one of theirs does not.
+    const rest = S().all.filter((s) => s.on && kind(s) === 'small'), d0 = g.save.destroyed; w.explode(mid(rest[0]), { radius: 0.8, damage: 40, force: 1, style: 'fuel', hurt: 1 }); run(0.5); out.theirs = [!rest[0].on, g.save.destroyed - d0]; return out;
+  });
+  ok('strands and shelves, one by one', more.strand[0] > 5 && more.strand[0] === more.strand[1] && more.shelf[0] > 5 && more.shelf[0] === more.shelf[1], js(more)); ok('fire: it catches, shrivels, and is gone. Fuel alone does nothing', more.flame[0] && more.flame[1] && !more.flame[2] && more.flame[3] === 0 && more.wet && more.lit, js(more)); ok('a blast takes everything near it, one after the other, and nothing far away', more.blast[0] >= 4 && more.blast[1] === 0 && more.blast[2] >= 3 && more.blast[3] === 0, js(more)); ok('what one of them blows up is not his doing', more.theirs[0] && more.theirs[1] === 0, js(more));
+
+  const back = await p.evaluate(() => {
+    const g = __gg, out = {}; still('gas_station'); gun('pistol_9mm'); const w = g.world, B = g.gunner.beats; w.mech.nav.update(9, w.playerPos);
+    // Somebody behind one.
+    const s = S().all.filter((s) => s.on && kind(s) === 'small' && s.hi > 0.3).find((s) => { if (!face(s, 2.5)) return false; const e = g.player.eye, q = mid(s), d = q.clone().sub(e).setY(0).normalize(), t = q.clone().addScaledVector(d, 1.6); const v = q.clone().sub(e), l = v.length(), h = w.raycast(e, v.divideScalar(l), l + 0.8); return !h && w.mech.nav.reachable(t.x, t.z); }) ;
+    if (!s) return { nobody: true }; const q = mid(s), d = q.clone().sub(g.player.eye), x = w.summon('fun_shambler', q.clone().add(d.clone().setY(0).normalize().multiplyScalar(0.9)).setY(g.player.pos.y)); x.bot.dig = null; x.bot.sink = 0; x.dummy = true; x.bot.dummy = 1; run(1 / 30); const hp = x.hp; B.load(); tap(q); out.through = [!s.on, x.hp < hp, B.beats, B.good]; w.vanish(x);
+    // Auto-fire does not want any.
+    const s2 = S().all.filter((s) => s.on && kind(s) === 'giant').find((s) => face(s, 3)); g.save.settings.autoFire = true; const a0 = g.gunner.slots[0].ammo; run(1.5, () => { look(mid(s2)); }); out.auto = [a0 - g.gunner.slots[0].ammo, s2.on]; g.save.settings.autoFire = false;
+    // Again: all back.
+    const n = S().all.filter((s) => !s.on).length; still('gas_station', false); out.again = [n, S().all.filter((s) => !s.on || !left(s)).length, S().all.length]; return out;
+  });
+  ok('a round goes on through and gets whoever is behind it, and that is a hit', back.through?.join() === 'true,true,1,1', js(back)); ok('auto-fire leaves them alone', back.auto?.join() === '0,true', js(back)); ok('a new round has them all back', back.again?.[0] > 0 && back.again[1] === 0, js(back));
+
+  const late = await p.evaluate(() => {
+    const g = __gg, out = {}; g.play('backyard', 'rampage', 3); g.fight.update = () => {}; g.health.hurt = () => {}; run(0.5); const w = g.world, d0 = g.save.destroyed; for (let x = -14; x < 14; x += 2) for (let z = -24; z < 8; z += 2) w.explode(new V(x, 0.5, z), { radius: 3, damage: 200, force: 0, style: 'fuel' }); run(0.5); out.early = [S().all.length, g.save.destroyed - d0]; still('backyard'); const up = S().all.filter((s) => kind(s) === 'small'); out.up = up.length; let n = 0; gun('pistol_9mm'); for (const s of up) { const q = mid(s); for (let a = 0; a < 6 && s.on; a++) round(new V(q.x + Math.sin(a) * 0.5, q.y + 0.6, q.z + Math.cos(a) * 0.5), q); if (!s.on && !left(s)) n++; } out.shot = n; return out;
+  });
+  ok('what is still underground cannot be hit, and once it is up it can', late.up > 100 && late.shot > late.up * 0.95 && late.early[0] <= 1, js(late));
+  const mars = await p.evaluate(() => { const g = __gg, out = []; for (const [id, a] of [['backyard', 1], ['mars', 2]]) { g.play(id, 'free', a); run(0.3); out.push(g.world._shrooms); } return out; }); ok('acts one and two have none, and pay nothing for it', mars.every((x) => x === null), js(mars));
+  ok('nothing went NaN (scenery)', await p.evaluate(() => window.bad === 0)); await c.close();
+});
+await part('weeding', async () => {
+  const { p, c } = await garden();
+  for (const id of EARTH) {
+    const r = await p.evaluate((id) => {
+      const g = __gg, out = {}; still(id); const w = g.world, all = S().all; gun('pistol_9mm'); out.n = all.length; const kinds = (out.kinds = {}); for (const s of all) kinds[kind(s)] = (kinds[kind(s)] ?? 0) + 1; const stems = all.filter((s) => s.stem).map((s) => s.stem); out.stems = stems.length;
+      const e = new V(); for (let turn = 0; turn < 4; turn++) for (const s of all) { if (!s.on) continue; const q = mid(s); if (s.follow && !s.follow(new V())) continue; if (s.cap && turn) q.set(s.cap.x, s.cap.y + s.cap.h * 0.5, s.cap.z); const far = s.cap && turn ? s.cap.r + 1 : 0.7; for (let a = 0; a < 14 && s.on; a++) { const up = [0.6, 0, -0.6][a % 3]; e.set(Math.sin(a * 2.4), up, Math.cos(a * 2.4)).multiplyScalar(far).add(q); round(e, q); } }
+      /* what sits so deep in a wall that nobody can see it: a bang gets those */ const deep = all.filter((s) => s.on && !s.follow); out.deep = deep.length; for (const s of deep) for (let k = 0; k < 3; k++) w.explode(mid(s), { radius: 1.5, damage: 60, force: 0, style: 'he' });
+      run(6); out.whole = all.filter((s) => s.on && !(s.follow && !s.follow(new V()))).map((s) => `${kind(s)} ${s.x.toFixed(1)},${s.lo.toFixed(1)},${s.z.toFixed(1)}`); out.drawn = all.filter((s) => !s.on && left(s)).length; out.solid = stems.filter((s) => w.solids.includes(s)).length;
+      out.state = g.state; return out;
+    }, id);
+    ok(`${id}: every mushroom can go, and does`, r.n > 5 && r.deep < 6 && !r.whole.length && !r.drawn && !r.solid && r.state === 'playing', js(r)); console.log('     ', id, js(r.kinds));
+  }
+  const win = await p.evaluate(() => { const g = __gg, out = {}; still('downtown'); const w = g.world, big = S().all.filter((s) => s.cap), one = big[0]; gun('pistol_9mm'); for (let k = 0; k < 4; k++) round(new V(one.cap.x, one.cap.y + one.cap.h + 1, one.cap.z), new V(one.cap.x, one.cap.y, one.cap.z)); run(5); out.first = [one.on, left(one)]; g.fight.def.onWin?.(w); let back = 0; run(16, () => { if (left(one)) back++; }); out.back = back; out.state = g.state; out.up = big.filter((s) => s.on).length; out.stems = big.filter((s) => s.stem).length; /* gone to look at, still there to be shot */ out.ghosts = S().all.filter((s) => { if (!s.on || s.follow) return false; for (let o = s.parts[0].m; o; o = o.parent) if (!o.visible) return true; return false; }).length; const at = new V(); const bud = S().all.find((s) => s.follow && s.follow(at)); out.bud = !!bud; if (bud) { round(new V(at.x, at.y + 2, at.z + 0.3), at.clone()); out.budGone = !bud.on; } return out; });
+  ok('his town lets go of the rest, and what he shot stays shot', !win.first[0] && win.first[1] === 0 && win.back === 0 && win.up === 0 && win.stems === 0, js(win)); ok('what went under with him cannot be shot any more', win.ghosts === 0, js(win)); ok('even the last one, on the doughnut', win.bud && win.budGone, js(win)); await c.close();
+}, 110);
+
 ok('no page errors', !errors.length, errors.slice(0, 3).join('\n')); await b.close(); await srv.stop(); finish(); process.exit();

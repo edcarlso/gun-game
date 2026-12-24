@@ -251,7 +251,7 @@ export class Game implements GameApi {
   private loadLevel(id: LevelId, act: Act = 1) {
     this.unload(); const l = (this.level = LEVELS.find((x) => x.id === id) ?? LEVELS[0]!), inv = this.robots(l.id, act), indoor = l.space === 'indoor', sky = act === 3 && inv ? { ...l.sky, ...overgrownSky(l.sky, indoor), ...inv.sky } : act === 2 && inv && !l.invasion ? { ...l.sky, ...wrongSky(l.sky, indoor), ...inv.sky } : l.sky; this.builtAct = act; this.builtFestive = this.save.settings.festive;
     const w = (this.world = new World(this.fx, this.audio, {
-      kill: (p, h) => this.onKill(p, h), armor: () => this.ui.hit('armor'), shake: (a) => { if (this.player && this.state === 'playing') this.player.trauma = Math.min(1.6, this.player.trauma + a * 0.75); },
+      kill: (p, h) => this.onKill(p, h), weed: (build) => { if (this.state === 'playing') credit(this.save, build ?? this.build.id); }, armor: () => this.ui.hit('armor'), shake: (a) => { if (this.player && this.state === 'playing') this.player.trauma = Math.min(1.6, this.player.trauma + a * 0.75); },
       slowmo: (t, k) => { if (this.slow.t <= 0) this.slow = { t, k }; }, bonus: (p, label, v, quiet) => this.onBonus(p, label, v, false, quiet),
       encore: (s) => { if (this.state !== 'playing') return; this.bow = WINDOW; s = Math.min(s, this.time - this.owedAt); /* two at once are one while, and so is one with something else falling over in between: onKill */ this.owed += s + Math.min(s, PACE) * RELOAD; this.owedAt = this.time; if (s && this.combo) this.comboT = 1; },
       launch: (k, p, v, s) => this.proj?.add(k, p, v, s),
