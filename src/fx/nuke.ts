@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, makeRng, rand, TAU } from '../core/math';
+import { clamp, lerp, makeRng, rand, smooth, TAU } from '../core/math';
 import { SPR } from './atlas';
 import { spray, type Ctx } from './ctx';
 import { ST } from './styles';
@@ -49,7 +49,7 @@ const BODY_VS = /* glsl */ `
 uniform sampler3D uRel; uniform vec3 uPos; uniform vec4 uCap,uStem,uAmp,uPh; uniform float uTube,uRise,uSeed;
 varying vec3 vW,vN,vQa,vQb; varying vec4 vI;
 vec2 prof(float v){
-  if(position.z<.5){ float t=v; return vec2(uStem.x+(uStem.y-uStem.x)*exp(-t*9.)+(uStem.z-uStem.x)*pow(t,4.5), mix(-1.8,uStem.w,t)); }
+  if(position.z<.5){ float t=v, y=mix(-uAmp.w,uStem.w,t); return vec2(uStem.x+(uStem.y-uStem.x)*exp(-9.*max(0.,y+1.8)/(uStem.w+1.8))+(uStem.z-uStem.x)*pow(t,4.5), y); }
   if(v<.5){ float a=v*3.14159; return vec2(uCap.y*sin(a),uCap.x+uCap.z*cos(a)); }
   float a=(v-.5)*7.4; return vec2(uCap.y-uTube+uTube*cos(a),uCap.x-uCap.w*sin(a)); }
 void main(){
@@ -149,7 +149,7 @@ function roofOver(scene: THREE.Object3D | null, x: number, z: number, cx: number
   return hits >= 5 ? low : Infinity;
 }
 
-interface Cloud { on: boolean; t: number; x: number; y: number; z: number; s: number; roof: number; seed: number; body: THREE.Mesh; pre: THREE.Mesh; vap: THREE.Mesh; u: ReturnType<typeof bodyUniforms>; v: ReturnType<typeof vapUniforms>; tw: number; te: number; td: number; ta: number }
+interface Cloud { on: boolean; t: number; x: number; y: number; z: number; s: number; /** How high over its foot it went off. */ up: number; /** How far the ground falls away round the foot, and so how far down the skirt has to go. */ deep: number; roof: number; seed: number; body: THREE.Mesh; pre: THREE.Mesh; vap: THREE.Mesh; u: ReturnType<typeof bodyUniforms>; v: ReturnType<typeof vapUniforms>; tw: number; te: number; td: number; ta: number }
 const v4 = () => new THREE.Vector4();
 const bodyUniforms = (rel: THREE.Texture, amb: { value: THREE.Color }, sun: { value: THREE.Vector3 }, sunC: { value: THREE.Color }) => ({
   uRel: { value: rel }, uAmb: amb, uSun: sun, uSunC: sunC, uPos: { value: new THREE.Vector3(0, -900, 0) }, uCap: { value: v4() }, uStem: { value: v4() }, uAmp: { value: v4() }, uPh: { value: v4() }, uHeat: { value: v4() },
@@ -170,7 +170,7 @@ export class Nukes {
       // While it thins out, a depth-only pass first keeps the far side from showing through the near side.
       const pre = mk(this.hi, new THREE.ShaderMaterial({ ...o, colorWrite: false }), 5), body = mk(this.hi, new THREE.ShaderMaterial(o), 6);
       const vap = mk(vg, new THREE.ShaderMaterial({ uniforms: v, vertexShader: VAP_VS, fragmentShader: VAP_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), 21);
-      this.clouds.push({ on: false, t: 0, x: 0, y: 0, z: 0, s: 1, roof: Infinity, seed: 0, body, pre, vap, u, v, tw: 0, te: 0, td: 0, ta: 0 });
+      this.clouds.push({ on: false, t: 0, x: 0, y: 0, z: 0, s: 1, up: 0, deep: 1.8, roof: Infinity, seed: 0, body, pre, vap, u, v, tw: 0, te: 0, td: 0, ta: 0 });
     }
     const q = new THREE.PlaneGeometry(2, 2), fm = new THREE.ShaderMaterial({ uniforms: this.flashU, transparent: true, depthTest: false, depthWrite: false, vertexShader: 'void main(){ gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: `uniform vec4 uC; void main(){ gl_FragColor=vec4(uC.rgb,uC.a);
       #include <tonemapping_fragment>
@@ -180,43 +180,53 @@ export class Nukes {
   }
   get active() { let n = 0; for (const c of this.clouds) if (c.on) n++; return n; }
 
-  detonate(c: Ctx, p: { x: number; y: number; z: number }, R: number) {
+  detonate(c: Ctx, at: { x: number; y: number; z: number }, R: number) {
     // Oldest slot goes first; the new flash hides the swap.
     let e = this.clouds[0]!; const slots = c.q < 0.5 ? 2 : SLOTS; for (let i = 0; i < slots; i++) { const k = this.clouds[i]!; if (!k.on) { e = k; break; } if (k.t > e.t) e = k; }
-    let dx = p.x - c.cam.x, dz = p.z - c.cam.z, d = Math.hypot(dx, dz); if (d < 0.5) { dx = c.up.x - c.right.z; dz = c.up.z + c.right.x; d = Math.hypot(dx, dz) || 1; }
+    const f = c.foot(at.x, at.y, at.z), p = f ? { x: f.x, y: at.y, z: f.z } : at; let dx = p.x - c.cam.x, dz = p.z - c.cam.z, d = Math.hypot(dx, dz); if (d < 0.5) { dx = c.up.x - c.right.z; dz = c.up.z + c.right.x; d = Math.hypot(dx, dz) || 1; }
     e.roof = roofOver(this.host.parent, p.x, p.z, c.cam.x, c.cam.z);
     // Never wrap the player in the stem: a point-blank burst stands its cloud a little further off. Close ones are smaller, distant ones larger.
     const s = (e.s = (R / 32) * (e.roof < 30 ? 0.8 : clamp(0.62 + d * 0.0105, 0.74, 1.22))), min = (e.roof < 30 ? 12 : 17) * s, k = d < min ? min / d : 1;
-    e.x = c.cam.x + dx * k; e.z = c.cam.z + dz * k; e.y = p.y > 9 * s && e.roof > 30 ? p.y - 7 * s : 0; e.on = true; e.t = 0; e.seed = rand(1); e.tw = e.te = e.td = e.ta = 0; if (d < 0.5) { e.x = p.x + (dx / d) * min; e.z = p.z + (dz / d) * min; }
-    e.body.geometry = e.pre.geometry = c.q < 0.5 ? this.lo : this.hi; e.u.uFine.value = c.q > 0.6 ? 1 : 0; e.u.uSeed.value = e.seed; this.readSun(); this.burst(c, e); this.pose(c, e);
+    e.x = c.cam.x + dx * k; e.z = c.cam.z + dz * k; e.on = true; e.t = 0; e.seed = rand(1); e.tw = e.te = e.td = e.ta = 0; if (d < 0.5) { e.x = p.x + (dx / d) * min; e.z = p.z + (dz / d) * min; } this.stand(c, e, p, dx / d, dz / d);
+    e.body.geometry = e.pre.geometry = c.q < 0.5 ? this.lo : this.hi; e.u.uFine.value = c.q > 0.6 ? 1 : 0; e.u.uSeed.value = e.seed; this.readSun(); this.burst(c, e, p); this.pose(c, e);
+  }
+  /**
+   * It stands on the ground, wherever it went off: on a wall the fireball stays up there and the stem comes down to the street. Something flat and big enough for the foot will do as ground,
+   * and so will anything he looks down on; a ledge he can see the bottom of will not. Where the ground falls away under the foot, the skirt goes on down.
+   */
+  private stand(c: Ctx, e: Cloud, p: { x: number; y: number; z: number }, dx: number, dz: number) {
+    e.up = 0; e.deep = 1.8; e.y = 0; if (e.roof < 30) return; const around = (x: number, y: number, z: number, r: number) => { const l: number[] = []; for (let i = 0; i < 8; i++) { const h = c.ground(x + Math.cos(i * 0.785) * r, y, z + Math.sin(i * 0.785) * r); if (h !== null) l.push(h); } return l.sort((a, b) => a - b); };
+    let y = c.ground(p.x - dx * 0.8, p.y + 0.3, p.z - dz * 0.8) ?? c.ground(p.x, p.y + 0.3, p.z) ?? c.ground(c.cam.x, c.cam.y, c.cam.z) ?? 0; const l = around(p.x - dx * 0.8, y + 2.5, p.z - dz * 0.8, 6.5 * e.s); if (c.cam.y < y + 0.6 && l.filter((h) => h < y - 1.5).length > 2) y = l[1]!;
+    y = c.ground(e.x, y + 2.5, e.z) ?? y; const low = around(e.x, y + 2.5, e.z, 7 * e.s)[0]; e.y = y; e.up = Math.max(0, p.y - y); if (low !== undefined) e.deep = 1.8 + clamp(y - low, 0, 12);
   }
   private readSun() { this.sunC.value.setRGB(0, 0, 0); for (const o of this.host.parent?.children ?? []) { const l = o as THREE.DirectionalLight; if (l.isDirectionalLight) { this.sun.value.copy(l.position).sub(l.target.position).normalize(); this.sunC.value.copy(l.color).multiplyScalar(Math.min(1.5, l.intensity * 0.5)); } } }
 
   /** Everything thrown out in the first instant. */
-  private burst(c: Ctx, e: Cloud) {
+  private burst(c: Ctx, e: Cloud, p: { x: number; y: number; z: number }) {
     const s = c.sp, { x, z } = e, y = e.y + 0.1, R = 32 * e.s, indoor = e.roof < 30, k = Math.max(0.55, c.q);
-    s.emit(ST.glow, x, y + R * 0.25, z, 0, 0, 0, 0.42, R * 1.6, 1.2, 0.65, 0.25);
-    for (let i = 0; i < 3; i++) s.emit(ST.nukeRing, x, 0.16 + i * 0.05, z, 0, 0, 0, 0.9 + i * 0.55, R * (1.9 + i * 0.3), 1.6, 1.2 - i * 0.2, 0.7 - i * 0.2, i * 0.14);
+    s.emit(ST.glow, x, Math.max(y + R * 0.25, p.y), z, 0, 0, 0, 0.42, R * 1.6, 1.2, 0.65, 0.25);
+    for (let i = 0; i < 3; i++) s.emit(ST.nukeRing, x, e.y + 0.16 + i * 0.05, z, 0, 0, 0, 0.9 + i * 0.55, R * (1.9 + i * 0.3), 1.6, 1.2 - i * 0.2, 0.7 - i * 0.2, i * 0.14);
     // The wall of dust: races out past the player, tall in front and ragged behind.
-    for (let i = 0, n = Math.round(46 * k); i < n; i++) { const a = (i / n) * TAU + rand(0.12), v = R * rand(2.7, 3.2), t = rand(0.8, 1.1); s.emit(ST.nukeWall, x + Math.cos(a) * R * 0.1, R * rand(0.02, 0.05), z + Math.sin(a) * R * 0.1, Math.cos(a) * v, R * rand(0.04, 0.16), Math.sin(a) * v, rand(2.2, 3.4), R * rand(0.065, 0.1), 0.62 * t, 0.5 * t, 0.38 * t, rand(0.05)); }
-    for (let i = 0, n = Math.round(26 * k); i < n; i++) { const a = rand(TAU), v = R * rand(0.9, 2.2); s.emit(ST.nukeWall, x, R * 0.03, z, Math.cos(a) * v, R * rand(0.02, 0.1), Math.sin(a) * v, rand(3, 5), R * rand(0.06, 0.1), 0.5, 0.4, 0.31, rand(0.1, 0.4)); }
+    for (let i = 0, n = Math.round(46 * k); i < n; i++) { const a = (i / n) * TAU + rand(0.12), v = R * rand(2.7, 3.2), t = rand(0.8, 1.1); s.emit(ST.nukeWall, x + Math.cos(a) * R * 0.1, e.y + R * rand(0.02, 0.05), z + Math.sin(a) * R * 0.1, Math.cos(a) * v, R * rand(0.04, 0.16), Math.sin(a) * v, rand(2.2, 3.4), R * rand(0.065, 0.1), 0.62 * t, 0.5 * t, 0.38 * t, rand(0.05)); }
+    for (let i = 0, n = Math.round(26 * k); i < n; i++) { const a = rand(TAU), v = R * rand(0.9, 2.2); s.emit(ST.nukeWall, x, e.y + R * 0.03, z, Math.cos(a) * v, R * rand(0.02, 0.1), Math.sin(a) * v, rand(3, 5), R * rand(0.06, 0.1), 0.5, 0.4, 0.31, rand(0.1, 0.4)); }
     spray(s, ST.streakFire, Math.round(14 * k), x, y + 2, z, R * 0.55, R * (indoor ? 0.7 : 1.05), 1.2, 2.4, R * 0.013, R * 0.024, 1, 1, 1, 1.1);
     spray(s, ST.sparkBig, Math.round(50 * k), x, y + 1, z, R * 0.6, R * 1.6, 0.6, 1.6, 0.05, 0.1, 1, 1, 1, 0.7);
     spray(s, ST.ember, Math.round(50 * k), x, y + R * 0.2, z, R * 0.3, R * 1.2, 2, 4.5, 0.05, 0.12, 1, 1, 1, 0.5, R * 0.3, 0.8);
-    if (e.y < 1) { c.de.add(x, 0, z, 0, 1, 0, R * 0.6, 22, SPR.scorch, 0.02, 0.016, 0.013, true); for (let i = 0, n = c.n(24); i < n; i++) { const a = rand(TAU), u = rand(4, 13), q = rand(0.08, 0.3), t = rand(0.5, 1); c.so.emit('chunk', x + Math.cos(a) * 2, 0.4, z + Math.sin(a) * 2, Math.cos(a) * u, rand(8, 19), Math.sin(a) * u, q, q * rand(0.6, 1), q, 0.16 * t, 0.12 * t, 0.09 * t, 0, 0, i % 3 ? 0 : 0.7); } }
+    if (e.deep < 2.6) { c.de.add(x, e.y, z, 0, 1, 0, R * 0.6, 22, SPR.scorch, 0.02, 0.016, 0.013, true); for (let i = 0, n = c.n(24); i < n; i++) { const a = rand(TAU), u = rand(4, 13), q = rand(0.08, 0.3), t = rand(0.5, 1); c.so.emit('chunk', x + Math.cos(a) * 2, e.y + 0.4, z + Math.sin(a) * 2, Math.cos(a) * u, rand(8, 19), Math.sin(a) * u, q, q * rand(0.6, 1), q, 0.16 * t, 0.12 * t, 0.09 * t, e.y, 0, i % 3 ? 0 : 0.7); } }
   }
 
   /** Shape, colour and light for the current age. */
   private pose(c: Ctx, e: Cloud) {
     const { u, v, t, s } = e, k = (tr: Track, i: number) => track(tr, t, i) * s, far = Math.hypot(e.x - c.cam.x, e.z - c.cam.z);
     let H = k(T_CAP, 1), Rc = k(T_CAP, 2), bt = k(T_CAP, 3), bb = k(T_CAP, 4), w = k(T_STEM, 1), foot = k(T_STEM, 2), thr = lerp(w * 1.1, Math.max(k(T_STEM, 3), Rc * 0.4), clamp((t - 0.7) / 0.8));
+    H += Math.max(0, e.up - H) * (1 - smooth(t / 2.8)); // it starts where it went off and settles from there
     if (t < 2) Rc = Math.min(Rc, Math.max(3 * s, far - 1.5)); // the fireball never closes over the camera
     if (e.roof < 30) { // indoors it hits the ceiling and spreads along it
       const h = e.roof; bt = Math.min(bt, h * 0.4); bb = Math.min(bb, h * 0.24); H = Math.min(H, h - bt * 0.72); w = Math.min(w, h * 0.27); foot = Math.min(foot, w * 2.2); thr = Math.min(thr, w * 1.7); Rc = Math.min(Rc * lerp(1, 0.95, clamp(t / 4)), Math.max(h * 0.9, far * 0.82 + 1));
     }
     const room = Math.max(1.5, far - 2.2); foot = Math.min(foot, Math.max(w, room)); u.uPos.value.set(e.x, e.y, e.z);
     u.uCap.value.set(H, Rc, bt, bb); u.uTube.value = Math.min(Rc * 0.44, bb * 1.5); u.uStem.value.set(w, foot, thr, H);
-    const calm = clamp(t / 0.8); u.uAmp.value.set(lerp(0.3, 1.25, calm), lerp(0.2, 1.05, calm), 1.1, 0);
+    const calm = clamp(t / 0.8); u.uAmp.value.set(lerp(0.3, 1.25, calm), lerp(0.2, 1.05, calm), 1.1, e.deep);
     // Crossfading flow phases; whole cycles jump to a fresh patch of relief while invisible.
     const T = 3, a = t / T, b = a + 0.5; u.uPh.value.set((a % 1) * T, (b % 1) * T, Math.floor(a) * 0.37, Math.floor(b) * 0.61 + 0.2); u.uRise.value = (3.4 / (1 + t * 0.12)) * s;
     u.uHeat.value.set(track(T_HEAT, t, 1), track(T_HEAT, t, 2), 0, 0); u.uGlow.value = 0.75 * Math.exp(-t * 0.14) + 2.5 * Math.exp(-t * 1.6);
@@ -247,7 +257,7 @@ export class Nukes {
     }
     if ((e.te -= dt) < 0 && t > 0.7 && t < 11 && !busy) { e.te = 0.045 / k; const a = rand(TAU), r = Rc * Math.sqrt(rand(1)) * 1.15; sp.emit(ST.nukeEmber, x + Math.cos(a) * r, H - (open ? U.w : 0) * rand(0.2, 1.2), z + Math.sin(a) * r, rand(-1, 1), rand(-1, 1.5), rand(-1, 1), rand(3, 6), rand(0.03, 0.085), 1, 1, 1); }
     // Ash falls round the player, wherever that is.
-    if ((e.ta -= dt) < 0 && t > 3 && t < 14 && !busy) { e.ta = 0.05 / k; const g = rand(0.35, 0.75), top = open ? 7 : Math.min(7, e.roof - 0.3); sp.emit(ST.nukeAsh, c.cam.x + rand(-9, 9), rand(top * 0.4, top), c.cam.z + rand(-9, 9), rand(-0.5, 0.5), rand(-0.7, -0.2), rand(-0.5, 0.5), rand(3, 5), rand(0.016, 0.042), g, g * 0.96, g * 0.92); }
+    if ((e.ta -= dt) < 0 && t > 3 && t < 14 && !busy) { e.ta = 0.05 / k; const g = rand(0.35, 0.75), top = open ? 7 : Math.min(7, e.roof - 0.3); sp.emit(ST.nukeAsh, c.cam.x + rand(-9, 9), Math.max(0, c.cam.y - 1.7) + rand(top * 0.4, top), c.cam.z + rand(-9, 9), rand(-0.5, 0.5), rand(-0.7, -0.2), rand(-0.5, 0.5), rand(3, 5), rand(0.016, 0.042), g, g * 0.96, g * 0.92); }
     // One steady pooled light, refreshed every frame: white-hot at the ground, then warm from inside the climbing cap.
     const f = 1 + 0.07 * Math.sin(t * 17) + 0.05 * Math.sin(t * 41), pw = s * s, near = open ? 1 : 0.16;
     if (t < 0.9) c.light(x, e.y + Math.min(8 * s, e.roof * 0.6), z, ...LIGHT_HOT, 4600 * pw * near * (1 - t * 0.75), 210 * s, 0.09);

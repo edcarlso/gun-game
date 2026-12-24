@@ -27,14 +27,25 @@ export class Nav {
   private src = -1; private age = 9; private dirty = true; private wideFor = -1; private squeezeFor = -1; private flood = 0; private sweep = 0;
   /** Which way the last shape rastered leans, null when level; and the cells whose floor does. Only kept where the level has a `climb`. */ private lean: { x: number; z: number } | null = null; private slopes = new Map<number, { x: number; z: number }>();
 
+  /** Lowest floor, highest floor, and the same cell by cell where the level has an opinion. */ private base: number; private most: number; private top: Float32Array | null;
   constructor(min: V3, max: V3, statics: readonly ColliderSpec[], props: Iterable<PropImpl>, private climb?: LevelDef['climb']) {
     this.x0 = min[0]; this.z0 = min[2]; const nx = (this.nx = Math.max(4, Math.min(260, Math.ceil((max[0] - min[0]) / S)))), nz = (this.nz = Math.max(4, Math.min(260, Math.ceil((max[2] - min[2]) / S)))), n = nx * nz;
     this.floor = new Float32Array(n).fill(min[1]); this.solid = new Uint8Array(n); this.heavy = new Uint8Array(n); this.small = new Uint16Array(n).fill(FAR); this.wide = new Uint16Array(n).fill(FAR); this.squeeze = new Uint16Array(n).fill(FAR); this.queue = new Int32Array(n);
-    const top = typeof climb === 'function' ? Float32Array.from({ length: n }, (_, i) => min[1] + climb(this.x(i), this.z(i))) : null, most = min[1] + (typeof climb === 'number' ? climb : TOP); if (top) for (let i = 0; i < n; i++) if (top[i] === -Infinity) this.solid[i] = 7;
-    for (const c of statics) this.raster(c, O, I, 1, 0, (i, _y0, y1) => { if (y1 <= (top ? top[i]! : most) && y1 > this.floor[i]!) { this.floor[i] = y1; if (climb !== undefined) this.lean ? this.slopes.set(i, this.lean) : this.slopes.delete(i); } });
-    for (const c of statics) this.raster(c, O, I, 1, WIDE, (i, y0, y1, d) => { const f = this.floor[i]!; if (y1 > f + STEP && y0 < f + HEAD) this.solid[i]! |= d < NEAR ? 3 : 2; });
+    this.base = min[1]; this.most = min[1] + (typeof climb === 'number' ? climb : TOP); this.top = typeof climb === 'function' ? Float32Array.from({ length: n }, (_, i) => min[1] + climb(this.x(i), this.z(i))) : null; if (this.top) for (let i = 0; i < n; i++) if (this.top[i] === -Infinity) this.solid[i] = 7;
+    this.lay(statics);
     for (let i = 0; i < n; i++) { const x = (i % nx) + 0.5, z = Math.floor(i / nx) + 0.5, e = Math.min(x, z, nx - x, nz - z) * S; if (e < WIDE) this.solid[i]! |= e < NEAR ? 3 : 2; }
     for (const p of props) this.add(p);
+  }
+  /** What stands still, all of it or only the cells of `only`. */
+  private lay(statics: readonly ColliderSpec[], only?: Uint8Array) {
+    const { top, most, climb } = this;
+    for (const c of statics) this.raster(c, O, I, 1, 0, (i, _y0, y1) => { if (only && !only[i]) return; if (y1 <= (top ? top[i]! : most) && y1 > this.floor[i]!) { this.floor[i] = y1; if (climb !== undefined) this.lean ? this.slopes.set(i, this.lean) : this.slopes.delete(i); } });
+    for (const c of statics) this.raster(c, O, I, 1, WIDE, (i, y0, y1, d) => { if (only && !only[i]) return; const f = this.floor[i]!; if (y1 > f + STEP && y0 < f + HEAD) this.solid[i]! |= d < NEAR ? 3 : 2; });
+  }
+  /** Something that never moved has: everything inside `b` again, and what stands there with it. Well clear of the edges of the map. */
+  redo(b: THREE.Box3, statics: readonly ColliderSpec[]) {
+    const only = new Uint8Array(this.nx * this.nz), near: PropImpl[] = []; for (let i = 0; i < only.length; i++) if (this.x(i) > b.min.x && this.x(i) < b.max.x && this.z(i) > b.min.z && this.z(i) < b.max.z) { only[i] = 1; this.floor[i] = this.base; this.solid[i] = 0; this.slopes.delete(i); }
+    for (const [p, m] of [...this.marks]) if (m.cells.some((i) => only[i])) { this.drop(p); near.push(p); } this.lay(statics, only); for (const p of near) this.add(p); this.dirty = true;
   }
   // ── shapes to cells ──
   /** Calls back for every cell whose centre is within `pad` of the shape seen from above, with the shape's height span there and the distance. */

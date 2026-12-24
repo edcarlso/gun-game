@@ -14,6 +14,7 @@ export interface Ctx {
   n(count: number): number;
   /** Floor height debris should land on for something at this position. */
   floor(x: number, y: number, z: number): number;
+  /** What is solid under a point: FxApi.ground. */ ground(x: number, y: number, z: number): number | null; /** FxApi.foot. */ foot(x: number, y: number, z: number): { x: number; z: number } | null;
 }
 const _d = { x: 0, y: 0, z: 0 };
 /** Random unit vector in a reused object. */

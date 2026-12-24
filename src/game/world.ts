@@ -28,7 +28,8 @@ const HOLD = 0.13, LAPSE = 0.12, HOSED = 0.3;
 const HOPS = 2, LIT = 12, /** What grows burns better. After plate, or plate would eat it. */ DRY_ROT = 1.6;
 /** His own far-off blasts take this much of a healthy plated thing at most, and as much again every so many seconds. What is soft has been let off already (muffle), so there one shell is always one shell, and only a stream of them runs dry. */
 const FAR = 0.65, FAR_REFILL = 1, SHELL = 84;
-export type Surface = { kind: 'prop'; prop: PropImpl; part?: string } | { kind: 'debris'; d: Debris } | { kind: 'static'; material: MaterialKind; /** A sign that plays. */ bell?: Bell };
+/** Metres from a wall that a nuke may be and still have hit the house: props/city-fall.ts. */ export const BESIDE = 4.5;
+export type Surface = { kind: 'prop'; prop: PropImpl; part?: string } | { kind: 'debris'; d: Debris } | { kind: 'static'; material: MaterialKind; /** A sign that plays. */ bell?: Bell; spec?: ColliderSpec; /** Scenery, but not for ever: hits on it are hits on this. */ of?: PropImpl };
 export interface RayHit { point: THREE.Vector3; normal: THREE.Vector3; dist: number; surf: Surface; body: Body | null }
 interface Model { proto: THREE.Object3D; size: THREE.Vector3; center: THREE.Vector3; colliders: ColliderSpec[] }
 export interface Debris { o: THREE.Object3D; body: Body; life: number; max: number; opts: DebrisOpts; fire: FxHandle | null; trailT: number; base: THREE.Vector3; offset: THREE.Vector3; gone?: boolean; keep: boolean }
@@ -72,7 +73,7 @@ function model(def: PropDef, variant: number): Model {
 export class PropImpl implements Prop {
   alive = true; burning = false; state: Record<string, any> = {}; object: THREE.Object3D | null = null;
   pos = new THREE.Vector3(); quat = new THREE.Quaternion(); center = new THREE.Vector3(); size = new THREE.Vector3();
-  body!: Body; scale = 1; lively = false; slot = -1; pool: Pool | null = null; fire: FxHandle | null = null; counted = false; /** Counted and paid already, by `encore`. */ paid = false; localCenter = new THREE.Vector3(); spreadT = 0; pv = new THREE.Vector3(); /** Until when a fall is a robot's fault, not the player's. */ mess = 0; /** When he last hit it, and whether it was in the air just before. */ hitAt = -9; up = false; bot: Bot | null = null; /** What the flamethrower left on it: Fuel's. */ coat: Coat | null = null; /** Lit by fuel, and how many things away from it. Other fire has none. */ hops?: number; zones: Zone[] = []; solids: ColliderSpec[] = []; parts: Record<string, Zone> = {};
+  /** Too big to be a ball. */ hull?: THREE.Box3; body!: Body; scale = 1; lively = false; slot = -1; pool: Pool | null = null; fire: FxHandle | null = null; counted = false; /** Counted and paid already, by `encore`. */ paid = false; localCenter = new THREE.Vector3(); spreadT = 0; pv = new THREE.Vector3(); /** Until when a fall is a robot's fault, not the player's. */ mess = 0; /** When he last hit it, and whether it was in the air just before. */ hitAt = -9; up = false; bot: Bot | null = null; /** What the flamethrower left on it: Fuel's. */ coat: Coat | null = null; /** Lit by fuel, and how many things away from it. Other fire has none. */ hops?: number; zones: Zone[] = []; solids: ColliderSpec[] = []; parts: Record<string, Zone> = {};
   constructor(readonly uid: number, readonly def: PropDef, readonly variant: number, public hp: number) {}
   get mass() { return this.def.mass * this.scale ** 3; }
   /** Metres below where it says it is: things that come out of the floor. */ get under() { return this.bot ? this.bot.sink * (this.size.y + 0.25) : 0; }
@@ -91,7 +92,7 @@ export interface WorldHooks {
   /** A hit on something that has been paid for and still stands, and the seconds it took. */ encore?(spent: number): void;
   kill(p: PropImpl, h: HitInfo): void; armor(p: PropImpl): void; shake(a: number): void; slowmo(s: number, k: number): void;
   bonus(p: THREE.Vector3, label: string, v: number, quiet?: boolean): void; launch(k: ProjectileKind, p: THREE.Vector3, v: THREE.Vector3, s?: WeaponStats['splash']): void;
-  /** Only where there are robots. */ hurt?(amount: number, from: THREE.Vector3, knock: number): boolean; part?(p: PropImpl, z: PartZone, /** Where, if that is not where the prop is. */ at?: THREE.Vector3): void; /** A bullet in an open soft spot; `kill` once more when that finished it. */ weak?(p: PropImpl, z: PartZone, kill: boolean): void; gone?(p: PropImpl): void; sky?(d: Partial<SkyDef>, seconds: number): void;
+  /** Only where there are robots. */ hurt?(amount: number, from: THREE.Vector3, knock: number): boolean; part?(p: PropImpl, z: PartZone, /** Where, if that is not where the prop is. */ at?: THREE.Vector3): void; /** A bullet in an open soft spot; `kill` once more when that finished it. */ weak?(p: PropImpl, z: PartZone, kill: boolean): void; gone?(p: PropImpl): void; shove?(x: number, z: number, to?: THREE.Vector3): void; sky?(d: Partial<SkyDef>, seconds: number): void;
 }
 
 /** One loaded level: scene graph, rigid bodies, props, debris and destruction rules. */
@@ -111,7 +112,9 @@ export class World implements LevelBuilder {
   maxDebris = 40; crowd = 8;
   private owned: ({ dispose(): void } | { stop(): void })[] = []; private roots: THREE.Object3D[] = [];
 
-  constructor(readonly fx: FxApi, readonly audio: AudioApi, private hooks: WorldHooks) {}
+  constructor(readonly fx: FxApi, readonly audio: AudioApi, private hooks: WorldHooks) { fx.ground = (x, y, z) => this.under(x, y, z); fx.foot = (x, y, z) => { for (const p of this.claims) if (p.alive && p.hull!.distanceToPoint(_v.set(x, y, z)) < BESIDE) return p.pos; return null; }; }
+  /** The ground there: fx.ground. What can be brought down does not count, it will be gone when it matters. */
+  private under(x: number, y: number, z: number) { Object.assign(this.ray.origin, { x, y, z }); Object.assign(this.ray.dir, { x: 0, y: -1, z: 0 }); const h = this.phys.castRay(this.ray, 120, true, undefined, seek(GROUP.STATIC), undefined, undefined, (c) => { const s = this.surf.get(c.handle); return s?.kind === 'static' && !s.of; }); return h && h.timeOfImpact > 1e-3 ? y - h.timeOfImpact : null; }
 
   // ── building ──
   private colliderDesc(c: ColliderSpec, s = 1): RAPIER.ColliderDesc {
@@ -128,8 +131,18 @@ export class World implements LevelBuilder {
   }
   statics(o: THREE.Object3D, colliders: ColliderSpec[], material: MaterialKind = 'concrete') {
     this.scene.add(o); this.roots.push(o);
-    for (const c of colliders) { this.solids.push(c); const col = this.phys.createCollider(this.colliderDesc(c).setFriction(0.8).setCollisionGroups(member(GROUP.STATIC)), this.anchor); this.surf.set(col.handle, { kind: 'static', material }); }
+    for (const c of colliders) { this.solids.push(c); const col = this.phys.createCollider(this.colliderDesc(c).setFriction(0.8).setCollisionGroups(member(GROUP.STATIC)), this.anchor); this.surf.set(col.handle, { kind: 'static', material, spec: c }); }
   }
+  /** Everything solid that stands inside `box` belongs to `p` from now on, and `p` is as big as `box`: props/city-fall.ts. It stays scenery for whoever walks or looks. */
+  private claims: PropImpl[] = []; claim(p: PropImpl, box: THREE.Box3) { p.hull = box; this.claims.push(p); const all = box.clone().expandByScalar(1.3); for (const s of this.surf.values()) if (s.kind === 'static' && s.spec && all.containsPoint(_v.set(...((s.spec.p ?? [0, -9, 0]) as [number, number, number]))) && (s.spec.k !== 'box' || Math.max(s.spec.half[0], s.spec.half[2]) < 7)) s.of = p; }
+  /** Takes what is left of that away again, from `y` up. */
+  raze(p: PropImpl, y: number) {
+    for (const [h, s] of [...this.surf]) if (s.kind === 'static' && s.of === p && s.spec!.p![1] >= y) { this.surf.delete(h); const c = this.phys.getCollider(h), i = this.solids.indexOf(s.spec!); if (c) this.phys.removeCollider(c, true); if (i >= 0) this.solids.splice(i, 1); }
+    const b = p.hull!, on = (q: { x: number; y: number; z: number }) => q.x > b.min.x - 1.5 && q.x < b.max.x + 1.5 && q.z > b.min.z - 1.5 && q.z < b.max.z + 1.5; for (const q of this.props.values()) if (!q.def.fixed && !q.bot && on(q.pos)) q.body.wakeUp(); for (const d of this.debrisList) if (on(d.body.translation())) d.body.wakeUp();
+  }
+  /** The floor plan of one corner, once more. */ replan(b: THREE.Box3) { if (this._mech?.mapped) this._mech.nav.redo(b, this.solids); }
+  /** Out of the way, please: a push, or a place to stand. */ shove(x: number, z: number, to?: THREE.Vector3) { this.hooks.shove?.(x, z, to); }
+  /** Ways in that are not there any more, and what to use instead. */ detour?: (p: V3) => { p: V3; how?: 'pod' } | null;
   /** Signs that are scenery, and each side they can be shot from. */ readonly bells: Bell[] = []; readonly faces: { bell: Bell; at: THREE.Vector3; n: THREE.Vector3; w: number; h: number }[] = [];
   chime(c: Extract<ColliderSpec, { k: 'box' }>) {
     const at = new THREE.Vector3(...((c.p ?? [0, 0, 0]) as [number, number, number])), a = c.ry ?? 0, n = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), back = this.faces.find((q) => q.at.distanceTo(at) < 0.4 && q.n.dot(n) < -0.9), b = back?.bell ?? bell(at, 4 * c.half[0] * c.half[1]); /* the other side of the same one */ if (!back) this.bells.push(b);
@@ -265,7 +278,7 @@ export class World implements LevelBuilder {
     for (const p of this.props.values()) if (p.alive && this.distTo(p, c) <= r) out.push(p);
     return out;
   }
-  private distTo(p: PropImpl, c: THREE.Vector3) { return Math.max(0, p.center.distanceTo(c) - Math.min(p.size.length() * 0.5, Math.max(p.size.x, p.size.y, p.size.z) * 0.5)); }
+  private distTo(p: PropImpl, c: THREE.Vector3) { return p.hull ? p.hull.distanceToPoint(c) : Math.max(0, p.center.distanceTo(c) - Math.min(p.size.length() * 0.5, Math.max(p.size.x, p.size.y, p.size.z) * 0.5)); }
   raycast(o: THREE.Vector3, d: THREE.Vector3, max: number, skip?: Set<PropImpl | Debris>, groups?: number, /** Written into and handed back, for whoever asks forty times a second and has no time for debris. Robots cannot be felt through `groups`. */ out?: RayHit): RayHit | null {
     Object.assign(this.ray.origin, { x: o.x, y: o.y, z: o.z }); Object.assign(this.ray.dir, { x: d.x, y: d.y, z: d.z });
     const h = this.phys.castRayAndGetNormal(this.ray, max, true, undefined, groups && seek(groups), undefined, undefined, (c) => {
@@ -488,6 +501,6 @@ export class World implements LevelBuilder {
     this.fireLoop?.stop(); this._fuel?.clear(); this.ceasefire(); this._mech = null; this._foe = null; this._spores = this._fuel = null; for (const p of this.props.values()) p.fire?.stop(); for (const d of this.debrisList) d.fire?.stop();
     this.timers = []; this.props.clear(); this.debrisList = []; for (const p of this.pools.values()) p.meshes.forEach((m) => m.dispose());
     for (const o of this.owned) 'stop' in o ? o.stop() : o.dispose(); for (const o of this.roots) freeTree(o);
-    this.owned = []; this.roots = []; this.pools.clear(); this.ticks = []; this.updaters.clear(); this.haunted.clear(); this.burningSet.clear(); this.surf.clear(); this.scene.clear(); this.phys.free();
+    this.fx.ground = this.fx.foot = undefined; this.owned = []; this.roots = []; this.pools.clear(); this.ticks = []; this.updaters.clear(); this.haunted.clear(); this.burningSet.clear(); this.surf.clear(); this.scene.clear(); this.phys.free();
   }
 }

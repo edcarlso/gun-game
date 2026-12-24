@@ -22,6 +22,7 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/core/save.ts` | `loadSave(who)`, `writeSave(s, who)` | Save data of one player; turns pre-shop saves (`ladder` 1 and 2) into owned guns |
 | `src/game/world.ts` | `World` | Physics, props, damage, fire, chain explosions, debris |
 | `src/game/bots.ts`, `nav.ts` | `Mech`, `Nav` | Robot movers: batches, steering, trampling, attack turns; the 0.5 m floor grid and flow field |
+| `src/props/city-fall.ts` | `CORNERS`, `condemn`, `corners` | The three corner buildings downtown: what they take, how they fall, what is left |
 | `src/game/squad.ts` | `Squad`, `wits` | Act two: what the robots work out between them, and how much of it in which place |
 | `src/game/hostile.ts`, `health.ts` | `Hostile`, `Health` | Bolts, rockets and floor warnings; the player's 100 points |
 | `src/game/waves.ts`, `sky.ts` | `Invasion`, `SkyShift` | Calm, alarm, waves, arrivals; sky changes |
@@ -104,6 +105,17 @@ What keeps an expensive gun from playing the game by itself. Cheap guns must nev
 - A ball pays `TreeSpec.pay` once, whoever breaks it; `foe` on what a robot starts is handed on to balls, fire and presents, and pays nothing. Lead lights a tree only when three quarters of its glass is gone; tracers, blasts and flames light it at once. Festive fires share the twelve of `LIT` with all others: that limit is for phones.
 - `PropDef.aim` gives touch help a point on the prop (the nearest whole ball, a lit bulb), or says there is none.
 - Cheap on purpose: a ball is ten triangles that turn to the camera, a snowman one mesh until he gets warm and then nine (`whole`, `parts`). Aim for a tenth more triangles than the bare place and fifteen more draw calls.
+
+## Buildings that come down
+
+`condemn(b)`, last thing in downtown, puts one invisible prop with `counts: false` on each corner building (`PLANS` in `props/city-fall.ts`: hp, value, line, way of falling). Until the first shot the building is the same merged scenery in the same draw calls.
+
+- `w.claim(prop, box)` marks the static colliders in the box as `of` that prop, so bullets, shells and blasts on them reach `onHit`; `distTo` measures to the box. All rules about damage are in `Block.hit`: bullets are worth `SMALL`, a nuke within `BESIDE` of a wall finishes it, one further off counts half, robots, fire and falling things nothing.
+- The first shot sorts out whose triangles are whose (about 3 ms), the last cuts them into lumps in slices of 2.4 ms a step. Then one mesh per material moves on the CPU. No bodies, except a few capped chunks.
+- `strike` swaps house for heap: `w.raze` takes the colliders, `heap()` gives boxes that are drawn and solid from the same list, `w.replan` does that corner of the floor grid again (`Nav.redo`), robots under it are his, he is put outside. What is scattered on top for looks is ankle high and not solid.
+- `w.detour` sends arrivals from a roof that is gone, or into the rubble, somewhere else.
+- Anything new that is fixed to one of them goes along if it is a prop, or scenery inside the footprint plus 1.3 m. Something of its own on a roof has to be a child of the scene there, like the trees of act three.
+- **The cloud.** `fx.ground` and `fx.foot` are set by the `World`. `Nukes.stand` puts the foot of a mushroom cloud on the ground under the burst, or in the middle of the building that is about to go; the fireball starts where it went off and settles. Where the ground falls away the skirt goes on down.
 
 ## Steel that plays
 Every hit on a steel target, or on anything that looks like a metal sign, is the next note of a tune (`core/tunes.ts`; the rules are `play` in `props/steel.ts`, the same for all). Never name one on screen, and no counting either.
@@ -201,6 +213,7 @@ One idea: fuel is seconds of burning, wherever it is. In the air it is a glob, o
 - `tests/medals.mjs` covers the table of medals, what each one is judged by and what is paid. Move its inputs along with a threshold.
 - `tests/fungus.mjs rules` covers act three's campaign, saves and mechanics, `places` wins every place in it. Without an argument it does both.
 - `tests/smart.mjs` covers what the robots do together: deliveries, going round, queueing, notice from behind, and that acts one and three have none of it.
+- `tests/buildings.mjs` covers the three buildings downtown (what it takes, what is left, who gets out, waves with all of them gone) and where the nuke's cloud stands. `ONLY=nukes`, `rockets`, `last`, `rubble`, `people`, `war`, `again` or `cloud` runs one part.
 - `tests/robots.mjs` covers the invasion rules, `tests/smoke.mjs` every place in act one and five of them in act two.
 - `tests/places.mjs` has the pay of every old place typed out, plays the ladder on paper, and tries `climb`, `decks`, `keep`, ghost zones and tilted rings on a hill of its own. It also asks every place for its own song and its waves in both later acts. `LEVEL_PAY` of a new place is measured: ten rounds, median near what its `RUNG` should bring.
 - Set `save.settings.quality` explicitly in tests: on `auto` a slow software renderer steps the tier down after 5 s.

@@ -39,6 +39,7 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
   let warm = 0, stand = 0, lastCamY = 0, steady = 0, time = 0;
   const c: Ctx = {
     sp, vs, so, de, nukes, q: 0.75, cam: new THREE.Vector3(0, 1.66, 0), right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0), light,
+    ground: (x, y, z) => api.ground?.(x, y, z) ?? null, foot: (x, y, z) => api.foot?.(x, y, z) ?? null,
     n: (k) => { const v = k * c.q * clamp(1.5 - sp.load, 0.3, 1); return Math.max(k > 0 ? 1 : 0, Math.floor(v + Math.random() * 0.999)); },
     floor: (x, y, z) => (stand > 0.4 && y > stand - 0.1 && (x - c.cam.x) ** 2 + (z - c.cam.z) ** 2 < 64 ? stand : 0),
   };
@@ -166,6 +167,7 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
       if (size > 0.4 && Math.random() < 0.35 * c.q) sp.emit(ST.ember, p.x, p.y, p.z, v.x * 0.6 + rand(-1, 1), v.y * 0.6 + rand(1.5), v.z * 0.6 + rand(-1, 1), rand(0.5, 1.2), rand(0.01, 0.025), 1, 1, 1);
       if (size > 0.45 && Math.random() < 0.12) light(p.x, p.y + 0.3, p.z, 1, 0.45, 0.12, 14 * Math.min(size, 2), 8, 0.12);
     },
+    wipe: (p, r) => de.erase(p.x, p.y, p.z, r),
     smoke(p, v, size, color = 0xcccccc, life = 1) { const h = col(color); if (sp.load > 0.9) return; sp.emit(ST.smoke, p.x, p.y, p.z, v.x, v.y, v.z, life * rand(0.8, 1.25), size * rand(0.75, 1.1), h.r, h.g, h.b); },
     fire(p, size, o) { const f = fires.find((e) => !e.on); if (!f) return dead; f.on = true; f.p.copy(p); f.size = size; f.clean = !!o?.clean; f.t = f.st = 0; f.et = 0.1; return handle(f); },
     jet(p, d, kind, duration) { const j = jets.find((e) => !e.on); if (!j) return dead; j.on = true; j.p.copy(p); j.d.copy(d).normalize(); j.kind = kind; j.left = duration; j.t = 0; return handle(j); },

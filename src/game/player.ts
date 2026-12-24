@@ -60,6 +60,7 @@ export class Player {
   /** Recoil from a big bore. Goes through the velocity, so the character controller still stops it at walls. */
   shove(k: number) { this.vel.x += Math.sin(this.yaw) * k; this.vel.z += Math.cos(this.yaw) * k; }
   /** Somebody else's doing: a claw, a blast, a boss who wants to stand here. Same rules as recoil. */
+  /** Feet here. Only for when the place he stood in stops being one. */ put(to: THREE.Vector3) { const t = this.body.translation(); this.body.setTranslation({ x: to.x, y: t.y - this.pos.y + to.y, z: to.z }, true); this.pos.copy(to); }
   nudge(x: number, z: number) { this.vel.x += x; this.vel.z += z; }
   /** Where he is pointing it, climb included: that he can pull down. Shake is not his doing, and with a big gun it is most of what the camera does. */
   aimed(out: THREE.Vector3) { const p = clamp(this.pitch + this.recoilPitch.value, -1.55, 1.55), c = Math.cos(p); return out.set(-Math.sin(this.yaw) * c, Math.sin(p), -Math.cos(this.yaw) * c); }
