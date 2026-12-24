@@ -4,6 +4,7 @@ import { DesktopInput, makeInput } from '../core/input';
 import { playedLast, REGISTRY, saveKey, seated, sit, wasDeleted } from '../core/profiles';
 import { get, tab } from '../core/store';
 import { freshSave, loadSave, outdated, writeSave } from '../core/save';
+import { credit } from '../core/board';
 import { actOf, AKIMBO, costOf, forSale, isOpen, openInvasion, openLevels, openOutbreak, ownedOf, recordOf, sectionOf, shortfall, starsToBeat, type Need } from '../core/shop';
 import { ATTACHMENT_IDS, clockOf, INVASION_PAY, isFungus, LEVEL_IDS, LEVEL_PAY, OUTBREAK_PAY, PRICES, rankAt, RANKS, RUNG, WEAPON_IDS, type Act, type LevelId, type News, type PropId, type WeaponId } from '../core/catalog';
 import type { AudioApi, BuiltGun, Checkpoint, FightHud, FxApi, GameApi, GameMode, GameState, GunBuild, GunNode, GunsmithApi, HitInfo, HudState, InputAction, InvasionDef, LevelDef, MedalKey, MedalLine, PartZone, Quality, Results, SaveData, StanceId, UiApi, ViewModelApi } from '../core/types';
@@ -147,7 +148,7 @@ export class Game implements GameApi {
   }
   /** Deleted from another tab. Somebody else has the menu now, and nobody plays on in their save without being asked. */
   private evict() { this.become(seated()); this.ui.players(true); }
-  resetSave() { const s = freshSave(); s.settings = { ...this.save.settings, unlockAll: false }; Object.assign(this.save, s); delete this.save.lastLevel; this.syncBuilds(); this.equip(this.save.builds[0]!.id); this.commit(true); }
+  resetSave() { const s = freshSave(); s.settings = { ...this.save.settings, unlockAll: false }; Object.assign(this.save, s); delete this.save.lastLevel; delete this.save.ruined; this.syncBuilds(); this.equip(this.save.builds[0]!.id); this.commit(true); }
   applySettings() {
     const s = this.save.settings; this.audio.setVolume(s.master, s.music); if (s.quality !== 'auto') this.tierCap = null; this.applyQuality(); this.syncBuilds();
     if (this.right && !this.save.builds.includes(this.build)) this.equipBuild(this.save.builds.find((b) => b.id === this.save.equipped)!); // "unlock everything" was switched off
@@ -258,7 +259,7 @@ export class Game implements GameApi {
       part: (p, z, at) => this.onPart(p, z, at), weak: (p, z, k) => this.onWeak(p, z, k), gone: (p) => this.fight?.gone(p), sky: (d, s) => this.sky?.shift(d, s),
     })); w.bounds = l.bounds; w.climb = l.climb; w.fuse = l.fuse; w.act = act;
     w.scene.add(this.fxHost); this.engine.applySky(w.scene, sky, indoor); this.sky = new SkyShift(w.scene, sky); this.audio.setSpace(l.space); l.build(w); if (act !== 1 && inv) inv.extras?.(w); if (this.builtFestive) festoon(w, l); if (act === 3) w.spores.soil.set(inv?.soil ?? (indoor ? 0xa89c8a : 0x6b4b31)); w.settle();
-    this.player = new Player(w, l); w.playerPos.copy(this.player.pos); this.proj = new Projectiles(w, (k) => { this.mark(k); }, this.gunner.beats);
+    this.player = new Player(w, l); w.playerPos.copy(this.player.pos); this.proj = new Projectiles(w, (k) => { this.mark(k); }, this.gunner.beats, () => this.build.id);
     this.player.onStep = () => this.audio.play('footstep', { gain: 0.25 }); this.player.onLand = () => this.audio.play('land', { gain: 0.4 });
     w.maxDebris = MAX_DEBRIS[this.engine.quality]; w.crowd = BOTS[this.engine.quality][0]; this.fresh = true;
     const plan = act === 2 && inv ? wits(id) : null; if (plan) w.mech.squad = new Squad(w, plan);
@@ -307,15 +308,15 @@ export class Game implements GameApi {
   }
   private onKill(p: PropImpl, h: HitInfo) {
     if (this.state !== 'playing' || h.damage >= 1e9 && h.source === 'impact' || h.foe && (!p.bot || h.source === 'script')) return; // robots pay for their own mess, and nobody pays for a robot that blew itself up
-    if (p.def.festive) { this.treat(p); return; } this.owedAt = this.time; const T = this.gunner.beats, style = !!h.weak || !!h.air, stuck = !style && !!this.fight && !this.early && this.combo >= PLAIN; if (h.weak) T.soft++; if (h.air) T.air++; if (stuck && !this.hinted) { this.hinted = true; this.ui.announce('AIM FOR x4', undefined, 'style'); }
-    if (!stuck && (this.comboRoom >= 1 || !this.combo)) { this.combo++; this.comboRoom = Math.max(0, this.comboRoom - 1); } this.comboT = 1; this.topCombo = Math.max(this.topCombo, this.combo); T.combo = Math.max(T.combo, this.combo); this.kills++; this.save.destroyed++;
+    if (p.def.festive) { this.treat(p, h); return; } this.owedAt = this.time; const T = this.gunner.beats, style = !!h.weak || !!h.air, stuck = !style && !!this.fight && !this.early && this.combo >= PLAIN; if (h.weak) T.soft++; if (h.air) T.air++; if (stuck && !this.hinted) { this.hinted = true; this.ui.announce('AIM FOR x4', undefined, 'style'); }
+    if (!stuck && (this.comboRoom >= 1 || !this.combo)) { this.combo++; this.comboRoom = Math.max(0, this.comboRoom - 1); } this.comboT = 1; this.topCombo = Math.max(this.topCombo, this.combo); T.combo = Math.max(T.combo, this.combo); this.kills++; credit(this.save, h.build ?? this.build.id);
     const mult = Math.min(5, 1 + Math.floor(this.combo / 5)), v = this.pay(p.def.value + (mult - 1) * Math.min(p.def.value, COMBO_CAP), !!p.bot); this.award(v); if (!this.biggest || p.def.value > this.biggest.value) this.biggest = { name: p.def.name, value: p.def.value };
     if (this.combo % 5 === 0 && this.combo !== this.lastChime) { this.lastChime = this.combo; this.audio.play('combo_up', { gain: 0.6, pitch: 0.8 + Math.min(1, this.combo / 60) }); } const s = this.screen(p.center); if (s) this.ui.pop(s.x, s.y, `$${v.toLocaleString('en-US')}`, p.def.value >= 1000 ? 3 : p.def.value >= 200 ? 2 : p.def.value >= 40 ? 1 : 0);
     if (h.air) this.onBonus(p.center, 'SKEET', clamp(p.def.value * SKEET, SKEET_MIN, SKEET_MAX), !!p.bot);
   }
   /** Put holiday stuff where there is none yet. For the tests and dev pages. */ dress(f: Parameters<typeof festoon>[2]) { if (this.world && this.level) festoon(this.world, this.level, f); }
   /** Holiday stuff: the plain price, and nothing that a medal or a multiplier could tell apart from a day in June. */
-  private treat(p: PropImpl) { if (!(p.def.value > 0)) return; const v = this.pay(p.def.value), s = this.screen(p.center); this.award(v); this.save.destroyed++; if (s) this.ui.pop(s.x, s.y, `$${v.toLocaleString('en-US')}`, p.def.value >= 40 ? 1 : 0); }
+  private treat(p: PropImpl, h: HitInfo) { if (!(p.def.value > 0)) return; const v = this.pay(p.def.value), s = this.screen(p.center); this.award(v); credit(this.save, h.build ?? this.build.id); if (s) this.ui.pop(s.x, s.y, `$${v.toLocaleString('en-US')}`, p.def.value >= 40 ? 1 : 0); }
   /** Things pay what the place pays. In acts two and three robots, and anything to do with them, pay better. */
   private pay(v: number, bots = false) { const id = this.level!.id; return Math.max(1, Math.round(v * (!bots || this.act === 1 ? LEVEL_PAY[id] : this.act === 3 ? OUTBREAK_PAY(id) : INVASION_PAY(id)))); }
   private lastChime = 0;

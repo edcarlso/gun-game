@@ -279,7 +279,7 @@ export class World implements LevelBuilder {
 
   // ── damage ──
   private fill(p: PropImpl, h: Partial<HitInfo>): HitInfo {
-    return { point: h.point ?? p.center.clone(), normal: h.normal ?? new THREE.Vector3(0, 1, 0), dir: h.dir ?? new THREE.Vector3(0, 1, 0), damage: h.damage ?? 1e9, impulse: h.impulse ?? 0, source: h.source ?? 'script', incendiary: h.incendiary, part: h.part, weak: h.weak, foe: h.foe, gun: h.gun, air: h.air, aim: h.aim, plain: h.plain, fuel: h.fuel, shell: h.shell, far: h.far };
+    return { point: h.point ?? p.center.clone(), normal: h.normal ?? new THREE.Vector3(0, 1, 0), dir: h.dir ?? new THREE.Vector3(0, 1, 0), damage: h.damage ?? 1e9, impulse: h.impulse ?? 0, source: h.source ?? 'script', incendiary: h.incendiary, part: h.part, weak: h.weak, foe: h.foe, gun: h.gun, build: h.build, air: h.air, aim: h.aim, plain: h.plain, fuel: h.fuel, shell: h.shell, far: h.far };
   }
   /** Returns false when armour shrugged the hit off. */
   damage(prop: Prop, hit: Partial<HitInfo> & { damage: number }): boolean { if (hit.fuel && this.hop === undefined) { this.hop = 0; try { return this.damage(prop, hit); } finally { this.hop = undefined; } } return hit.foe && !this.theirs ? this.asTheirs(true, () => this.wound(prop, hit)) : this.wound(prop, hit); }
@@ -354,7 +354,7 @@ export class World implements LevelBuilder {
     if (h.foe && !p.bot) this.blame(p);
     if (!p.paid) this.hooks.kill(p, h); if (h.weak && h.part && p.parts[h.part]) this.hooks.weak?.(p, p.parts[h.part]!.def, true);
     if (!d.onDestroy?.(p, h, this)) {
-      if (d.explosive) this.explode(p.center, d.explosive);
+      if (d.explosive) this.explode(p.center, h.build ? { ...d.explosive, build: h.build } : d.explosive);
       const sm = clamp(Math.cbrt(p.size.x * p.size.y * p.size.z), 0.05, 2);
       this.audio.play(d.sound ?? (`break_${d.material}` as SfxName), { pos: p.center, pitch: clamp(1.25 - sm * 0.35, 0.6, 1.25) * rand(0.92, 1.08), gain: clamp(0.5 + sm, 0.5, 1.2) });
       if (d.shatter !== false) this.fx.shatter({
@@ -394,12 +394,12 @@ export class World implements LevelBuilder {
         if (!q.def.fixed) this.push(q, dir.clone().multiplyScalar(o.force * f * clamp(Math.sqrt(10 / Math.max(0.1, q.mass)), 0.06, 1.5) * q.mass));
         // Dented, and above the 45% where it would catch fire and go off by itself after all.
         const held = this.fuse !== undefined && !o.gun && !o.hurt && !!q.def.explosive && d > this.fuse, hurts = held ? Math.min(o.damage * f, Math.max(0, q.hp - q.def.hp * 0.5)) : o.damage * f; if (held && !hurts) return;
-        this.damage(q, { damage: hurts, source: 'blast', point: p, dir, impulse: 0, incendiary: !held && (o.style === 'fuel' || o.style === 'nuke'), foe: !!o.hurt && !q.bot, gun: o.gun, far });
+        this.damage(q, { damage: hurts, source: 'blast', point: p, dir, impulse: 0, incendiary: !held && (o.style === 'fuel' || o.style === 'nuke'), foe: !!o.hurt && !q.bot, gun: o.gun, build: o.build, far });
       });
     }
     for (const q of this.haunted) if (q !== o.by) for (const z of q.zones) if (z.def.ghost && z.alive && !z.shut) {
       let d = Infinity; for (const { col } of z.cols) { const c = col.projectPoint(p, true); if (c) d = Math.min(d, c.isInside ? 0 : p.distanceTo(_v.copy(c.point as THREE.Vector3))); } if (d >= o.radius) continue;
-      const hit = () => { if (q.alive && z.alive && !z.shut) this.chip(q, z, o.damage * (1 - (d / o.radius) ** 1.6) * 0.55, this.fill(q, { source: 'blast', point: p, part: z.def.name, foe: !!o.hurt, gun: o.gun, dir: _v2.copy(this.middle(z)).sub(p).setY(1).normalize().clone() })); }; this.after(0.015 + d / 55, () => (o.hurt && !this.theirs ? this.asTheirs(true, hit) : hit()));
+      const hit = () => { if (q.alive && z.alive && !z.shut) this.chip(q, z, o.damage * (1 - (d / o.radius) ** 1.6) * 0.55, this.fill(q, { source: 'blast', point: p, part: z.def.name, foe: !!o.hurt, gun: o.gun, build: o.build, dir: _v2.copy(this.middle(z)).sub(p).setY(1).normalize().clone() })); }; this.after(0.015 + d / 55, () => (o.hurt && !this.theirs ? this.asTheirs(true, hit) : hit()));
     }
     for (const d of this.debrisList) {
       const t = d.body.translation(), dir = _v.set(t.x - p.x, t.y - p.y + 0.8, t.z - p.z), l = dir.length();

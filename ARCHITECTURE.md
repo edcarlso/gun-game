@@ -18,6 +18,7 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/core/sculpt.ts`, `mats.ts` | `Sculpt`, `mats`, `signTexture` | Procedural modelling, shared materials |
 | `src/core/engine.ts` | `Engine` | Renderer, sky, quality tiers, adaptive resolution, shader warm-up, context-loss recovery, two-pass viewmodel |
 | `src/core/profiles.ts`, `store.ts` | `players`, `seated`, `addPlayer`, `saveKey` | Who plays in this browser and under which key each save lies; localStorage that never throws |
+| `src/core/board.ts` | `credit`, `favourite`, `whereabouts` | What the list of players says about somebody: the tally of what was ruined with what, and where he has got to |
 | `src/core/save.ts` | `loadSave(who)`, `writeSave(s, who)` | Save data of one player; turns pre-shop saves (`ladder` 1 and 2) into owned guns |
 | `src/game/world.ts` | `World` | Physics, props, damage, fire, chain explosions, debris |
 | `src/game/bots.ts`, `nav.ts` | `Mech`, `Nav` | Robot movers: batches, steering, trampling, attack turns; the 0.5 m floor grid and flow field |
@@ -78,6 +79,9 @@ Several people share a browser, up to eight. `gun-game-players` only says who th
 - `Game.become(id)` hands over without a reload, from the menu only. It replaces `game.save` with a new object: read `game.save` when you need it, never keep it. Anything new that remembers something about the player belongs in the save; if it lives in a module or in the UI, reset it there.
 - A save that stops the game from starting goes the same way whether it is found at the start or in `become`: `main.ts` reloads once, in case it was only a hiccup, then sets it aside for its own player and tries once more.
 - With more than one player the game asks who it is when it opens (`ui/who.ts`). Icons are in `ui/faces.ts`: 64x64, one ink line, a tile colour nobody else has. A new one needs its id in `FACES`; an id stays for good. Two players never share one.
+- That list is a scoreboard: by `career`, ties to whoever was there first, no places when alone. Whoever played last is lit and has the focus (`data-auto`), wherever he stands. A row has a face, name, rank, favourite gun, act and place, and things ruined (`destroyed`). One fact more and it is a form. `lay` sets the height of a row (`--h`) and the measure for what is in it (`--u`) and shrinks text until it fits; only if a long place still does not, the number is shortened to 12.3M.
+- `save.ruined` is kills by build id, written next to `destroyed` by `credit` and nowhere else. It goes to the build in hand, except for what flies: a rocket or a nuke, and the barrels it sets off, remember theirs (`HitInfo.build`). Fires and whatever falls over later do not. At most `KEPT`, optional, and older saves have none: then the favourite is the gun in hand. A scrapped build gives way to the next best.
+- `peekSave(id)` is the whole save of somebody who is not playing, put right in memory only: it never writes, and a broken one is a beginner's. What the list says about his place goes through `whereabouts(his, mine)`: an act that is ??? to the one looking stays ??? there.
 - Names are what somebody typed: `textContent` only, by way of `say` in `who.ts`, which makes room for scripts taller than ours. `tidy` is the only way in. The invented ones are nobody real and nobody's country.
 
 ## Aim beats money
@@ -190,7 +194,7 @@ One idea: fuel is seconds of burning, wherever it is. In the air it is a glob, o
 
 ## Testing
 - `tests/flame.mjs` covers the jet, puddles, wet and lit, the tank and how much of a shop one match may take. `jet`, `floor`, `wet`, `tank` or `town` runs one part.
-- `tests/profiles.mjs` covers players: old saves, switching, deleting, broken registries and saves, blocked storage, two tabs, and whether it all fits. `old`, `edit`, `burn`, `news`, `broken`, `blocked`, `tabs` or `fits` runs one part.
+- `tests/profiles.mjs` covers players: old saves, the scoreboard, switching, deleting, broken registries and saves, blocked storage, two tabs, and whether it all fits. `old`, `board`, `edit`, `burn`, `news`, `broken`, `blocked`, `tabs` or `fits` runs one part.
 - `tests/skill.mjs` covers plate, the aim rule, blasts, beats and weight. Run it after touching any `plate`: it checks how many hits a cheap gun needs and prints what hosing takes.
 - `tests/steel.mjs` covers the tunes, their pitch, the window and who gets paid when. `notes` needs no browser.
 - `tests/signs.mjs` does the same for every metal sign, and counts the notices on scenery and machines.
