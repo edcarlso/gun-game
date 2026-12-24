@@ -21,6 +21,7 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/core/save.ts` | `loadSave(who)`, `writeSave(s, who)` | Save data of one player; turns pre-shop saves (`ladder` 1 and 2) into owned guns |
 | `src/game/world.ts` | `World` | Physics, props, damage, fire, chain explosions, debris |
 | `src/game/bots.ts`, `nav.ts` | `Mech`, `Nav` | Robot movers: batches, steering, trampling, attack turns; the 0.5 m floor grid and flow field |
+| `src/game/squad.ts` | `Squad`, `wits` | Act two: what the robots work out between them, and how much of it in which place |
 | `src/game/hostile.ts`, `health.ts` | `Hostile`, `Health` | Bolts, rockets and floor warnings; the player's 100 points |
 | `src/game/waves.ts`, `sky.ts` | `Invasion`, `SkyShift` | Calm, alarm, waves, arrivals; sky changes |
 | `src/game/spores.ts` | `Spores` | Act three's holes in the floor, spore clouds, puddles and lobbed blobs |
@@ -128,6 +129,15 @@ A robot is a `PropDef` with a `bot` block (`BotDef` in `types.ts`), in `src/prop
   }, onDestroy: (p, h, w) => scrap(p, h, w, ['claw_l', 'claw_r']) }
 ```
 
+## Robots with a plan
+Act two only: `mech.squad` is null in acts one and three and in the backyard, and everything asks it with `?.`. `WITS` in `game/squad.ts` is the one table: `nerve` 0..1 per place, deliveries from 0.4 up, `lane` where nobody can be gone round.
+- **Standing still.** `camp` counts the seconds within 2.2 m of one spot; leaving takes three off. `w.stood` (0..1) is the same for brains: Kevin charges on it, arrivals come in from the side, Desk Troopers fan out. Flanking alone never beat somebody who stands still with a good rifle. The deliveries do.
+- **Deliveries.** A robot who sees him points, ring and whistle for 1.5 s, then a printer, a piano, a safe, each sooner than the last until he moves. The first of a level lands in front of him, so he knows what the ring means. Shot down, it pays a tip (`TREATS`), not what the thing is worth, or he would stand there ordering safes. His own feet are not on the screen: `fightHud.drop` puts it there. Never add a thing that lands on him without it.
+- **Going round.** `Mech.walk` lets `Squad.steer` change the goal of a claw or roller that is walking to him: huddle, then left, right and one in front as bait, meet behind something, go together, or when he reloads. `bot.post.on` says where in that it is. The way there is a `Detour` in `nav.ts`, a flow field that keeps 5 m off him, 3000 cells a step.
+- Two claws queue behind a Doorman. `w.cover(p)` is a step behind something after a volley.
+- **Fair play.** What starts where he is not looking bleeps and takes `p.bot.late` seconds longer: add it to every new wind-up. Nothing arrives behind him on purpose.
+- Measure with somebody who stands and somebody who walks, several runs each, before and after touching a number here.
+
 ## How to write an invasion level
 Downtown and mars carry `invasion` on their `LevelDef`; the other places have an entry in `src/levels/invasion.ts`, and the ruins, the wall and the fair a file each, `src/levels/*-fights.ts`, with both acts in it. Only `waves` is required.
 ```ts
@@ -175,6 +185,7 @@ One idea: fuel is seconds of burning, wherever it is. In the air it is a glob, o
 - `tests/signs.mjs` does the same for every metal sign, and counts the notices on scenery and machines.
 - `tests/medals.mjs` covers the table of medals, what each one is judged by and what is paid. Move its inputs along with a threshold.
 - `tests/fungus.mjs rules` covers act three's campaign, saves and mechanics, `places` wins every place in it. Without an argument it does both.
+- `tests/smart.mjs` covers what the robots do together: deliveries, going round, queueing, notice from behind, and that acts one and three have none of it.
 - `tests/robots.mjs` covers the invasion rules, `tests/smoke.mjs` every place in act one and five of them in act two.
 - `tests/places.mjs` has the pay of every old place typed out, plays the ladder on paper, and tries `climb`, `decks`, `keep`, ghost zones and tilted rings on a hill of its own. It also asks every place for its own song and its waves in both later acts. `LEVEL_PAY` of a new place is measured: ten rounds, median near what its `RUNG` should bring.
 - Set `save.settings.quality` explicitly in tests: on `auto` a slow software renderer steps the tier down after 5 s.

@@ -36,18 +36,19 @@ export const LASER: RobotDef = {
     if (!guns.length) { // unarmed: first the panic, then the consequences
       glow(p, 0); if (s.panic > 0) { s.panic -= dt; if ((s.turn = (s.turn ?? 0) - dt) <= 0) { s.turn = 0.45; const a = rand(6.28); s.goal = p.pos.clone().add(_v.set(Math.sin(a) * 4, 0, Math.cos(a) * 4)); chat(p, w, 2.1, 0.35); } w.walk(p, s.goal, { speed: 5 }); L.hull.rotation.y = Math.sin(s.t * 18) * 0.4; pose(-0.15, () => 0); return; }
       if (s.wind > 0) { s.wind -= dt; glow(p, 1.2); w.walk(p, undefined, { stop: 0.9, speed: 1.5 }); pose(s.wind > 0.12 ? -0.55 : 0.75, () => 0, s.wind > 0.12 ? 10 : 34); if (s.wind <= 0) { s.cd = 1.3; w.audio.play('bot_swipe', { pos: p.center, gain: 0.4, pitch: 0.8 }); if (far < 1.7) { w.hurt(7, p.center, { knock: 3 }); w.audio.play('clank', { pos: p.center, gain: 0.7, pitch: 0.7 }); } } return; }
-      const d = w.walk(p, undefined, { stop: 0.95, speed: 4.2 }); if (d < 1.5 && s.cd <= 0 && w.mayAttack(p, 'melee', 1)) { s.wind = 0.6; w.audio.play('bot_beep', { pos: p.center, gain: 0.3, pitch: 0.7 }); } pose(0.18, () => 0); return;
+      const d = w.walk(p, undefined, { stop: 0.95, speed: 4.2 }); if (d < 1.5 && s.cd <= 0 && w.mayAttack(p, 'melee', 1)) { s.wind = 0.6 + b.late; w.audio.play('bot_beep', { pos: p.center, gain: 0.3, pitch: 0.7 }); } pose(0.18, () => 0); return;
     }
     const sees = w.sees(p); if (s.move <= 0) { s.goal = w.spot(p, rand(6.5, 10)); s.move = rand(2.2, 4); }
     if (!s.met && sees && b.age > 0.6) { s.met = 1; s.point = 0.8; chat(p, w, 1.15, 0.55); } s.point = (s.point ?? 0) - dt; // THERE he is
+    if (s.duck) { s.lost = 0; if (s.cd > 0.75) { w.walk(p, s.duck, { stop: 0.1, face: eyeAt, speed: 3.6 }); glow(p, 0); pose(0.42, () => 0.9); return; } s.duck = null; s.goal = s.back; s.move = 2.4; } // steps behind something, counts to one, comes back out where he was
     s.lost = sees ? 0 : (s.lost ?? 0) + dt; if (s.goal && (sees || (far < 14 && s.lost < 5))) { if (w.walk(p, s.goal, { stop: 0.4, face: blind ? _v.set(p.pos.x + Math.sin(s.t * 1.3), 0, p.pos.z + Math.cos(s.t * 1.3)) : eyeAt, speed: s.shots > 0 ? 0.7 : 2.5 }) < 0.5 && s.move > 1) s.move = 1; } else w.walk(p, undefined, { stop: s.lost < 5 ? 6 : 1.4 }); // he is behind something: go and look
     const flat = Math.max(2, far), aimX = clamp(Math.atan2(p.pos.y + 1.5 - (eyeAt.y - 0.35), flat), -0.7, 0.7);
     if (s.shots > 0) {
       if (!sees && !blind && !s.fired) { s.shots = 0; return; } glow(p, s.fired ? 0.5 : 0.8 + (0.65 - s.wt) * 1.2); w.mayAttack(p, 'shoot'); pose(-0.05, () => aimX, 18);
-      if ((s.wt -= dt) <= 0) { s.shots--; s.fired = true; s.wt = guns.length > 1 ? 0.26 : 0.4; const [n] = guns[s.shots % guns.length]!, m = tip(p, `gun_${n}`, 0, 0.03, 0.9), a = blind ? _v.set(Math.sin(b.yaw + rand(-0.6, 0.6)), rand(-0.15, 0.3), Math.cos(b.yaw + rand(-0.6, 0.6))).clone() : aim(w, m); w.bolt(m, a, { damage: 7 }); w.fx.muzzleFlash(m, a, 0.5, 0x7dff5a, 'world'); w.audio.play('laser', { pos: m, gain: 0.6, pitch: rand(0.95, 1.1) }); s[`k${n}`] = 0.5; if (!s.shots) s.cd = rand(1.3, 2.3); }
+      if ((s.wt -= dt) <= 0) { s.shots--; s.fired = true; s.wt = guns.length > 1 ? 0.26 : 0.4; const [n] = guns[s.shots % guns.length]!, m = tip(p, `gun_${n}`, 0, 0.03, 0.9), a = blind ? _v.set(Math.sin(b.yaw + rand(-0.6, 0.6)), rand(-0.15, 0.3), Math.cos(b.yaw + rand(-0.6, 0.6))).clone() : aim(w, m); w.bolt(m, a, { damage: 7 }); w.fx.muzzleFlash(m, a, 0.5, 0x7dff5a, 'world'); w.audio.play('laser', { pos: m, gain: 0.6, pitch: rand(0.95, 1.1) }); s[`k${n}`] = 0.5; if (!s.shots) { s.cd = rand(1.3, 2.3); if (!blind && (s.duck = w.cover(p))) { s.back = p.pos.clone(); s.cd = 1.9; } } }
     } else {
       glow(p, 0); const idle = s.point > 0 ? 0 : 0.75 + Math.sin(s.t * 1.4 + p.uid) * 0.12; pose(0.02, (q) => (s.point > 0 && q > 0 ? aimX - Math.sin(s.t * 14) * 0.12 : sees && s.cd < 0.5 ? aimX * 0.7 : idle));
-      if (s.cd <= 0 && far < 26 && (blind || (sees && w.face(p, eyeAt) < 0.4)) && w.mayAttack(p, 'shoot')) { s.shots = guns.length > 1 ? (Math.random() < 0.35 ? 3 : 2) : 1; s.fired = false; s.wt = 0.62; w.audio.play('bot_beep', { pos: p.center, gain: 0.35, pitch: 1.4 }); }
+      if (s.cd <= 0 && far < 26 && (blind || (sees && w.face(p, eyeAt) < 0.4)) && w.mayAttack(p, 'shoot')) { s.shots = guns.length > 1 ? (Math.random() < 0.35 ? 3 : 2) : 1; s.fired = false; s.wt = 0.62 + b.late; w.audio.play('bot_beep', { pos: p.center, gain: 0.35, pitch: 1.4 }); }
     }
   },
   onDestroy(p, h, w) {

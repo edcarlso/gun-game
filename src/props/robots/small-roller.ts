@@ -30,7 +30,7 @@ export const ROLLER: RobotDef = {
     }
     L.roll.rotation.x += (v * dt) / R; L.roll.rotation.z = Math.sin(s.t * 3.1) * 0.12 * Math.min(1, v / 3) + r.z * 0.6; L.roll.position.y = R + Math.abs(Math.sin(L.roll.rotation.x * 1.5)) * 0.05 * Math.min(1, v / 4);
     if (b.stun > 0) { b.tint.setRGB(0.6, 0.6, 0.6); return; } glow(p, 0); if (v > 1 && (s.tick = (s.tick ?? 0) - v * dt) <= 0) { s.tick = 1.1; const d = p.pos.distanceTo(w.playerPos); if (d < 18) w.audio.play('clank', { pos: p.pos, gain: 0.22 * (1 - d / 22), pitch: rand(0.5, 0.65) }); }
-    if (w.walk(p, undefined, { speed: 5.6 * Math.min(1, 0.35 + b.age * 0.5) }) < 2.2 && w.sees(p) && w.mayAttack(p, 'melee', 1.3)) { s.fuse = 1.05; s.beep = 0; w.warn(p.pos, 3.4, 1.05); chat(p, w, 1.8, 0.5); }
+    if (w.walk(p, undefined, { speed: 5.6 * Math.min(1, 0.35 + b.age * 0.5) }) < 2.2 && w.sees(p) && w.mayAttack(p, 'melee', 1.3)) { s.fuse = 1.05 + b.late; s.beep = 0; w.warn(p.pos, 3.4, s.fuse); chat(p, w, 1.8, 0.5); }
   },
   onDestroy(p, h, w) {
     const own = h.source === 'script' || !!h.foe, neat = !!h.weak && h.part === 'head', c = p.center.clone(), d = c.distanceTo(w.playerEye), pals = w.bots.filter((q) => q !== p && q.alive && !q.def.bot!.still && q.center.distanceTo(c) < 4.4); w.fx.burst(c, 'sparks', 22, 1.6); w.fx.burst(c, 'confetti', 40, 1.5); w.audio.play('party_horn', { pos: c, gain: 0.55, pitch: rand(0.9, 1.3) });
