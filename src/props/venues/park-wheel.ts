@@ -142,4 +142,6 @@ const shed: PropDef = {
 };
 export const WHEEL: PropDef[] = [wheel, gondola, shed];
 /** For the sign by the platform and anybody who wants a lever. */
-export function platform(s: Sculpt) { s.box(PLANK, 7, 0.18, 4.6, { p: [0, 0.09, 0] }); s.box(DARK, 0.12, 0.9, 0.12, { p: [2.9, 0.6, 2] }).cyl(BRASS, 0.03, 0.03, 0.6, { p: [2.9, 1.2, 2], r: [0, 0, 0.4] }, 'y', 6).sphere(CORAL, 0.08, { p: [2.78, 1.48, 2] }, 8); s.box(DARK, 1.46, 0.96, 0.05, { p: [-2.4, 1.4, 2.16] }).box(DARK, 0.08, 1.4, 0.08, { p: [-2.4, 0.7, 2.1] }).sign('UP: $4\nDOWN: $9', 1.4, 0.9, HAZARD, { p: [-2.4, 1.4, 2.2] }); }
+export function platform(s: Sculpt) { s.box(PLANK, 7, 0.18, 4.6, { p: [0, 0.09, 0] }); }
+export function lever(s: Sculpt) { s.box(DARK, 0.12, 0.9, 0.12, { p: [2.9, 0.6, 2] }).cyl(BRASS, 0.03, 0.03, 0.6, { p: [2.9, 1.2, 2], r: [0, 0, 0.4] }, 'y', 6).sphere(CORAL, 0.08, { p: [2.78, 1.48, 2] }, 8); }
+export function fare(s: Sculpt) { s.box(DARK, 1.46, 0.96, 0.05, { p: [-2.4, 1.4, 2.16] }).box(DARK, 0.08, 1.4, 0.08, { p: [-2.4, 0.7, 2.1] }).sign('UP: $4\nDOWN: $9', 1.4, 0.9, HAZARD, { p: [-2.4, 1.4, 2.2] }); }

@@ -1,6 +1,6 @@
 import type { BotId } from '../core/catalog';
 import type { Arrival, InvasionDef, LevelBuilder, Wave, WaveGroup } from '../core/types';
-import { Site } from './invasion-kit';
+import { Site, STICK } from './invasion-kit';
 import { at, byHand, g as fun, Growth, wave } from './outbreak-kit';
 import { fair } from '../props/venues/park-kit';
 import type { Surf } from '../core/sculpt';
@@ -26,8 +26,8 @@ export const INVASION: InvasionDef = {
   onWave(n, b) { if (n === 2) surge(b, 5); if (n === 4) { surge(b, 12); b.skyTo({ horizon: 0xe0587a, sunColor: 0xff9a78, fog: { color: 0xa04a68, near: 60, far: 300 } }, 6); } },
   extras(b) {
     const s = new Site(b, 14); s.saucer([14, 0.9, 32], 4.2, { tilt: [0.04, 0.3, 0] }); s.saucer([-6.4, 13.2, -29.4], 5, { tilt: [0.34, 0, -0.42] }); s.saucer([30, 38, -84], 10, { tilt: [0.12, 0, -0.14], beam: 0.1 }); s.saucer([-50, 34, -80], 9, { tilt: [0.1, 0, 0.16] });
-    s.cable([[-7.6, 12, -28.6], [-9.4, 6, -25.6], [-11, 3.9, -24.6], [-12.6, 3.9, -23.6]], 0.08).post('NOW BOARDING\nPLANET', 1.6, 0.6, 3.9, 10, -0.4).post('ONE HUMAN\nONE RIDE', 1.4, 0.6, -4.1, -2.6, 0.5).post('PLEASE STOP\nWINNING', 1.4, 0.56, 6.2, 3.8, -0.8).post('PARKING FOR\nVISITORS ONLY', 1.8, 0.6, 9.6, 27.4, 0);
-    s.relic('bot_pod', [-7.2, -0.2, -20.4], [0.14, 0.6, 0.26]).ring(0, -11.4, 1.4).lamps(0.42).done();
+    s.cable([[-7.6, 12, -28.6], [-9.4, 6, -25.6], [-11, 3.9, -24.6], [-12.6, 3.9, -23.6]], 0.08).post('NOW BOARDING\nPLANET', 1.6, 0.6, 3.9, 10, -0.4, {}, STICK).post('ONE HUMAN\nONE RIDE', 1.4, 0.6, -4.1, -2.6, 0.5, {}, STICK).post('PLEASE STOP\nWINNING', 1.4, 0.56, 6.2, 3.8, -0.8, {}, STICK).post('PARKING FOR\nVISITORS ONLY', 1.8, 0.6, 9.6, 27.4, 0, {}, STICK);
+    s.breaks({ name: 'Return to Sender', mat: 'metal', hp: 130, value: 60, bursts: [['sparks', 24]] }, (s) => s.relic('bot_pod', [-7.2, -0.2, -20.4], [0.14, 0.6, 0.26]).solid({ k: 'cyl', r: 0.9, h: 2, p: [-7.4, 0.95, -20.25] })).ring(0, -11.4, 1.4).lamps(0.42).done();
   },
 };
 

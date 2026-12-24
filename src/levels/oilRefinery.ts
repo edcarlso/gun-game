@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { LevelBuilder, LevelDef } from '../core/types';
 import type { Surf } from '../core/sculpt';
 import type { World } from '../game/world';
+import type { Thing } from '../props/extra';
 import { mats } from '../core/mats';
 import { cracks, deg, speckle, Stage, type Frame } from './kit';
 import { grass, ridge, rock, tableTop } from './scenery';
@@ -11,14 +12,18 @@ import { REFINERY } from '../props/venues/refinery';
 const CONC: Surf = ['matte', '#8f8a86'], DARK: Surf = ['gunmetal', '#34373d'], IRON: Surf = ['matte', '#4a4d58'], YEL: Surf = ['paint', '#ffc21a'], BLK: Surf = ['matte', '#17171b'], PIPE: Surf = ['steel', '#aeb6bd'], LIT: Surf = ['glow', '#ffe0a0'], COOL: Surf = ['glow', '#bfe8ff'], RED: Surf = ['glow', '#ff3a22'];
 const WARN = { bg: '#ffc21a', fg: '#17120f', border: '#17120f' }, NAVY = '#2c2a44', HAZE = '#3d3654';
 
-/** Raised steel walkway along x with lamps, standing on its own legs. */
+/** Any lamp a round is enough for. */
+const BULB: Thing = { name: 'Dimmer', mat: 'glass', hp: 10, value: 5, throws: { bulb: { shards: 12 } }, bursts: [['sparks', 10]] };
+/** Raised steel walkway along x with lamps, standing on its own legs. Those stay; what lies on them comes down a span at a time. */
 function catwalk(f: Frame, w: number, y: number, step = 6) {
-  const n = Math.round(w / step);
-  f.art((s) => {
-    s.box(DARK, w, 0.08, 1.2, { p: [0, y, 0] }); for (const z of [-0.58, 0.58]) { for (const k of [0.5, 1]) s.box(YEL, w, 0.04, 0.04, { p: [0, y + k, z] }); for (let i = 0; i <= n * 3; i++) s.box(YEL, 0.04, 1, 0.04, { p: [-w / 2 + (i * w) / (n * 3), y + 0.5, z] }); s.box(IRON, w, 0.22, 0.08, { p: [0, y - 0.12, z] }); }
-    for (let i = 0; i <= n; i++) { const x = -w / 2 + 0.1 + (i * (w - 0.2)) / n; for (const z of [-0.5, 0.5]) s.box(IRON, 0.16, y, 0.16, { p: [x, y / 2, z] }); s.box(IRON, 0.07, y * 0.62, 0.05, { p: [x, y * 0.5, 0], r: [0.42, 0, 0] }); s.box(LIT, 0.14, 0.14, 0.14, { p: [x, y + 1.15, 0.58] }); s.box(COOL, 0.5, 0.05, 0.12, { p: [x, y - 0.27, 0] }); }
+  const n = Math.round(w / step), l = w / n, leg = (i: number) => -w / 2 + 0.1 + (i * (w - 0.2)) / n;
+  f.art((s) => { for (let i = 0; i <= n; i++) { const x = leg(i); for (const z of [-0.5, 0.5]) s.box(IRON, 0.16, y, 0.16, { p: [x, y / 2, z] }); s.box(IRON, 0.07, y * 0.62, 0.05, { p: [x, y * 0.5, 0], r: [0.42, 0, 0] }); } }); for (let i = 0; i <= n; i++) f.solid(0.18, y, 1.18, leg(i), 0, 0, 'metal');
+  for (let k = 0; k < n; k++) f.breaks({ name: 'Short Walk', mat: 'metal', hp: 160, value: 45, bits: 6, mass: 200, pitch: 0.7, bursts: [['sparks', 14], ['dust', 10]] }, (f) => {
+    const c = (k + 0.5) * l - w / 2, m = k === n - 1 ? n * 3 : k * 3 + 2; f.art((s) => {
+      for (const q of [-0.25, 0.25]) s.box(DARK, l / 2, 0.08, 1.2, { p: [c + q * l, y, 0] }); for (const z of [-0.58, 0.58]) { s.bit(z < 0 ? 'rail' : 'other'); for (const q of [0.5, 1]) s.box(YEL, l, 0.04, 0.04, { p: [c, y + q, z] }); for (let i = k * 3; i <= m; i++) s.box(YEL, 0.04, 1, 0.04, { p: [-w / 2 + (i * w) / (n * 3), y + 0.5, z] }); s.bit('').box(IRON, l, 0.22, 0.08, { p: [c, y - 0.12, z] }); }
+      for (let i = k; i <= (k === n - 1 ? n : k); i++) s.box(LIT, 0.14, 0.14, 0.14, { p: [leg(i), y + 1.15, 0.58] }).box(COOL, 0.5, 0.05, 0.12, { p: [leg(i), y - 0.27, 0] });
+    }); f.block(l, 0.3, 1.2, c, y - 0.22, 0, 'metal'); for (const z of [-0.58, 0.58]) for (const q of [0.5, 1]) f.block(l, 0.07, 0.07, c, y + q - 0.035, z, 'metal');
   });
-  for (let i = 0; i <= n; i++) f.solid(0.18, y, 1.18, -w / 2 + 0.1 + (i * (w - 0.2)) / n, 0, 0, 'metal'); f.solid(w, 0.3, 1.2, 0, y - 0.22, 0, 'metal');
 }
 /** Far plant: dark shapes, lots of little lights. Never reachable, so it is cheap. */
 function farColumn(f: Frame, h: number, r: number, c: string) {
@@ -35,24 +40,28 @@ function farFrame(f: Frame, w: number, h: number, c: string) {
 }
 const farTank = (f: Frame, r: number, h: number, c: string) => f.art((s) => { s.cyl(['matte', c], r, r, h, { p: [0, h / 2, 0] }, 'y', 14); s.cone(['matte', c], r, r * 0.18, { p: [0, h + r * 0.09, 0] }, 'y', 14); for (let i = 0; i < 6; i++) s.box(LIT, 0.34, 0.3, 0.34, { p: [Math.cos(i * 1.05) * r, h + 0.4, Math.sin(i * 1.05) * r] }); }, false);
 
-/** Perimeter: concrete barrier, mesh, lamps. */
+/** Perimeter: concrete barrier, mesh, lamps. The mesh goes a bay at a time. */
 function fence(st: Stage, x0: number, z0: number, x1: number, z1: number) {
   const L = Math.hypot(x1 - x0, z1 - z0), f = st.at((x0 + x1) / 2, 0, (z0 + z1) / 2, Math.atan2(-(z1 - z0), x1 - x0)), n = Math.round(L / 4.4);
   f.art((s) => {
     s.box(CONC, L, 1.05, 0.36, { p: [0, 0.52, 0] }); for (let i = 0; i < L / 1.1; i++) s.box(i % 2 ? YEL : BLK, L / Math.ceil(L / 1.1), 0.16, 0.4, { p: [-L / 2 + ((i + 0.5) * L) / Math.ceil(L / 1.1), 0.92, 0] });
-    for (let i = 0; i <= n; i++) { const x = -L / 2 + (i * L) / n; s.box(IRON, 0.12, 3.1, 0.12, { p: [x, 1.55, 0] }); s.box(i % 2 ? LIT : RED, 0.16, 0.16, 0.16, { p: [x, 3.16, 0] }); } for (let y = 1.3; y < 3.1; y += 0.34) s.box(PIPE, L, 0.02, 0.02, { p: [0, y, 0] }); for (let i = 0; i < n * 5; i++) s.box(PIPE, 0.016, 1.9, 0.016, { p: [-L / 2 + ((i + 0.5) * L) / (n * 5), 2.05, 0] });
-  }, false);
+    }, false);
+  const l = L / n; for (let k = 0; k < n; k++) f.breaks({ name: 'Security Theatre', mat: 'metal', hp: 40, value: 8, bits: 4, shy: true }, (f) => { const c = (k + 0.5) * l - L / 2; f.art((s) => {
+    for (let i = k; i <= (k === n - 1 ? n : k); i++) { const x = i * l - L / 2; s.bit('post').box(IRON, 0.12, 2.1, 0.12, { p: [x, 2.05, 0] }).box(i % 2 ? LIT : RED, 0.16, 0.16, 0.16, { p: [x, 3.16, 0] }).bit(''); } for (let y = 1.3; y < 3.1; y += 0.34) s.box(PIPE, l, 0.02, 0.02, { p: [c, y, 0] }); for (let i = k * 5; i < k * 5 + 5; i++) s.box(PIPE, 0.016, 1.9, 0.016, { p: [-L / 2 + ((i + 0.5) * L) / (n * 5), 2.05, 0] });
+  }, false); });
 }
-function mast(f: Frame, h = 11) { f.art((s) => { s.box(CONC, 1, 0.6, 1, { p: [0, 0.3, 0] }); s.cyl(IRON, 0.1, 0.2, h, { p: [0, h / 2, 0] }, 'y', 8); s.box(IRON, 2.6, 0.14, 0.4, { p: [0, h, 0] }); for (const x of [-1, -0.33, 0.33, 1]) s.box(DARK, 0.5, 0.5, 0.3, { p: [x, h + 0.35, 0.05], r: [0.4, 0, 0] }).box(['glow', '#fff2cf'], 0.4, 0.4, 0.05, { p: [x, h + 0.29, 0.22], r: [0.4, 0, 0] }); }); f.solid(1, 0.6, 1, 0, 0, 0); f.solidCyl(0.18, h, 0, 0, 0, 'metal'); }
-function warn(f: Frame, text: string, w = 1.9, h = 0.8, y = 1.35, style: object = WARN) { f.art((s) => { for (const x of [-w * 0.36, w * 0.36]) s.box(DARK, 0.07, y + h / 2, 0.07, { p: [x, (y + h / 2) / 2, -0.05] }); s.box(DARK, w + 0.06, h + 0.06, 0.04, { p: [0, y, -0.005] }); }); f.solid(w * 0.8, y + h / 2, 0.1, 0, 0, -0.05, 'metal').sign(text, w, h, 0, y, 0.022, style); }
+function mast(f: Frame, h = 11) {
+  f.box(CONC, 1, 0.6, 1, 0, 0, 0); f.breaks({ name: 'Lighthouse', mat: 'metal', hp: 180, value: 60, bits: 3, mass: 300, sound: 'gong_tin', bursts: [['sparks', 30], ['dust', 10]], throws: { head: { up: 2.5, spin: 1.6, sound: 'clank' } } }, (f) => f.art((s) => { for (let i = 0; i < 3; i++) { const r = (y: number) => 0.2 - (0.1 * y) / h; s.cyl(IRON, r(((i + 1) * h) / 3), r((i * h) / 3), h / 3, { p: [0, ((i + 0.5) * h) / 3, 0] }, 'y', 8); } s.bit('head').box(IRON, 2.6, 0.14, 0.4, { p: [0, h, 0] }); for (const x of [-1, -0.33, 0.33, 1]) s.box(DARK, 0.5, 0.5, 0.3, { p: [x, h + 0.35, 0.05], r: [0.4, 0, 0] }).box(['glow', '#fff2cf'], 0.4, 0.4, 0.05, { p: [x, h + 0.29, 0.22], r: [0.4, 0, 0] }); }).solidCyl(0.18, h, 0, 0, 0, 'metal').block(2.6, 0.7, 0.4, 0, h - 0.07, 0.05, 'metal')); }
+function warn(f: Frame, text: string, w = 1.9, h = 0.8, y = 1.35, style: object = WARN) { f.breaks({ name: 'Fair Warning', mat: 'metal', hp: 65, value: 10, bits: 3 }, (f) => { f.art((s) => { for (const x of [-w * 0.36, w * 0.36]) s.box(DARK, 0.07, y + h / 2, 0.07, { p: [x, (y + h / 2) / 2, -0.05] }); s.box(DARK, w + 0.06, h + 0.06, 0.04, { p: [0, y, -0.005] }); }); f.solid(w * 0.8, y + h / 2, 0.1, 0, 0, -0.05, 'metal').sign(text, w, h, 0, y, 0.022, style); }); }
 
 /** The safety board. It keeps count, and starts again every time something is destroyed. */
 function board(st: Stage) {
   const { b } = st, f = st.at(0, 0, 0.5), c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 768; c.height = 112;
   f.art((s) => {
-    for (const x of [-5.6, 5.6]) { s.box(IRON, 0.36, 6.7, 0.36, { p: [x, 3.35, 0] }); s.box(CONC, 1, 0.5, 1, { p: [x, 0.25, 0] }); s.box(YEL, 0.4, 1.1, 0.4, { p: [x, 1.05, 0] }); s.box(RED, 0.2, 0.2, 0.2, { p: [x, 6.82, 0] }); }
-    for (const y of [4.75, 6.6]) s.box(IRON, 11.4, 0.2, 0.24, { p: [0, y, 0] }); s.box(DARK, 9, 1.7, 0.14, { p: [0, 5.68, 0] }); for (let i = 0; i < 10; i++) s.box(LIT, 0.16, 0.12, 0.16, { p: [-4.05 + i * 0.9, 6.78, 0] });
+    for (const x of [-5.6, 5.6]) { s.box(IRON, 0.36, 6.7, 0.36, { p: [x, 3.35, 0] }); s.box(CONC, 1, 0.5, 1, { p: [x, 0.25, 0] }); s.box(YEL, 0.4, 1.1, 0.4, { p: [x, 1.05, 0] }); }
+    for (const y of [4.75, 6.6]) s.box(IRON, 11.4, 0.2, 0.24, { p: [0, y, 0] }); s.box(DARK, 9, 1.7, 0.14, { p: [0, 5.68, 0] });
   });
+  for (let i = 0; i < 10; i++) f.breaks(BULB, (f) => f.art((s) => s.bit('bulb').box(LIT, 0.16, 0.12, 0.16, { p: [-4.05 + i * 0.9, 6.78, 0] }))); for (const x of [-5.6, 5.6]) f.breaks(BULB, (f) => f.art((s) => s.bit('bulb').box(RED, 0.2, 0.2, 0.2, { p: [x, 6.82, 0] })));
   for (const x of [-5.6, 5.6]) f.solid(0.5, 6.7, 0.5, x, 0, 0, 'metal'); f.solid(11, 2, 0.26, 0, 4.65, 0, 'metal');
   f.sign('BOOMCO REFINERY No. 9', 8.6, 0.72, 0, 6.12, 0.08, { bg: '#e02d18', fg: '#fff0cc' }); f.sign('THANK YOU FOR NOT NOTICING', 8.6, 1.1, 0, 5.68, -0.08, WARN, false, Math.PI);
   const tex = b.own(new THREE.CanvasTexture(c)), mat = b.own(new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })), m = new THREE.Mesh(b.own(new THREE.PlaneGeometry(8.6, 0.8)), mat); m.position.set(0, 5.3, 0.58); tex.colorSpace = THREE.SRGBColorSpace; b.statics(m, []);
@@ -87,8 +96,8 @@ export const oilRefinery: LevelDef = {
 
     // ── control room: a roof, a desk, forty-four buttons ──
     const k = st.at(-9.2, 0, 9.6, deg(38));
-    k.art((s) => { s.box(CONC, 6, 0.12, 4.4, { p: [0, 0.06, 0] }); for (const x of [-2.8, 2.8]) for (const z of [-2, 2]) s.box(YEL, 0.16, 3.1, 0.16, { p: [x, 1.65, z] }); s.box(['paint', '#3f7f78'], 6.6, 0.22, 5, { p: [0, 3.3, 0] }); s.box(YEL, 6.64, 0.08, 5.04, { p: [0, 3.2, 0] }); s.box(COOL, 3, 0.04, 0.24, { p: [0, 3.17, 0.4] }); s.box(DARK, 5, 0.66, 0.1, { p: [0, 3.76, 2.3] }); });
-    for (const x of [-2.8, 2.8]) for (const z of [-2, 2]) k.solid(0.2, 3.1, 0.2, x, 0.1, z, 'metal'); k.solid(6, 0.12, 4.4, 0, 0, 0).solid(6.6, 0.3, 5, 0, 3.16, 0, 'metal').sign('CONTROL ROOM (NO CONTROL)', 4.9, 0.58, 0, 3.76, 2.36, WARN);
+    k.art((s) => { s.box(CONC, 6, 0.12, 4.4, { p: [0, 0.06, 0] }); for (const x of [-2.8, 2.8]) for (const z of [-2, 2]) s.box(YEL, 0.16, 3.1, 0.16, { p: [x, 1.65, z] }); s.box(['paint', '#3f7f78'], 6.6, 0.22, 5, { p: [0, 3.3, 0] }); s.box(YEL, 6.64, 0.08, 5.04, { p: [0, 3.2, 0] }); s.box(DARK, 5, 0.66, 0.1, { p: [0, 3.76, 2.3] }); });
+    for (const x of [-2.8, 2.8]) for (const z of [-2, 2]) k.solid(0.2, 3.1, 0.2, x, 0.1, z, 'metal'); k.solid(6, 0.12, 4.4, 0, 0, 0).solid(6.6, 0.3, 5, 0, 3.16, 0, 'metal').sign('CONTROL ROOM (NO CONTROL)', 4.9, 0.58, 0, 3.76, 2.36, WARN).breaks(BULB, (k) => k.art((s) => s.bit('bulb').box(COOL, 3, 0.04, 0.24, { p: [0, 3.17, 0.4] })));
     k.put('control_desk', 0, 0.12, 0.5); k.put('server_rack', -1.9, 0.12, -1.5); k.put('server_rack', -1.1, 0.12, -1.5); k.put('fire_extinguisher', 2.3, 0.12, -1.4); k.put('vending_machine', 1.4, 0.12, -1.5);
 
     // ── small bangs near the gate ──
@@ -112,8 +121,8 @@ export const oilRefinery: LevelDef = {
     // ── tank farm ──
     const farm = [[21.6, 9.4, 0], [28.6, 9.4, 1], [21.6, 2.4, 1], [28.6, 2.4, 2], [21.6, -4.6, 2], [28.6, -4.6, 0], [21.6, -11.6, 1], [28.6, -11.6, 0], [21.6, -18.6, 0], [28.6, -18.6, 2]] as const;
     for (const [x, z, v] of farm) f.put('storage_tank', x, 0, z, { v, ry: deg(-40 + (x > 25 ? 8 : 0)) });
-    f.art((s) => { for (let i = 0; i < 38; i++) s.box(i % 2 ? YEL : BLK, 0.24, 0.2, 0.92, { p: [18.2, 0.1, 13 - i * 0.92] }); for (const [x, z] of [[21.6, 5.9], [28.6, 5.9], [21.6, -1.1], [28.6, -1.1], [21.6, -8.1], [28.6, -8.1], [28.6, -15.1]] as const) { s.cyl(PIPE, 0.12, 0.12, 1.8, { p: [x + 1.9, 0.5, z] }, 'z', 8); s.box(DARK, 0.2, 0.4, 0.2, { p: [x + 1.9, 0.2, z] }); } });
-    f.solid(0.24, 0.2, 35, 18.2, 0, -4.5); for (const [x, z] of [[21.6, 5.9], [28.6, 5.9], [21.6, -1.1], [28.6, -1.1], [21.6, -8.1], [28.6, -8.1], [28.6, -15.1]] as const) f.solid(0.26, 0.64, 1.4, x + 1.9, 0, z, 'metal');
+    f.art((s) => { for (let i = 0; i < 38; i++) s.box(i % 2 ? YEL : BLK, 0.24, 0.2, 0.92, { p: [18.2, 0.1, 13 - i * 0.92] }); });
+    f.solid(0.24, 0.2, 35, 18.2, 0, -4.5); for (const [x, z] of [[21.6, 5.9], [28.6, 5.9], [21.6, -1.1], [28.6, -1.1], [21.6, -8.1], [28.6, -8.1], [28.6, -15.1]] as const) f.breaks({ name: 'Pipe Down', mat: 'metal', hp: 90, value: 25, bits: 4, bursts: [['steam', 14]] }, (f) => { f.art((s) => { for (const q of [-0.6, 0, 0.6]) s.cyl(PIPE, 0.12, 0.12, 0.6, { p: [x + 1.9, 0.5, z + q] }, 'z', 8); s.box(DARK, 0.2, 0.4, 0.2, { p: [x + 1.9, 0.2, z] }); }); f.solid(0.26, 0.64, 1.4, x + 1.9, 0, z, 'metal'); });
      warn(st.at(17.2, 0, 14.6, deg(-24)), 'TANK FARM\nDO NOT WATER', 2.2, 0.9);
     for (const [x, z] of [[25.1, 13.6], [25.1, -15.1]] as const) { f.put('barrel_fuel', x, 0, z); f.put('barrel_fuel', x + 0.05, 0, z - 0.66); f.put('barrel_fuel', x - 0.62, 0, z - 0.3); }
 
@@ -121,7 +130,7 @@ export const oilRefinery: LevelDef = {
     const rail = st.at(-27.4, 0, 0);
     rail.art((s) => { s.box(['matte', '#5a524e'], 3.4, 0.09, 230, { p: [0, 0.045, -30] }); for (const x of [-0.74, 0.74]) s.box(['steel', '#a89c90'], 0.1, 0.1, 230, { p: [x, 0.13, -30] }); for (let i = 0; i < 62; i++) s.box(['wood', '#4a3a30'], 2.5, 0.05, 0.26, { p: [0, 0.1, 18 - i * 1.1] }); }, false); rail.solid(3.2, 0.1, 71, 0, 0, -9);
     for (let i = 0; i < 5; i++) rail.put('rail_tanker', 0, 0.18, 14.6 - i * 9.05, { v: [0, 1, 0, 2, 1][i] });
-    rail.art((s) => { for (const x of [-1, 1]) s.box(['paint', '#e02d18'], 0.3, 1.1, 0.3, { p: [x, 0.55, -31.6] }); s.box(['paint', '#e02d18'], 2.8, 0.4, 0.3, { p: [0, 1.1, -31.4] }); }).solid(2.8, 1.3, 0.4, 0, 0, -31.5, 'metal');
+    rail.breaks({ name: 'End of the Line', mat: 'metal', hp: 140, value: 40, bits: 4, mass: 300, sound: 'gong_tin' }, (rail) => rail.art((s) => { for (const x of [-1, 1]) s.box(['paint', '#e02d18'], 0.3, 1.1, 0.3, { p: [x, 0.55, -31.6] }); for (const x of [-0.7, 0.7]) s.box(['paint', '#e02d18'], 1.4, 0.4, 0.3, { p: [x, 1.1, -31.4] }); }).solid(2.8, 1.3, 0.4, 0, 0, -31.5, 'metal'));
     catwalk(st.at(-23.3, 0, -4, Math.PI / 2), 30, 4.3, 7.5); warn(st.at(-22.2, 0, 13.4, deg(30)), 'MIND THE GAP\nMIND THE REST TOO', 2.3, 0.9); { const q = st.at(-19.7, 0, -5.2, deg(87)); for (const [x, y, z, v] of [[-2.6, 0, 0, 0], [-1.3, 0, 0, 1], [-1.95, 1.12, 0, 0], [1.4, 0, 0, 1], [2.7, 0, 0, 0]] as const) q.put('chem_tote', x, y, z, { v }); }
     f.put('propane_big', -18, 0, 9.6, { ry: deg(66) }); f.put('propane_big', 14.6, 0, -40.6, { ry: deg(4) });
 

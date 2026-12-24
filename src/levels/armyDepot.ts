@@ -1,6 +1,8 @@
+import * as THREE from 'three';
 import type { LevelDef } from '../core/types';
 import type { Surf } from '../core/sculpt';
 import { cracks, deg, speckle, Stage, type Frame } from './kit';
+import type { Thing } from '../props/extra';
 import { bush, gongFrame, grass, pine, plateRack, ridge, rock, sandbags } from './scenery';
 
 const OLIVE: Surf = ['matte', '#66704a'], OLIVE2: Surf = ['matte', '#59633f'], CONC: Surf = ['matte', '#a5a69c'], CONC2: Surf = ['matte', '#8e9088'], RUST: Surf = ['matte', '#8a5a3c'], WIRE: Surf = ['steel', '#9aa0a2'], YEL: Surf = ['paint', '#f2b81f'], BLK: Surf = ['matte', '#2a2c2a'];
@@ -16,35 +18,46 @@ function hangar(f: Frame, r: number, d: number, num: string) {
   f.solid(r * 0.4, r * 0.7, d, -r * 0.8, 0, 0, 'metal').solid(r * 0.4, r * 0.7, d, r * 0.8, 0, 0, 'metal').solid(r * 2, r * 0.8, 0.4, 0, 0, d / 2 - 1.5, 'metal');
 }
 function watchTower(f: Frame, h = 7) {
+  f.breaks({ name: 'Oversight', hp: 420, value: 200, bits: 9, mass: 900, pitch: 0.6, throws: { cabin: { out: 1.8, up: 0.6, spin: 0.9, mass: 300, life: 11, sound: 'thud' } } }, (f) => {
   f.art((s) => {
     for (const x of [-1, 1]) for (const z of [-1, 1]) s.box(['wood', '#6d5a3e'], 0.18, h, 0.18, { p: [x, h / 2, z], r: [z * 0.05, 0, -x * 0.05] });
     for (let y = 1; y < h - 1; y += 2) for (const z of [-1.1, 1.1]) for (const k of [-1, 1]) s.box(['wood', '#7d6848'], 2.9, 0.1, 0.06, { p: [0, y + 0.8, z], r: [0, 0, k * 0.62] });
-    s.box(['wood', '#7d6848'], 3, 0.14, 3, { p: [0, h, 0] }); for (const [x, z, w, d] of [[0, 1.45, 3, 0.1], [0, -1.45, 3, 0.1], [1.45, 0, 0.1, 3], [-1.45, 0, 0.1, 3]] as const) s.box(OLIVE, w, 1, d, { p: [x, h + 0.55, z] });
+    s.bit('cabin').box(['wood', '#7d6848'], 3, 0.14, 3, { p: [0, h, 0] }); for (const [x, z, w, d] of [[0, 1.45, 3, 0.1], [0, -1.45, 3, 0.1], [1.45, 0, 0.1, 3], [-1.45, 0, 0.1, 3]] as const) s.box(OLIVE, w, 1, d, { p: [x, h + 0.55, z] });
     for (const x of [-1.4, 1.4]) for (const z of [-1.4, 1.4]) s.box(['wood', '#6d5a3e'], 0.1, 2.4, 0.1, { p: [x, h + 1.2, z] }); s.cyl(OLIVE2, 0.2, 2.5, 0.9, { p: [0, h + 2.8, 0], r: [0, Math.PI / 4, 0] }, 'y', 4);
-    s.cyl(BLK, 0.3, 0.22, 0.4, { p: [0, h + 1.3, 1.5] }, 'z', 12); s.cyl(['glow', '#fff3c8'], 0.27, 0.27, 0.02, { p: [0, h + 1.3, 1.71] }, 'z', 12); for (let y = 0.4; y < h; y += 0.4) s.box(['wood', '#7d6848'], 0.6, 0.05, 0.05, { p: [0, y, 1.35] }); for (const x of [-0.3, 0.3]) s.box(['wood', '#7d6848'], 0.06, h, 0.06, { p: [x, h / 2, 1.35] });
+    s.cyl(BLK, 0.3, 0.22, 0.4, { p: [0, h + 1.3, 1.5] }, 'z', 12); s.cyl(['glow', '#fff3c8'], 0.27, 0.27, 0.02, { p: [0, h + 1.3, 1.71] }, 'z', 12); s.bit(''); for (let y = 0.4; y < h; y += 0.4) s.box(['wood', '#7d6848'], 0.6, 0.05, 0.05, { p: [0, y, 1.35] }); for (const x of [-0.3, 0.3]) s.box(['wood', '#7d6848'], 0.06, h, 0.06, { p: [x, h / 2, 1.35] });
   });
   f.solid(2.3, h, 2.3, 0, 0, 0, 'wood');
+  });
 }
 /** Half a cargo plane that nobody signed out. */
 function deadPlane(f: Frame) {
   const A: Surf = ['steel', '#a8adab'], G: Surf = ['matte', '#717a62'];
+  f.breaks({ name: 'Frequent Flyer', mat: 'metal', hp: 700, value: 250, bits: 11, mass: 4000, sound: 'gong_tin', pitch: 0.6, bursts: [['sparks', 30], ['dust', 30]] }, (f) => {
   f.art((s) => {
-    s.cyl(G, 1.9, 1.9, 11, { p: [0, 2.1, 0] }, 'z', 18, true); s.cyl(G, 1.9, 0.7, 5, { p: [0, 2.1, -8] }, 'z', 18, true); s.cyl(BLK, 1.86, 1.86, 0.1, { p: [0, 2.1, 5.2] }, 'z', 18); for (let i = 0; i < 7; i++) s.torus(A, 1.92, 0.035, { p: [0, 2.1, 5.4 - i * 1.7] }, 6.3, 22);
+    // In lengths, each with a dark end, so that what comes apart is a hull and not a view of one.
+    for (let i = 0; i < 5; i++) { s.cyl(G, 1.9, 1.9, 2.2, { p: [0, 2.1, 4.4 - i * 2.2] }, 'z', 18, true); if (i) s.cyl(BLK, 1.88, 1.88, 0.04, { p: [0, 2.1, 5.5 - i * 2.2 - 0.02] }, 'z', 18); } for (let i = 0; i < 2; i++) s.cyl(G, 1.9 - i * 0.6, 1.3 - i * 0.6, 2.5, { p: [0, 2.1, -6.75 - i * 2.5] }, 'z', 18, true); s.cyl(BLK, 1.86, 1.86, 0.1, { p: [0, 2.1, 5.2] }, 'z', 18); for (let i = 0; i < 7; i++) s.torus(A, 1.92, 0.035, { p: [0, 2.1, 5.4 - i * 1.7] }, 6.3, 22);
     for (let i = 0; i < 9; i++) { const a = i * 0.72; s.box(A, 0.5, st2(i), 0.04, { p: [Math.cos(a) * 1.85, 2.1 + Math.sin(a) * 1.85, 5.5], r: [0, 0, a - 1.57] }); }
-    s.profile(G, [[-10.8, 2.5], [-6.6, 3.2], [-9.4, 8], [-11.4, 8]], 0.26); s.box(A, 7.4, 0.2, 1.8, { p: [0, 3, -9.6] }); s.box(G, 12, 0.34, 2.6, { p: [7, 3.2, 0.6], r: [0, 0.1, -0.24] }); s.box(G, 3, 0.34, 2.6, { p: [-3, 3.6, 0.6], r: [0, 0, -0.1] });
+    s.profile(G, [[-10.8, 2.5], [-6.6, 3.2], [-9.4, 8], [-11.4, 8]], 0.26); s.box(A, 7.4, 0.2, 1.8, { p: [0, 3, -9.6] }); for (const q of [-4.5, -1.5, 1.5, 4.5]) s.geo(G, new THREE.BoxGeometry(3, 0.34, 2.6).translate(q, 0, 0), { p: [7, 3.2, 0.6], r: [0, 0.1, -0.24] }); s.box(G, 3, 0.34, 2.6, { p: [-3, 3.6, 0.6], r: [0, 0, -0.1] });
     s.cyl(G, 0.55, 0.62, 2.6, { p: [5.6, 2.9, 1.9] }, 'z', 12); for (let i = 0; i < 4; i++) s.box(BLK, 0.24, 1.7, 0.05, { p: [5.6 + Math.cos(i * 1.57 + 0.4) * 0.8, 2.9 + Math.sin(i * 1.57 + 0.4) * 0.8, 3.3], r: [0.2, 0, i * 1.57 + 0.4 - 1.57] });
     for (let i = 0; i < 6; i++) for (const sd of [-1, 1]) s.cyl(BLK, 0.17, 0.17, 0.06, { p: [sd * 1.88, 2.5, 3.8 - i * 1.5] }, 'x', 10);
     for (const sd of [-1, 1]) { s.cyl(['paint', '#e8ecec'], 0.62, 0.62, 0.05, { p: [sd * 1.9, 2.1, -3.6] }, 'x', 18); s.cyl(['paint', '#c8402f'], 0.4, 0.4, 0.07, { p: [sd * 1.9, 2.1, -3.6] }, 'x', 18); }
   });
   f.solid(3.8, 4, 11, 0, 0, 0, 'metal').solid(2.4, 3, 5, 0, 0.8, -8, 'metal');
+  });
 }
 const st2 = (i: number) => 0.5 + ((i * 37) % 10) / 14;
+/** Wire on concrete posts, a bay at a time. */
 function fence(st: Stage, x0: number, z0: number, x1: number, z1: number) {
-  const L = Math.hypot(x1 - x0, z1 - z0), f = st.at((x0 + x1) / 2, 0, (z0 + z1) / 2, Math.atan2(-(z1 - z0), x1 - x0)), n = Math.round(L / 4);
-  f.art((s) => { for (let i = 0; i <= n; i++) { const x = -L / 2 + (i * L) / n; s.box(CONC2, 0.14, 2.7, 0.14, { p: [x, 1.35, 0] }); s.box(CONC2, 0.1, 0.6, 0.1, { p: [x, 2.9, 0.18], r: [0.6, 0, 0] }); } for (const y of [0.12, 0.6, 1.1, 1.6, 2.1, 2.55]) s.box(WIRE, L, 0.018, 0.018, { p: [0, y, 0] }); const pts: [number, number, number][] = []; for (let i = 0; i <= L * 1.4; i++) pts.push([-L / 2 + i / 1.4, 2.95 + Math.sin(i * 2.4) * 0.22, 0.2 + Math.cos(i * 2.4) * 0.22]); s.pipe(WIRE, pts, 0.014, pts.length * 3, 3); }, false);
+  const L = Math.hypot(x1 - x0, z1 - z0), f = st.at((x0 + x1) / 2, 0, (z0 + z1) / 2, Math.atan2(-(z1 - z0), x1 - x0)), n = Math.round(L / 4), l = L / n, coils = Math.floor(L * 1.4);
+  for (let k = 0; k < n; k++) f.breaks({ name: 'Soft Border', mat: 'metal', hp: 40, value: 3, bits: 4, shy: true }, (f) => f.art((s) => {
+    for (const i of k === n - 1 ? [k, n] : [k]) { const x = -L / 2 + i * l; s.box(CONC2, 0.14, 2.7, 0.14, { p: [x, 1.35, 0] }); s.box(CONC2, 0.1, 0.6, 0.1, { p: [x, 2.9, 0.18], r: [0.6, 0, 0] }); } for (const y of [0.12, 0.6, 1.1, 1.6, 2.1, 2.55]) s.box(WIRE, l, 0.018, 0.018, { p: [-L / 2 + (k + 0.5) * l, y, 0] });
+    const pts: [number, number, number][] = []; for (let i = Math.round((coils * k) / n); i <= Math.round((coils * (k + 1)) / n); i++) pts.push([-L / 2 + i / 1.4, 2.95 + Math.sin(i * 2.4) * 0.22, 0.2 + Math.cos(i * 2.4) * 0.22]); s.pipe(WIRE, pts, 0.014, (pts.length - 1) * 3, 3);
+  }, false));
 }
-function hedgehog(f: Frame) { f.art((s) => { for (const r of [[0.7, 0, 0.78], [0.7, 2.1, 0.78], [0.7, 4.2, 0.78]] as const) for (const q of [0, 0.1]) s.box(RUST, 0.16 - q, 1.9, 0.03 + q, { p: [0, 0.62, 0], r: [r[0], r[1], r[2]] }); }); f.solid(0.9, 1, 0.9, 0, 0, 0, 'metal'); }
-function jersey(f: Frame, w = 2.2) { f.art((s) => { s.profile(CONC, [[0.34, 0], [0.34, 0.16], [0.16, 0.36], [0.1, 0.9], [-0.1, 0.9], [-0.16, 0.36], [-0.34, 0.16], [-0.34, 0]], w); for (let i = 0; i < 5; i++) s.box(i % 2 ? YEL : BLK, w / 5, 0.12, 0.24, { p: [(i - 2) * (w / 5), 0.8, 0] }); }); f.solid(w, 0.9, 0.4, 0, 0, 0); }
+function hedgehog(f: Frame) { f.breaks({ name: 'Hard Stop', mat: 'metal', hp: 150, value: 20, throws: { b0: { up: 3, sound: 'clank' }, b1: { out: 2.4, sound: 'clank' }, b2: { out: 0.8, up: 2, sound: 'clank' } } }, (f) => f.art((s) => { for (const r of [[0.7, 0, 0.78], [0.7, 2.1, 0.78], [0.7, 4.2, 0.78]] as const) for (const q of [0, 0.1]) s.bit(`b${Math.round(r[1] / 2.1)}`).box(RUST, 0.16 - q, 1.9, 0.03 + q, { p: [0, 0.62, 0], r: [r[0], r[1], r[2]] }); }).solid(0.9, 1, 0.9, 0, 0, 0, 'metal')); }
+function jersey(f: Frame, w = 2.2) { f.breaks({ name: 'Roadblock', mat: 'concrete', hp: 200, value: 20, mass: 400, bits: 5 }, (f) => f.art((s) => { for (let i = 0; i < 5; i++) s.profile(CONC, [[0.34, 0], [0.34, 0.16], [0.16, 0.36], [0.1, 0.9], [-0.1, 0.9], [-0.16, 0.36], [-0.34, 0.16], [-0.34, 0]], w / 5, { p: [(i - 2) * (w / 5), 0, 0] }); for (let i = 0; i < 5; i++) s.box(i % 2 ? YEL : BLK, w / 5, 0.12, 0.24, { p: [(i - 2) * (w / 5), 0.8, 0] }); }).solid(w, 0.9, 0.4, 0, 0, 0)); }
+
+const BAGS: Thing = { name: 'Sand, Bagged', mat: 'dirt', hp: 200, value: 20, bits: 8, mass: 300, bursts: [['dust', 26]] };
 
 export const armyDepot: LevelDef = {
   id: 'army_depot', name: 'Surplus Depot 9', blurb: 'Government surplus, sold as seen. You are here to be the last to see it.', space: 'outdoor', accent: '#b9c65a',
@@ -62,7 +75,7 @@ export const armyDepot: LevelDef = {
 
     // ── firing line ──
     for (const sd of [-1, 1]) {
-      const p = st.at(sd * 5.8, 0, 21.5, sd * -0.22); sandbags(p, 3.6, 4); sandbags(p.at(sd * 1.95, 0, 0.95, Math.PI / 2), 1.8, 4);
+      const p = st.at(sd * 5.8, 0, 21.5, sd * -0.22); p.breaks(BAGS, (p) => sandbags(p, 3.6, 4)); p.at(sd * 1.95, 0, 0.95, Math.PI / 2).breaks(BAGS, (p) => sandbags(p, 1.8, 4));
       p.put('ammo_crate', sd * 0.35, 0, 1.05, { ry: sd * 0.2 });
       p.row([['can', 0], ['bottle_beer', 0], ['can', 1], ['jar', 0], ['bottle_beer', 1]], 5, -1.4, 1.4, 0.88, 0, { jit: 0.05 });
     }
@@ -76,7 +89,7 @@ export const armyDepot: LevelDef = {
     const heli = (x: number, z: number, r: number, v: number) => {
       const h = st.at(x, 0, z, r); h.put('helicopter', 0, 0.02, 0, { v });
       // Tail trestle: it is a boneyard, and without one the airframe sits back on its tail.
-      h.art((s) => { for (const k of [-1, 1]) for (const q of [-0.25, 0.25]) s.box(YEL, 0.07, 1.72, 0.07, { p: [k * 0.3, 0.84, -4 + q], r: [0, 0, k * 0.2] }); s.box(YEL, 0.5, 0.08, 0.66, { p: [0, 1.655, -4] }); s.box(YEL, 0.8, 0.06, 0.06, { p: [0, 0.7, -3.75] }); }).solid(0.5, 1.69, 0.6, 0, 0, -4, 'metal');
+      h.breaks({ name: 'Moral Support', mat: 'metal', hp: 90, value: 25 }, (h) => h.art((s) => { for (const k of [-1, 1]) for (const q of [-0.25, 0.25]) s.box(YEL, 0.07, 1.72, 0.07, { p: [k * 0.3, 0.84, -4 + q], r: [0, 0, k * 0.2] }); s.box(YEL, 0.5, 0.08, 0.66, { p: [0, 1.655, -4] }); s.box(YEL, 0.8, 0.06, 0.06, { p: [0, 0.7, -3.75] }); }).solid(0.5, 1.69, 0.6, 0, 0, -4, 'metal'));
     };
     heli(0, -6, deg(32), 0);
     for (const [x, z, r, v] of [[-17, 8.5, 48, 0], [-18, -1, 56, 1], [-17.5, -10.5, 44, 0]] as const) f.put('army_tank', x, 0, z, { ry: deg(r), v });
@@ -90,10 +103,10 @@ export const armyDepot: LevelDef = {
     k.art((s) => { s.profile(CONC, [[4, 0], [3, 3.4], [-3, 3.4], [-4, 0]], 13); s.box(CONC2, 13.6, 0.5, 6.8, { p: [0, 3.65, 0] }); s.box(BLK, 8, 0.6, 0.3, { p: [0, 2.35, 3.25] }); s.box(CONC2, 8.6, 0.2, 0.5, { p: [0, 2.75, 3.4] }); s.box(['paint', '#59633f'], 1.8, 2, 0.4, { p: [4.8, 1, 3.55] }); for (let i = 0; i < 9; i++) s.box(i % 2 ? YEL : BLK, 13.6 / 9, 0.3, 0.05, { p: [(i - 4) * (13.6 / 9), 3.65, 3.42] }); });
     k.solid(13.6, 3.9, 6.6, 0, 0, 0).sign('NOTHING TO SEE HERE', 6.4, 0.7, -1.2, 1.35, 3.64, { dull: true, bg: 'transparent', fg: '#4a5238' });
     k.put('radar_dish', -2.6, 3.905, 0, { ry: 0.3 }); k.put('missile', 3.4, 3.905, 0, { ry: 1.2 });
-    for (const sd of [-1, 1]) sandbags(st.at(sd * 4.2, 0, -25.4), 3.6, 3);
+    for (const sd of [-1, 1]) st.at(sd * 4.2, 0, -25.4).breaks(BAGS, (f) => sandbags(f, 3.6, 3));
 
     // ── sea mines, forty miles from the sea ──
-    const m = st.at(20.5, 0, 17.5, -0.5); for (const [x, z] of [[-1.15, 0], [0.45, 0.2], [2.05, 0], [-0.35, -1.5], [1.25, -1.5]] as const) m.put('sea_mine', x, 0, z, { ry: x }); m.art((s) => { s.box(['wood', '#6d5a3e'], 0.1, 1.7, 0.1, { p: [-2.5, 0.85, 0.8] }); }).sign('DO NOT KICK', 1.3, 0.5, -2.5, 1.5, 0.87, { bg: '#f2b81f', fg: '#2a2c2a', border: '#2a2c2a' });
+    const m = st.at(20.5, 0, 17.5, -0.5); for (const [x, z] of [[-1.15, 0], [0.45, 0.2], [2.05, 0], [-0.35, -1.5], [1.25, -1.5]] as const) m.put('sea_mine', x, 0, z, { ry: x }); m.breaks({ name: 'Kicked', hp: 40, value: 10, bits: 3 }, (m) => m.art((s) => { for (const y of [0.425, 1.275]) s.box(['wood', '#6d5a3e'], 0.1, 0.85, 0.1, { p: [-2.5, y, 0.8] }); }).block(0.1, 1.7, 0.1, -2.5, 0, 0.8, 'wood').sign('DO NOT KICK', 1.3, 0.5, -2.5, 1.5, 0.87, { bg: '#f2b81f', fg: '#2a2c2a', border: '#2a2c2a' }));
     const d2 = st.at(-21, 0, 18.5, 0.5); for (const x of [-1.5, 0, 1.5]) { d2.put('pallet', x, 0, 0); d2.put('ammo_crate', x, 0.153, 0.05, { ry: x * 0.1 }); } d2.put('tnt_crate', 0, 0, 1.4, { ry: 0.3 }); d2.put('tnt_crate', -1, 0, 1.5);
     for (const [x, z, r] of [[25, -13, 0.4], [-25.5, -22, -0.7], [6.5, -21, 1.2]] as const) { const q = st.at(x, 0, z, r); q.grid('barrel_fuel', 3, 1, 0.68, 0.7, 0, 0, 0, { spin: 3 }); q.put('barrel_fuel', 0.35, 0, -0.68); q.put('barrel_toxic', 1.7, 0, 0); q.put('crate_wood', -1.7, 0, 0.1, { ry: 0.3 }); }
     for (const [x, z, r] of [[-4.5, -16, 1.5], [4.6, -15.6, 1.7]] as const) f.put('missile', x, 0, z, { ry: r });
@@ -105,10 +118,11 @@ export const armyDepot: LevelDef = {
     watchTower(st.at(-32.5, 0, 24, deg(135))); watchTower(st.at(32.5, 0, 25, deg(-135))); watchTower(st.at(33, 0, -39, deg(-40)), 8);
     for (const [x, z, r] of [[-13, 21, 0.2], [13.5, 21.6, -0.3], [-22.5, 13, 1.4], [22.6, 11, 1.7]] as const) jersey(st.at(x, 0, z, r)); for (const [x, z] of [[-13.5, 25.5], [-16, 23.4], [14.5, 26], [17.4, 24], [-6.8, 9.6], [7, 9.4], [0, -21]] as const) hedgehog(st.at(x, 0, z, x));
     for (const sd of [-1, 1]) fence(st, sd * 37.6, -46.6, sd * 37.6, 34.6); fence(st, -37.6, -46.8, 37.6, -46.8); fence(st, 37.6, 34.8, -37.6, 34.8);
-    f.art((s) => { s.cyl(['paint', '#e6e2d2'], 0.07, 0.1, 11, { p: [7.5, 5.5, -26.4] }, 'y', 8); s.sphere(['gold', '#ffd870'], 0.18, { p: [7.5, 11.1, -26.4] }, 8); s.box(['matte', '#f28a1f'], 2.4, 1.3, 0.03, { p: [8.75, 10.1, -26.4], r: [0, 0.12, 0.02] }); s.box(['matte', '#fff6dc'], 0.9, 0.9, 0.04, { p: [8.75, 10.1, -26.4], r: [0, 0.12, 0.8] }); });
+    f.breaks({ name: 'Standard Issue', mat: 'metal', hp: 100, value: 20, bits: 4 }, (f) => f.art((s) => { for (let i = 0; i < 4; i++) s.cyl(['paint', '#e6e2d2'], 0.0925 - i * 0.0075, 0.1 - i * 0.0075, 2.75, { p: [7.5, 1.375 + i * 2.75, -26.4] }, 'y', 8); s.sphere(['gold', '#ffd870'], 0.18, { p: [7.5, 11.1, -26.4] }, 8); }));
+    f.breaks({ name: 'Colours, Struck', mat: 'fabric', hp: 18, value: 10, bits: 2, soft: true, tied: [[7.5, 10, -26.4]] }, (f) => f.art((s) => { s.box(['matte', '#f28a1f'], 2.4, 1.3, 0.03, { p: [8.75, 10.1, -26.4], r: [0, 0.12, 0.02] }); s.box(['matte', '#fff6dc'], 0.9, 0.9, 0.04, { p: [8.75, 10.1, -26.4], r: [0, 0.12, 0.8] }); }));
     for (let i = 0; i < 46; i++) { const a = st.r(-2.6, 2.6), r = st.r(62, 96); pine(st.at(Math.sin(a) * r, 0, -Math.cos(a) * r - 6, a), st.r(8, 15), '#26382f', '#5f7a58'); }
     ridge(st, 170, -3.2, 3.2, 12, 34, '#7f8f84', 60, 0.5); ridge(st, 230, -2, 2, 30, 62, '#a3aeaa', 40, 0.5);
-    for (const [x, z, r] of [[-35, 12, 1], [35.4, -14, 1.2], [-20, -33, 0.7], [12, 32, 0.6]] as const) rock(st.at(x, 0, z), r, '#6f726a', '#b0b2a6'); for (const [x, z] of [[-35.4, -4], [35.5, 14], [-12, -45], [9, -45.4], [-20, 33.6]] as const) bush(st.at(x, 0, z), 0.9, '#48573a', '#8b9a5a');
+    for (const [x, z, r] of [[-35, 12, 1], [35.4, -14, 1.2], [-20, -33, 0.7], [12, 32, 0.6]] as const) rock(st.at(x, 0, z), r, '#6f726a', '#b0b2a6'); for (const [x, z] of [[-35.4, -4], [35.5, 14], [-12, -45], [9, -45.4], [-20, 33.6]] as const) st.at(x, 0, z).breaks({ name: 'Hedge Fund', mat: 'fir', hp: 40, value: 5, bits: 3, shy: true, soft: true, bursts: [['needles', 30]] }, (f) => bush(f, 0.9, '#48573a', '#8b9a5a'));
     grass(st, 420, -37, 37, -46, 34, ['#8b9058', '#6f7a48', '#a3a068'], 0.3, (x, z) => Math.abs(x) > 26 || z < -34 || z > 30 || st.rng() < 0.1);
 
     st.outer(600, '#8a8c68');

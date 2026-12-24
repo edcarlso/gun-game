@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import type { LevelDef } from '../core/types';
+import type { LevelDef, MaterialKind } from '../core/types';
 import type { PropId } from '../core/catalog';
+import type { Sculpt, Surf } from '../core/sculpt';
 import { beamMat, deg, fade, Stage, tiles, type Frame } from './kit';
 import { plinth, rug, stockShelf } from './scenery';
 
@@ -16,19 +17,28 @@ function wallRun(f: Frame, w: number, windows: number[], paintings: number[]) {
     for (let i = 0; i < n * 2; i++) if (i % 2) s.box(['matte', WALL2], w / n / 2, 2.52, 0.01, { p: [-w / 2 + (i + 0.5) * (w / n / 2), 2.33, 0.005] });
     for (const x of windows) {
       s.box(CREAM, 1.7, 2.3, 0.1, { p: [x, 2.35, 0.03] }); s.cyl(CREAM, 0.85, 0.85, 0.1, { p: [x, 3.3, 0.031], s: [1, 0.34, 1] }, 'z', 24);
-      s.box(['glow', '#cfe6ff'], 1.45, 2.1, 0.06, { p: [x, 2.33, 0.07] }); for (const k of [-0.36, 0, 0.36]) s.box(CREAM, 0.04, 2.1, 0.05, { p: [x + k, 2.33, 0.1] }); for (const k of [-0.5, 0.2]) s.box(CREAM, 1.45, 0.04, 0.05, { p: [x, 2.33 + k, 0.1] });
-      for (const sd of [-1, 1]) { s.box(['matte', '#b33a48'], 0.36, 2.6, 0.12, { p: [x + sd * 0.98, 2.2, 0.12] }); for (const k of [-0.1, 0.06]) s.box(['matte', '#8f2a3a'], 0.05, 2.6, 0.06, { p: [x + sd * 0.98 + k, 2.2, 0.17] }); s.box(GOLD, 0.4, 0.05, 0.16, { p: [x + sd * 0.98, 1.95, 0.12] }); } s.cyl(GOLD, 0.03, 0.03, 2.7, { p: [x, 3.52, 0.16] }, 'x', 8);
+      s.box(['glow', '#cfe6ff'], 1.45, 2.1, 0.06, { p: [x, 2.33, 0.07] });
     }
-    paintings.forEach((x, i) => {
+  });
+  // What goes is the sashes and the glass nobody drew. The daylight stays.
+  for (const x of windows) f.breaks({ name: 'Window of Opportunity', mat: 'glass', hp: 14, value: 5, bits: 4 }, (f) => f.art((s) => { for (const k of [-0.36, 0, 0.36]) s.box(CREAM, 0.04, 2.1, 0.05, { p: [x + k, 2.33, 0.1] }); for (const k of [-0.5, 0.2]) s.box(CREAM, 1.45, 0.04, 0.05, { p: [x, 2.33 + k, 0.1] }); }));
+  for (const x of windows) f.breaks({ name: 'Curtain Rod', mat: 'metal', hp: 30, value: 4, bits: 1 }, (f) => {
+    f.art((s) => { s.cyl(GOLD, 0.03, 0.03, 2.7, { p: [x, 3.52, 0.16] }, 'x', 8); });
+    for (const sd of [-1, 1]) f.breaks({ name: 'Final Curtain', mat: 'fabric', hp: 30, value: 6, bits: 3, soft: true }, (f) => f.art((s) => { s.box(['matte', '#b33a48'], 0.36, 2.6, 0.12, { p: [x + sd * 0.98, 2.2, 0.12] }); for (const k of [-0.1, 0.06]) s.box(['matte', '#8f2a3a'], 0.05, 2.6, 0.06, { p: [x + sd * 0.98 + k, 2.2, 0.17] }); s.box(GOLD, 0.4, 0.05, 0.16, { p: [x + sd * 0.98, 1.95, 0.12] }); }));
+  });
+  paintings.forEach((x, i) => f.breaks({ name: 'Still Life, Briefly', hp: 35, value: 15, bits: 3 }, (f) => f.art((s) => {
       s.box(GOLD, 1.3, 1, 0.06, { p: [x, 2.4, 0.04] });
       s.sign('', 1.12, 0.82, { key: `china-art-${i % 3}`, w: 256, h: 188, draw: (g, W, HH) => {
         const k = i % 3; g.fillStyle = ['#e8d9b0', '#26435a', '#d98a6a'][k]!; g.fillRect(0, 0, W, HH); g.fillStyle = ['#6a7f4a', '#122433', '#8a3f3a'][k]!; g.fillRect(0, HH * 0.68, W, HH * 0.32);
         g.fillStyle = k === 1 ? '#f4efe2' : '#2a1a18'; g.beginPath(); g.ellipse(W * 0.48, HH * 0.5, W * 0.22, HH * 0.18, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(W * 0.72, HH * 0.4, W * 0.08, HH * 0.13, 0.4, 0, 7); g.fill(); for (const q of [0.32, 0.4, 0.56, 0.63]) g.fillRect(W * q, HH * 0.55, W * 0.035, HH * 0.28); g.lineWidth = 5; g.strokeStyle = g.fillStyle; g.beginPath(); g.arc(W * 0.74, HH * 0.24, W * 0.06, 0.2, 2.9); g.stroke();
       } }, { p: [x, 2.4, 0.08] });
-    });
-  });
+  })));
   f.solid(w, H, 0.24, 0, 0, -0.1, 'concrete');
 }
+
+/** Part of something long that comes apart in lengths: its own box, but one shadow on the floor for all of it. */
+const part = (f: Frame, w: number, h: number, d: number, x: number, y: number, z: number, mat: MaterialKind) => f.st.collide(mat, { k: 'box', half: [w / 2, h / 2, d / 2], p: f.w(x, y + h / 2, z), ry: f.ry });
+const HOUSE = { dull: true, bg: '#6b1524', fg: '#ffe9b0', border: '#e0b04c' } as const;
 
 function lightShafts(st: Stage) {
   const mat = beamMat(0xffe2ae, 0.009);
@@ -57,7 +67,8 @@ export const chinaShop: LevelDef = {
     f.art((s) => { s.box(['wood', '#5b2f22'], X * 2, 1.9, 0.24, { p: [0, H - 0.95, Z1 + 0.06] }); s.box(['wood', '#5b2f22'], X * 2, 0.32, 0.3, { p: [0, 0.16, Z1 + 0.06] }); for (const x of [-9, -6.95, -4.85, -2.75, -0.7, 0.7, 2.75, 4.85, 6.95, 9]) s.box(['wood', '#7a4230'], 0.1, H, 0.2, { p: [x, H / 2, Z1 + 0.06] }); });
     f.solid(X * 2, 1.9, 0.24, 0, H - 1.9, Z1 + 0.06, 'wood'); f.solid(8.3, 0.32, 0.3, -4.85, 0, Z1 + 0.06, 'wood'); f.solid(8.3, 0.32, 0.3, 4.85, 0, Z1 + 0.06, 'wood');
     for (const x of [-5.9, -3.8, -1.72, 1.72, 3.8, 5.9]) f.put('glass_pane', x, 0.325, Z1 + 0.06, { v: 1 });
-    f.sign("YOU BREAK IT\nYOU BUY IT", 2.6, 0.9, 0, 3.5, Z1 - 0.08, { dull: true, bg: '#6b1524', fg: '#ffe9b0', border: '#e0b04c' }, false, Math.PI);
+    const rule = (g: Frame, text: string, w: number, h: number, y: number, z: number, ry = 0) => g.breaks({ name: 'Store Policy', hp: 35, value: 15, bits: 1 }, (g) => { g.sign(text, w, h, 0, y, z, HOUSE, false, ry); });
+    rule(f, "YOU BREAK IT\nYOU BUY IT", 2.6, 0.9, 3.5, Z1 - 0.08, Math.PI);
     f.art((s) => { s.box(['matte', '#b9b2a4'], 44, 0.1, 4, { p: [0, -0.04, Z1 + 2.2] }); s.box(['matte', '#4a4a50'], 44, 0.1, 9, { p: [0, -0.09, Z1 + 8.6] }); for (let i = 0; i < 6; i++) { const x = -17.5 + i * 7, c = ['#c96f4a', '#d9b06a', '#7f9fb0', '#c98a8a', '#a3b07a', '#d8c49c'][i]!; s.box(['matte', c], 6.9, 8 + (i % 3), 1, { p: [x, 4 + (i % 3) / 2, Z1 + 14.5] }); for (const k of [-2, 0, 2]) for (const y of [3.6, 6]) s.box(['ceramic', '#4d6476'], 1, 1.5, 0.1, { p: [x + k, y, Z1 + 13.97] }); s.box(['matte', '#f1e4c8'], 6, 0.5, 0.6, { p: [x, 2.5, Z1 + 13.8] }); } }, false);
     f.sign("BIG AL'S\nBULL RENTAL", 3.2, 1.1, 0, 3.3, Z1 + 13.4, { dull: true, bg: '#26364a', fg: '#ffd76a' }, false, Math.PI);
 
@@ -78,21 +89,27 @@ export const chinaShop: LevelDef = {
     [4.6, 1.3, -2, -5.3].forEach((z, r) => [-4.7, -3.0, 3.0, 4.7].forEach((x, c) => stockShelf(st.at(x, 0, z), plans[(r + c) % 4]!.map((k) => stock[k]!), { max: 5 })));
     // ── window displays and wall cabinets ──
     for (const sd of [-1, 1]) {
-      const d = st.at(sd * 5.6, 0, 9.5); d.box(['wood', '#7a4230'], 5.4, 0.4, 1.3, 0, 0, 0, { mat: 'wood' }).box(['matte', '#a8324a'], 5.3, 0.03, 1.2, 0, 0.4, 0, { mat: 'fabric', shadow: false });
+      const d = st.at(sd * 5.6, 0, 9.5); for (const e of [-1, 1]) d.breaks({ name: 'Window Shopping', hp: 180, value: 12, bits: 6 }, (d) => { d.boards(4, ['wood', '#7a4230'], 2.7, 0.4, 1.3, e * 1.35, 0, 0, { mat: false }).boards(4, ['matte', '#a8324a'], 2.65, 0.03, 1.2, e * 1.325, 0.4, 0, { mat: false, shadow: false }); part(d, 2.7, 0.4, 1.3, e * 1.35, 0, 0, 'wood'); part(d, 2.65, 0.03, 1.2, e * 1.325, 0.4, 0, 'fabric'); }); { const p = d.w(0, 0, 0); st.shade(p[0], p[2], 2.7, 0.65, d.ry); }
       d.put('vase_giant', sd * -1.9, 0.43, 0, { v: sd > 0 ? 1 : 0 }); d.put('vase_ming', sd * -0.9, 0.43, 0.1, { v: 1 }); d.put('teapot', sd * -0.3, 0.43, -0.2); d.put('lucky_cat', sd * 0.4, 0.43, 0); d.put('vase_ming', sd * 1.2, 0.43, 0.05); d.put('vase_giant', sd * 2.1, 0.43, 0, { v: sd > 0 ? 0 : 1 });
       for (const z of [2.9, -3.6, -9.6]) { const c = st.at(sd * 8.66, 0, z, sd * -Math.PI / 2); c.put('china_cabinet', 0, 0, 0); c.row([['vase_small', 0], ['teapot', 1], ['vase_small', 1]], 3, -0.4, 0.4, 2.0, 0); }
     }
 
     // ── the counter ──
     const k = st.at(0, 0, -10.2);
-    k.art((s) => {
-      s.box(['wood', '#5b2f22'], 6.4, 0.98, 0.8, { p: [0, 0.49, 0] }); s.box(['ceramic', '#f3ede2'], 6.7, 0.07, 1, { p: [0, 1.015, 0] }); s.box(GOLD, 6.72, 0.02, 1.02, { p: [0, 0.97, 0] });
-      for (let i = 0; i < 7; i++) { s.box(['wood', '#7a4230'], 0.78, 0.72, 0.04, { p: [-2.7 + i * 0.9, 0.5, 0.41] }); s.box(['wood', '#8c5038'], 0.58, 0.52, 0.03, { p: [-2.7 + i * 0.9, 0.5, 0.43] }); }
-      // brass till
+    // Three lengths of it, so that one length at a time closes.
+    for (const e of [-1, 0, 1]) k.breaks({ name: 'Counter Argument', hp: 220, value: 20, bits: 7, throws: { '': { out: 2.8, up: 2.4, spin: 5 } } }, (k) => {
+      const box = (s: Sculpt, c: Surf, w: number, h: number, d: number, y: number) => { const x = e ? (w / 2 + 1.35) / 2 : 0, l = e ? w / 2 - 1.35 : 2.7; for (const q of [-1, 0, 1]) s.box(c, l / 3, h, d, { p: [e * x + (q * l) / 3, y, 0] }); };
+      k.art((s) => {
+      box(s, ['wood', '#5b2f22'], 6.4, 0.98, 0.8, 0.49); box(s, ['ceramic', '#f3ede2'], 6.7, 0.07, 1, 1.015); box(s, GOLD, 6.72, 0.02, 1.02, 0.97);
+      for (let i = e < 0 ? 0 : e ? 5 : 2; i < (e < 0 ? 2 : e ? 7 : 5); i++) { s.box(['wood', '#7a4230'], 0.78, 0.72, 0.04, { p: [-2.7 + i * 0.9, 0.5, 0.41] }); s.box(['wood', '#8c5038'], 0.58, 0.52, 0.03, { p: [-2.7 + i * 0.9, 0.5, 0.43] }); }
+      }); part(k, e ? 2 : 2.7, 1.05, 1, e * 2.35, 0, 0, 'wood');
+    }); { const p = k.w(0, 0, 0); st.shade(p[0], p[2], 3.35, 0.5, k.ry); }
+    // brass till
+    k.breaks({ name: 'Exact Change', mat: 'metal', hp: 40, value: 40, bits: 3, sound: 'bell', bursts: [['coins', 24]] }, (k) => k.art((s) => {
       s.box(GOLD, 0.5, 0.22, 0.42, { p: [2.4, 1.16, -0.05] }); s.box(GOLD, 0.44, 0.34, 0.2, { p: [2.4, 1.42, -0.12] }); s.box(['matte', '#f7f3ea'], 0.3, 0.1, 0.02, { p: [2.4, 1.5, -0.01] }); for (let i = 0; i < 12; i++) s.cyl(['ceramic', '#f7f3ea'], 0.022, 0.022, 0.03, { p: [2.25 + (i % 4) * 0.1, 1.28 - Math.floor(i / 4) * 0.0, 0.06 + Math.floor(i / 4) * 0.045] }, 'y', 8);
-    }).solid(6.7, 1.05, 1, 0, 0, 0, 'wood').solid(0.5, 0.55, 0.42, 2.4, 1.05, -0.05, 'metal');
+    }).solid(0.5, 0.55, 0.42, 2.4, 1.05, -0.05, 'metal'));
     k.row([['lucky_cat', 0], ['lucky_cat', 1]], 7, -2.8, 1.5, 1.05, 0.05); k.put('vase_small', 2.95, 1.05, 0.1, { v: 2 });
-    k.sign('YOU BREAK IT', 5.6, 0.95, 0, 3.25, -2.66, { dull: true, bg: '#6b1524', fg: '#ffe9b0', border: '#e0b04c' }); k.sign('YOU BUY IT', 4.4, 0.72, 0, 2.35, -2.66, { dull: true, bg: '#6b1524', fg: '#ffe9b0', border: '#e0b04c' });
+    rule(k, 'YOU BREAK IT', 5.6, 0.95, 3.25, -2.66); rule(k, 'YOU BUY IT', 4.4, 0.72, 2.35, -2.66);
     for (const sd of [-1, 1]) { plinth(st.at(sd * 4.6, 0, -10.6), 0.9, 0.7); f.put('vase_giant', sd * 4.6, 0.7, -10.6, { v: sd > 0 ? 1 : 0 }); plinth(st.at(sd * 6.5, 0, -11.4), 0.7, 1.05); f.put('vase_ming', sd * 6.5, 1.05, -11.4, { v: sd > 0 ? 0 : 1 }); }
     for (const [x, z] of [[-1.6, -1.5], [1.6, -1.5]] as const) k.at(x, 0, z).put('china_cabinet', 0, 0, -0.55);
 

@@ -47,6 +47,7 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/props/fungus/` | `FUNGUS`, `kit.ts` helpers | The seven kinds of act three |
 | `src/levels/outbreak.ts`, `outbreak-kit.ts` | `OUTBREAKS`, `Growth` | Who grows where in act three; mushrooms, shelves, threads and motes to dress a place with |
 | `src/props/festive.ts`, `src/props/festive/`, `src/levels/festive.ts` | `FESTIVE`, `festoon`, `Festoon` | Holiday stuff, and how a place gets it |
+| `src/props/extra.ts`, `src/levels/kit.ts` | `Thing`, `Frame.breaks` | Scenery that breaks: see below |
 | `src/levels/index.ts` | `LEVELS` | Levels |
 | `src/ui/index.ts` | `createUi(root, game)` | Menus, HUD, touch controls |
 | `src/gunsmith/index.ts` | `createGunsmith(root, game)` | Gun customiser |
@@ -104,6 +105,24 @@ What keeps an expensive gun from playing the game by itself. Cheap guns must nev
 - A ball pays `TreeSpec.pay` once, whoever breaks it; `foe` on what a robot starts is handed on to balls, fire and presents, and pays nothing. Lead lights a tree only when three quarters of its glass is gone; tracers, blasts and flames light it at once. Festive fires share the twelve of `LIT` with all others: that limit is for phones.
 - `PropDef.aim` gives touch help a point on the prop (the nearest whole ball, a lit bulb), or says there is none.
 - Cheap on purpose: a ball is ten triangles that turn to the camera, a snowman one mesh until he gets warm and then nine (`whole`, `parts`). Aim for a tenth more triangles than the bare place and fifteen more draw calls.
+
+## An object breaks
+Whatever a person could pick up, push over, drive away or smash, and can be walked up to, breaks. Scenery is the ground, walls, stairs, columns, whole buildings, terrain and what is beyond the fence. Prefer a real prop. For what is drawn by the level itself, put `breaks` round it:
+```ts
+f.breaks({ name: 'Rained Off', hp: 110, value: 6 }, (f) => { f.art((s) => ...); f.solid(2, 0.05, 0.78, 0, 0.71, 0, 'wood'); });
+```
+- Same look, same place, same dice, and no draw call: it stays in the level's mesh. When it goes, its corners are folded into one point and the pieces that fly are cut out of what was drawn. Props made this way have no `object`.
+- `Thing` in `props/extra.ts` has the options. Only `name` is needed. `Sculpt.bit('lid')` names a piece, `throws` says how it flies; the rest is sorted into `bits` heaps by distance.
+- A bay, a pole, a shirt each: what should go by itself gets a `breaks` of its own. One inside another comes down with it. What stands on it falls; what stands or hangs there and is `fixed` or on a hook breaks. What `extras` of a later act have grown on it does not know: that is up to whoever put it there.
+- `until: [plates]` for what holds steel up: bullets do nothing until the last of those is off.
+- A metal sign inside a `breaks` goes on playing: a bullet on it is a note and no damage, a bullet anywhere else is a bullet. When the thing goes, the sign and its bell go (`World.unscrew`). So give it a body to hit, a post at least.
+- `tied: [points]` for what hangs between things: wires, flags, a beam on two poles. When breakable scenery at one of those points goes, it comes down. What is tied or soft holds nothing up itself, except its `until`: if something big takes a pole early, its row comes down with it.
+- One big box comes apart into one big box. `f.boards(n, ...)` is `box` in n lengths that look like one.
+- `soft` for cloth and leaves: shot, but walked through. Without a collider of its own a thing gets a box round what was drawn. `shy` for what is behind everything else: no help, no auto-fire, and neither a hit nor a miss until it breaks.
+- `hp` up to 40 (robots walk through it) or over 60 (they go round), never in between. Wood, cloth and paper burn, but light nothing else.
+- They are `extra: true, counts: false`: never percentage, stars or `total`; always money, combo, kills and accuracy. All of them in one place are worth 5% of it at most. They join `World.props` in `settle()`, so whoever dresses a place finds the same room as before, and `World.solids` keeps their colliders for the same reason (`lent`: the floor plan of the robots leaves those out).
+- Something long goes in bays: `block` for the solid of each, one `shade` for the lot, or the ground gets darker. `boardFence` does it when given a `Thing`. A plain box is `panels`, or it lands as a plain box. A pipe or a cable is `hose` (`mars-land.ts`), in lengths, hit where it lies. What act two puts there has `Site.breaks`.
+- Each place that has them gets a row in `tests/breaks.mjs`.
 
 ## Steel that plays
 Every hit on a steel target, or on anything that looks like a metal sign, is the next note of a tune (`core/tunes.ts`; the rules are `play` in `props/steel.ts`, the same for all). Never name one on screen, and no counting either.
@@ -193,6 +212,7 @@ One idea: fuel is seconds of burning, wherever it is. In the air it is a glob, o
 - Fire touches objects, robots and fungus. The shop says "everything".
 
 ## Testing
+- `tests/breaks.mjs` covers scenery that breaks, one row per place: nothing has moved, nothing counts, what it is worth, how many rounds, what was on it, and that signs on it play. Name a place to run only that.
 - `tests/flame.mjs` covers the jet, puddles, wet and lit, the tank and how much of a shop one match may take. `jet`, `floor`, `wet`, `tank` or `town` runs one part.
 - `tests/profiles.mjs` covers players: old saves, the scoreboard, switching, deleting, broken registries and saves, blocked storage, two tabs, and whether it all fits. `old`, `board`, `edit`, `burn`, `news`, `broken`, `blocked`, `tabs` or `fits` runs one part.
 - `tests/skill.mjs` covers plate, the aim rule, blasts, beats and weight. Run it after touching any `plate`: it checks how many hits a cheap gun needs and prints what hosing takes.

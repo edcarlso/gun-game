@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { LevelBuilder, LevelDef, V3 } from '../core/types';
+import type { LevelBuilder, LevelDef, Prop, V3, WorldApi } from '../core/types';
 import type { PropId } from '../core/catalog';
 import type { SignStyle } from '../core/mats';
 import { getProp } from '../props';
@@ -14,25 +14,25 @@ const HALF = Math.PI / 2, PAPER: SignStyle = { bg: '#fff6e0', fg: '#b3261c', bor
 /** On the walkway, whatever its height is there. Fixed things on a slope go in a little so that no edge hangs in the air. */
 function on(st: Stage, id: PropId, x: number, z: number, o: PutOpts = {}) { const d = getProp(id), y = walkway(x, z), e = 0.3, slope = Math.abs(walkway(x + e, z) - walkway(x - e, z)) + Math.abs(walkway(x, z + e) - walkway(x, z - e)); return st.root.put(id, x, y - (d.fixed && slope > 0.01 && slope < 1 ? Math.min(0.06, slope * 0.25) : 0), z, o); }
 /** A board on two legs. */
-function board(st: Stage, text: string, x: number, z: number, ry: number, w: number, h: number, style = PLAIN, up = 1) {
-  const f = st.at(x, walkway(x, z), z, ry); f.art((s) => { s.box(TIMBER, w + 0.1, h + 0.1, 0.05, { p: [0, up + h / 2, -0.03] }); for (const k of [-1, 1]) s.box(TIMBER2, 0.08, up + h, 0.08, { p: [k * w * 0.36, (up + h) / 2, -0.08] }); s.sign(text, w, h, style, { p: [0, up + h / 2, 0] }); }); f.solid(w, up + h, 0.14, 0, 0, -0.05, 'wood');
+function board(st: Stage, text: string, x: number, z: number, ry: number, w: number, h: number, style = PLAIN, up = 1, name = 'Public Information') {
+  st.at(x, walkway(x, z), z, ry).breaks({ name, hp: 65, value: 25, bits: 4 }, (f) => f.art((s) => { s.box(TIMBER, w + 0.1, h + 0.1, 0.05, { p: [0, up + h / 2, -0.03] }); for (const k of [-1, 1]) s.box(TIMBER2, 0.08, up + h, 0.08, { p: [k * w * 0.36, (up + h) / 2, -0.08] }); s.sign(text, w, h, style, { p: [0, up + h / 2, 0] }); }).solid(w, up + h, 0.14, 0, 0, -0.05, 'wood'));
 }
 
 /** Fire baskets on their brick drums. The drum is the wall's, the wood in the basket is yours. */
 function beacons(st: Stage) {
   const B = [[-4.5, 8.4, -24.5], [41, 9, -13], [35, 15.2, -71]] as const;
-  st.root.art((s) => { for (const [x, y, z] of B) { s.cyl(['matte', BRICK], 0.92, 1, 0.9, { p: [x, y + 0.45, z] }, 'y', 12).cyl(['matte', CAP], 1.02, 1.02, 0.12, { p: [x, y + 0.94, z] }, 'y', 12); basket(s, x, y + 1, z); } });
-  B.forEach(([x, y, z], i) => { st.root.solidCyl(1, 1, x, y, z); st.b.spawn('wall_beacon', [x, y + 1.03, z], { variant: 0 /* left out it is a coin toss, and the other one does not break */, state: { n: i + 1 } }); }); st.b.spawn('wall_cover', [35, 15.2, -71], { ry: 0.35 });
+  st.root.art((s) => { for (const [x, y, z] of B) { s.cyl(['matte', BRICK], 0.92, 1, 0.9, { p: [x, y + 0.45, z] }, 'y', 12).cyl(['matte', CAP], 1.02, 1.02, 0.12, { p: [x, y + 0.94, z] }, 'y', 12); } });
+  B.forEach(([x, y, z], i) => { st.root.solidCyl(1, 1, x, y, z); const wood: Prop[] = []; st.root.breaks({ name: 'Basket Case', mat: 'metal', hp: 100, value: 40, until: wood }, (f) => { f.art((s) => basket(s, x, y + 1, z)); f.solidCyl(0.62 /* behind the logs, so that nothing meant for them stops in it */, 1.1, x, y + 1.02, z, 'metal'); }); wood[0] = st.b.spawn('wall_beacon', [x, y + 1.03, z], { variant: 0 /* left out it is a coin toss, and the other one does not break */, state: { n: i + 1 } }); }); st.b.spawn('wall_cover', [35, 15.2, -71], { ry: 0.35 });
   // After the counting: nobody has to hit these to have wrecked the place.
   st.b.after(0, () => { for (let i = 0; i < 5; i++) st.b.spawn('wall_beacon', farTop(i), { variant: 1, scale: 1.6 + i * 0.25, state: { n: i + 4 } }); });
 }
-/** Lanterns on a cord from pole to pole. One name, one fuse, however many pieces. */
+/** Lanterns on a cord from pole to pole. One name, one fuse, however many pieces. A pole takes its cords with it, and a cord what hangs on it. */
 function lanterns(st: Stage, name: string, poles: readonly (readonly [number, number])[], per: readonly number[]) {
-  const top = (x: number, z: number): V3 => { let y = -Infinity; for (const [a, b] of [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]] as const) y = Math.max(y, walkway(x + a, z + b)); return [x, y + 4.05, z]; };
+  const top = (x: number, z: number): V3 => { let y = -Infinity; for (const [a, b] of [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]] as const) y = Math.max(y, walkway(x + a, z + b)); return [x, y + 4.05, z]; }, cords: Prop[] = [], end = (l: readonly (Prop | undefined)[], w: WorldApi) => l.forEach((q) => { if (q?.alive) w.after(0.05, () => { if (q.alive) w.destroy(q, { source: 'chain' }); }); });
   poles.forEach(([x, z], i) => {
-    const a = top(x, z); st.root.art((s) => s.box(TIMBER, 0.13, 5.2, 0.13, { p: [x, a[1] - 2.5, z] }).box(RED, 0.18, 0.22, 0.18, { p: [x, a[1] + 0.12, z] }).box(IRON, 0.3, 0.09, 0.3, { p: [x, a[1] - 2.9, z] })); const q = poles[i + 1], n = per[i] ?? 0; if (!q || !n) return;
-    const b = top(q[0], q[1]), at = (t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 1.3 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; st.root.art((s) => s.pipe(ROPE, [0, 0.2, 0.4, 0.6, 0.8, 1].map(at), 0.014, 10, 3), false);
-    for (let k = 0; k < n; k++) { const p = at((k + 0.75) / (n + 0.5)); st.b.spawn('wall_lantern', [p[0], p[1] - 0.84, p[2]], { variant: (i + k) % 3 === 1 ? 1 : 0, ry: k, state: { s: name } }); }
+    const a = top(x, z); st.root.breaks({ name: 'Pole Position', hp: 40, value: 15, bits: 3, also: (_p, _h, w) => end([cords[i - 1], cords[i]], w) }, (f) => f.art((s) => s.box(TIMBER, 0.13, 5.2, 0.13, { p: [x, a[1] - 2.5, z] }).box(RED, 0.18, 0.22, 0.18, { p: [x, a[1] + 0.12, z] }).box(IRON, 0.3, 0.09, 0.3, { p: [x, a[1] - 2.9, z] }))); const q = poles[i + 1], n = per[i] ?? 0; if (!q || !n) return;
+    const b = top(q[0], q[1]), at = (t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 1.3 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; const lit: Prop[] = []; cords[i] = st.root.breaks({ name: 'Loose Thread', mat: 'fabric', hp: 10, value: 2, shy: true, soft: true, until: lit, also: (_p, _h, w) => end(lit, w) }, (f) => { f.art((s) => s.pipe(ROPE, [0, 0.2, 0.4, 0.6, 0.8, 1].map(at), 0.014, 10, 3), false); st.collide('fabric', { k: 'ball', r: 0.03, p: at(0.5) }); });
+    for (let k = 0; k < n; k++) { const p = at((k + 0.75) / (n + 0.5)); lit.push(st.b.spawn('wall_lantern', [p[0], p[1] - 0.84, p[2]], { variant: (i + k) % 3 === 1 ? 1 : 0, ry: k, state: { s: name } })); }
   });
 }
 function stall(st: Stage, v: number, x: number, z: number, ry: number, stock: (f: ReturnType<Stage['at']>, y: number) => void) { const f = st.at(x, walkway(x, z), z, ry); f.put('wall_awning', 0, 0, 0, { v }); f.put('stall_counter', 0, 0, 0.32, { s: 0.85 }); stock(f, 0.768); }
@@ -47,9 +47,9 @@ function terrace(st: Stage) {
   on(st, 'atm', -4.4, 27, { ry: Math.PI }); on(st, 'vending_machine', -6, 26.95, { ry: Math.PI }); on(st, 'vending_machine', -7.2, 26.95, { ry: Math.PI, v: 1 }); on(st, 'city_bench', 3.4, 26.8, { ry: Math.PI }); on(st, 'city_bench', 5.8, 26.8, { ry: Math.PI }); on(st, 'trash_can', 1.8, 26.9); on(st, 'trash_can', -10.9, 13.9); on(st, 'cafe_table', -5.4, 19.2, { v: 1 }); on(st, 'cafe_table', 5.6, 18.2, { v: 2, ry: 0.5 });
   board(st, 'YOU ARE HERE.\nSO IS EVERYONE ELSE.', 4.7, 9.1, -0.25, 1.7, 0.7); board(st, 'NO REFUNDS BEYOND THIS POINT.\nNO REFUNDS BEFORE IT.', -4.9, 9, 0.3, 2, 0.62, WARN);
   // the name of the place, along the parapet where the hills leave room for it
-  st.root.art((s) => { s.box(TIMBER2, 6.6, 1.3, 0.1, { p: [7.9, 5.75, 8.2] }).box(RED, 6.8, 0.1, 0.16, { p: [7.9, 6.44, 8.2] }).box(RED, 6.8, 0.1, 0.16, { p: [7.9, 5.12, 8.2] }).sign('THE GREAT WALL', 6.4, 0.78, { bg: '#7c1f17', fg: '#ffd27a' }, { p: [7.9, 5.95, 8.26] }).sign('VISIBLE FROM SPACE*      *IT IS NOT', 6.4, 0.36, { bg: '#fff6e0', fg: '#7c1f17' }, { p: [7.9, 5.36, 8.26] }); });
+  st.root.breaks({ name: 'Not Visible From Space', hp: 140, value: 80, bits: 4 }, (f) => f.art((s) => { for (const x of [-1.65, 1.65]) s.box(TIMBER2, 3.3, 1.3, 0.1, { p: [7.9 + x, 5.75, 8.2] }); s.box(RED, 6.8, 0.1, 0.16, { p: [7.9, 6.44, 8.2] }).box(RED, 6.8, 0.1, 0.16, { p: [7.9, 5.12, 8.2] }).sign('THE GREAT WALL', 6.4, 0.78, { bg: '#7c1f17', fg: '#ffd27a' }, { p: [7.9, 5.95, 8.26] }).sign('VISIBLE FROM SPACE*      *IT IS NOT', 6.4, 0.36, { bg: '#fff6e0', fg: '#7c1f17' }, { p: [7.9, 5.36, 8.26] }); }));
   // bottom station
-  const [a] = LINE; st.root.art((s) => s.cyl(IRON, 0.16, 0.24, a[1] - 4, { p: [a[0], 4 + (a[1] - 4) / 2, a[2]] }, 'y', 10).box(['paint', '#f4b81f'], 0.7, 0.5, 0.7, { p: [a[0], 4.25, a[2]] }).cyl(['paint', '#f4b81f'], 0.5, 0.5, 0.12, { p: [a[0], a[1], a[2]] }, 'x', 14).box(TIMBER, 1.5, 0.5, 0.05, { p: [a[0], 7, a[2] + 0.22] }).sign('CABLE CAR\nTOP STATION ONLY', 1.44, 0.44, PLAIN, { p: [a[0], 7, a[2] + 0.25] })); st.root.solid(0.7, 0.5, 0.7, a[0], 4, a[2], 'metal').solidCyl(0.22, a[1] - 4, a[0], 4, a[2], 'metal');
+  const [a] = LINE; st.root.art((s) => s.cyl(IRON, 0.16, 0.24, a[1] - 4, { p: [a[0], 4 + (a[1] - 4) / 2, a[2]] }, 'y', 10).box(['paint', '#f4b81f'], 0.7, 0.5, 0.7, { p: [a[0], 4.25, a[2]] }).cyl(['paint', '#f4b81f'], 0.5, 0.5, 0.12, { p: [a[0], a[1], a[2]] }, 'x', 14)); st.root.breaks({ name: 'Mind the Gap', hp: 30, value: 20 }, (f) => f.art((s) => s.box(TIMBER, 1.5, 0.5, 0.05, { p: [a[0], 7, a[2] + 0.22] }).sign('CABLE CAR\nTOP STATION ONLY', 1.44, 0.44, PLAIN, { p: [a[0], 7, a[2] + 0.25] }))); st.root.solid(0.7, 0.5, 0.7, a[0], 4, a[2], 'metal').solidCyl(0.22, a[1] - 4, a[0], 4, a[2], 'metal');
 }
 /** Behind him: where the money is. */
 function shop(st: Stage) {
@@ -82,7 +82,7 @@ function platform(st: Stage) {
 }
 function runC(st: Stage) {
   lanterns(st, 'c', [[31.88, -31], [39.12, -36.2], [31.88, -41.4], [39.12, -46.6], [31.88, -51.8], [39.12, -56.6]], [3, 2, 2, 2, 3]); on(st, 'wall_kites', 37.6, -40, { ry: -HALF }); on(st, 'wall_scope', 33.3, -34, { ry: Math.PI * 1.35 }); on(st, 'wall_scope', 33.3, -48, { ry: Math.PI * 1.35 }); on(st, 'city_bench', 37.9, -50, { ry: -HALF }); on(st, 'trash_can', 37.9, -51.6); on(st, 'wall_chunks', 37.6, -33, { ry: -HALF });
-  board(st, 'NEARLY THERE.', 33.1, -44, 0.6, 1.1, 0.4, PAPER); board(st, 'THIS SIGN IS LOAD-BEARING.', 33.1, -55, 0.6, 1.3, 0.4, PAPER);
+  board(st, 'NEARLY THERE.', 33.1, -44, 0.6, 1.1, 0.4, PAPER); board(st, 'THIS SIGN IS LOAD-BEARING.', 33.1, -55, 0.6, 1.3, 0.4, PAPER, 1, 'Load-Bearing Sign');
 }
 function top(st: Stage) {
   on(st, 'wall_wheel', 28.6, -61, { ry: 0.12 }); on(st, 'wall_kites', 42.3, -61.6, { ry: -0.9 }); on(st, 'firework_crate', 39.6, -59.8, { ry: 0.2 }); on(st, 'firework_box', 29.6, -74, { v: 2 }); on(st, 'firework_box', 27.6, -72, { v: 3 });

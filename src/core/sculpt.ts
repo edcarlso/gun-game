@@ -31,7 +31,12 @@ function apply(geo: THREE.BufferGeometry, t?: Xf) {
 export class Sculpt {
   private parts = new Map<MatId, THREE.BufferGeometry[]>();
   private extras: THREE.Object3D[] = [];
+  private tag = '';
   constructor(public name = '') {}
+  /** Whatever follows is one piece when the thing it belongs to breaks (Frame.breaks in levels/kit.ts). '' = let it decide. */
+  bit(name: string) { this.tag = name; return this; }
+  /** Shape by shape instead of merged, in the order build() has them, for things that come apart. */
+  loose() { const l = [...this.parts].flatMap(([id, g]) => g.map((geo) => ({ id, geo }))), extras = this.extras; this.parts.clear(); this.extras = []; return { shapes: l, extras }; }
 
   /** Add any geometry. The geometry is consumed. */
   geo(surf: Surf, g: THREE.BufferGeometry, t?: Xf): this {
@@ -52,6 +57,7 @@ export class Sculpt {
     _c.set(surf[1] as THREE.ColorRepresentation);
     for (let i = 0; i < n; i++) { col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (this.tag) geo.userData.bit = this.tag;
     let list = this.parts.get(surf[0]); if (!list) this.parts.set(surf[0], (list = []));
     list.push(geo);
     return this;

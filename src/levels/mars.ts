@@ -3,9 +3,10 @@ import type { LevelBuilder, LevelDef, Prop } from '../core/types';
 import type { PropId } from '../core/catalog';
 import type { Surf } from '../core/sculpt';
 import type { World } from '../game/world';
+import type { Thing } from '../props/extra';
 import { deg, speckle, Stage, type Frame } from './kit';
 import { mesa } from './scenery';
-import { arch, boulder, crater, devils, dunes, moons, mothership, pebbles, type Devils, type Ship } from './mars-land';
+import { arch, boulder, crater, devils, dunes, hose, moons, mothership, pebbles, type Devils, type Ship } from './mars-land';
 import { MARS } from '../props/mars';
 import { DOORS, SIDE, WALL } from '../props/mars-glass';
 import { BELT } from '../props/mars-alien';
@@ -15,6 +16,8 @@ import { pace } from '../props/venues/refinery-kit';
 /** A third of the usual. Loose things only: you brought heavy boots. */
 const GRAVITY = -3.7, HAZE = 0xe2a56e, LINE = -21.5, FROM = -13.6, FORGE = 13.2;
 const CONC: Surf = ['matte', '#b9a08c'], YEL: Surf = ['paint', '#ffc21a'], LAMP: Surf = ['glow', '#ffe0a0'], CABLE: Surf = ['rubber', '#2c2346'], PIPE: Surf = ['matte', '#d9cfc0'];
+/** Goes across the floor, so nobody is pointed at it. */
+const LEAD: Thing = { name: 'Loose Connection', mat: 'rubber', hp: 20, value: 12, bits: 7, soft: true, shy: true, throws: { '': { out: 0.6, up: 1.3, mass: 3, sound: 'thud' } /* a bin or two stand on it */ }, bursts: [['sparks', 24]] };
 const id = (s: string) => s as PropId;
 /** Eight-sided glass house with potatoes in it. */
 function greenhouse(f: Frame) {
@@ -42,18 +45,19 @@ export const mars: LevelDef = {
     { const q = st.at(-2.6, 0, 9.6, deg(12)); q.stack('supply_crate', 3, 0, 0, 0, { vs: [0, 1, 2, 1, 0, 0], spread: 1.03 }); q.put('oxygen_tank', -2.3, 0, 0.1); q.put('oxygen_tank', -2.95, 0, 0.2); }
 
     // ── the last bus ──
-    const pad = st.at(3.4, 0, -2.6, deg(-14)); pad.art((s) => { s.cyl(CONC, 4.7, 5, 0.06, { p: [0, 0.03, 0] }, 'y', 20); s.tube(YEL, 4.2, 3.95, 0.07, { p: [0, 0.032, 0] }, 'y', 28); for (const r of [0, Math.PI / 2]) s.box(YEL, 0.3, 0.072, 5, { p: [0, 0.03, 0], r: [0, r + 0.785, 0] }); for (let i = 0; i < 10; i++) { const a = i * 0.628; s.box(LAMP, 0.16, 0.1, 0.16, { p: [Math.sin(a) * 4.75, 0.06, Math.cos(a) * 4.75] }); } }, false); pad.put('lander', 0, 0.065, 0);
+    const pad = st.at(3.4, 0, -2.6, deg(-14)); pad.art((s) => { s.cyl(CONC, 4.7, 5, 0.06, { p: [0, 0.03, 0] }, 'y', 20); s.tube(YEL, 4.2, 3.95, 0.07, { p: [0, 0.032, 0] }, 'y', 28); for (const r of [0, Math.PI / 2]) s.box(YEL, 0.3, 0.072, 5, { p: [0, 0.03, 0], r: [0, r + 0.785, 0] }); }, false); for (let i = 0; i < 10; i++) { const a = i * 0.628; pad.breaks({ name: 'Landing Lightly', mat: 'glass', hp: 10, value: 8, soft: true, throws: { bulb: { shards: 10 } }, bursts: [['sparks', 10]] }, (f) => f.art((s) => s.bit('bulb').box(LAMP, 0.16, 0.1, 0.16, { p: [Math.sin(a) * 4.75, 0.06, Math.cos(a) * 4.75] }), false)); } pad.put('lander', 0, 0.065, 0);
     for (const [x, z] of [[5.7, 1.5], [6.35, 1.1], [5.8, 0.75]] as const) pad.put('mars_barrel', x, 0, z); pad.put('mars_barrel', -5.6, 0, -1.2); pad.put('mars_barrel', -5.9, 0, -0.5); pad.at(-5.8, 0, 2.4, 0.3).stack('supply_crate', 2, 0, 0, 0, { vs: [0, 2, 1], spread: 1.04 });
 
     // ── the colony ──
     greenhouse(st.at(-12.4, 0, 6.2, deg(62))); f.put('habitat_dome', -22.6, 0, 12.6, { v: 0, ry: deg(112) }); f.put('habitat_dome', -24.2, 0, 1.6, { v: 1, ry: deg(84) }); f.put('habitat_dome', -20.8, 0, -8.6, { v: 2, ry: deg(48) });
-    f.art((s) => { s.pipe(PIPE, [[-23.6, 0.24, 9.4], [-24.6, 0.3, 7], [-24.4, 0.24, 4.7]], 0.24, 10, 7); s.pipe(PIPE, [[-23.7, 0.24, -1.4], [-23.4, 0.3, -3.6], [-22.4, 0.24, -5.8]], 0.24, 10, 7); }); f.solid(0.5, 0.5, 4.6, -24.4, 0, 7).solid(0.5, 0.5, 4.4, -23.2, 0, -3.6, 'metal', 0.3);
+    const DUCT: Thing = { name: 'Shared Plumbing', mat: 'metal', hp: 110, value: 60, bits: 5, sound: 'gong_tin', bursts: [['steam', 24]] };
+    f.breaks(DUCT, (f) => hose(f, PIPE, [[-23.6, 0.24, 9.4], [-24.6, 0.3, 7], [-24.4, 0.24, 4.7]], 0.24, 10, 7, 5).solid(0.5, 0.5, 4.6, -24.4, 0, 7)); f.breaks(DUCT, (f) => hose(f, PIPE, [[-23.7, 0.24, -1.4], [-23.4, 0.3, -3.6], [-22.4, 0.24, -5.8]], 0.24, 10, 7, 5).solid(0.5, 0.5, 4.4, -23.2, 0, -3.6, 'metal', 0.3));
     { const q = st.at(-17.4, 0, -1.6, deg(70)); for (let i = 0; i < 5; i++) q.put('oxygen_tank', -1.3 + i * 0.6, 0, 0); q.put('supply_crate', 2.2, 0, 0.1, { v: 1 }); }
     f.put('space_toilet', -16.4, 0, 15.6, { ry: deg(150) }); f.put(id('mars_sign'), -14.2, 0, 17.4, { v: 6, ry: deg(150) }); f.put('antenna_dish', -26, 0, 20.4, { ry: deg(130) }); f.put('antenna_dish', -26.2, 0, -15.6, { ry: deg(60) }); for (const [x, z] of [[-18.2, 19.4], [-19.8, 20.2], [-16.6, 20.6]] as const) f.put('potato_planter', x, 0, z, { ry: deg(20) });
     f.put('mars_rover', -10.4, 0, -4, { ry: deg(150) }); f.put('mars_rover', 17.6, 0, 19.4, { ry: deg(200) }); f.put('mars_rover', 20, 0, 21.2, { ry: deg(205) }); f.put(id('mars_sign'), 21.4, 0, 18, { v: 7, ry: deg(-130) });
 
     // ── free electricity ──
-    for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) f.put('solar_panel', 14 + k * 3.8, 0, 12.2 - i * 3.2, { ry: deg(-74) }); f.put(id('mars_sign'), 11.4, 0, 4.4, { v: 4, ry: deg(-60) }); f.art((s) => { for (let k = 0; k < 3; k++) s.pipe(CABLE, [[14 + k * 3.8, 0.04, 13], [14.3 + k * 3.8, 0.04, 6], [14 + k * 3.8, 0.04, 1.2], [11, 0.04, -0.4]], 0.05, 14, 5); }, false);
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) f.put('solar_panel', 14 + k * 3.8, 0, 12.2 - i * 3.2, { ry: deg(-74) }); f.put(id('mars_sign'), 11.4, 0, 4.4, { v: 4, ry: deg(-60) }); for (let k = 0; k < 3; k++) f.breaks(LEAD, (f) => hose(f, CABLE, [[14 + k * 3.8, 0.04, 13], [14.3 + k * 3.8, 0.04, 6], [14 + k * 3.8, 0.04, 1.2], [11, 0.04, -0.4]], 0.05, 14, 5, 7, true));
     { const q = st.at(26, 0, 1.6, deg(-80)); q.stack('supply_crate', 3, 0, 0, 0, { vs: [1, 0, 2, 0, 1, 2], spread: 1.03 }); q.put('mars_barrel', -2.4, 0, 0); q.put('mars_barrel', -3.1, 0, 0.2); q.put('mars_barrel', 2.3, 0, 0.1); } f.put('antenna_dish', 26, 0, -5.4, { ry: deg(-100) });
 
     // ── golf ──
@@ -65,7 +69,7 @@ export const mars: LevelDef = {
     for (let i = 0; i < 6; i++) f.put(id('xeno_vat'), -11 + i * 3.7, 0, -26.8); for (const [x, z] of [[-18.4, -24], [19, -25], [-6.6, -14.4], [7.4, -14.6], [20, -14.6], [-19.6, -17.6]] as const) f.put(id('xeno_pylon'), x, 0, z, { ry: x });
     for (const [x, z, r] of [[-1.2, -17.4, 0.2], [2.9, -17.2, -0.3], [10.4, -15.8, 0.5], [-10.6, -18.6, -0.2], [16.6, -17, 0.9], [18.2, -21.4, 1.5]] as const) f.put(id('xeno_bin'), x, 0, z, { ry: r });
     f.put(id('mars_sign'), -3.4, 0, -13, { v: 3, ry: deg(6) }); f.put(id('mars_sign'), 14.6, 0, -13.6, { v: 5, ry: deg(-18) }); f.put(id('mars_sign'), -17.2, 0, -12.2, { v: 2, ry: deg(20) });
-    f.art((s) => { for (const [a, m, c] of [[[-18.4, -24], [-16.6, -23.4], [-14.8, -22.6]], [[19, -25], [17.6, -24.2], [15.6, -22.8]], [[7.4, -14.6], [8.6, -17], [11.2, -19.6]], [[-6.6, -14.4], [-9.4, -17.2], [-12.4, -20]], [[20, -14.6], [18, -17.4], [15.4, -20.2]]] as const) s.pipe(CABLE, [[a[0], 0.08, a[1]], [m[0], 0.1, m[1]], [c[0], 0.08, c[1]]], 0.11, 12, 6); }, false);
+    for (const [a, m, c] of [[[-18.4, -24], [-16.6, -23.4], [-14.8, -22.6]], [[19, -25], [17.6, -24.2], [15.6, -22.8]], [[7.4, -14.6], [8.6, -17], [11.2, -19.6]], [[-6.6, -14.4], [-9.4, -17.2], [-12.4, -20]], [[20, -14.6], [18, -17.4], [15.4, -20.2]]] as const) f.breaks(LEAD, (f) => hose(f, CABLE, [[a[0], 0.08, a[1]], [m[0], 0.1, m[1]], [c[0], 0.08, c[1]]], 0.11, 12, 6, 6, true));
 
     // ── minerals ──
     for (const [x, z, v, k] of [[-27, -24, 0, 2.2], [-24.8, -26.4, 0, 1.5], [26.6, -21.4, 0, 2.1], [25.2, -24, 2, 1.4], [27, -11, 1, 1.4], [-8.4, 12.6, 1, 1.1], [23.6, 26, 1, 1.8], [26.2, 24.4, 2, 1.2], [-3, -8.4, 0, 1.2], [12.4, -8.2, 2, 1.4], [-27.2, 25.6, 2, 1.7], [13.6, -9.6, 0, 1]] as const) f.put('crystal_cluster', x, 0, z, { v, s: k, ry: x });

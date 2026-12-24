@@ -40,7 +40,7 @@ export const INVASION: InvasionDef = {
     follow(b, HERE); const s = new Site(b, 15); // On the far towers, like gulls on posts.
     for (const [i, r, tilt] of [[1, 8.5, [0.06, 0, 0.05]], [2, 9.5, [0.05, 0, -0.08]]] as const) { const [x, y, z] = farTop(i); s.saucer([x, y + r * 0.5 + 3, z], r, { tilt: [...tilt], spin: 0.12 }); }
     s.saucer([19.5, 27, -73], 5.6, { tilt: [0.16, 0, -0.2], spin: 0.3 }); s.cable([[28.6, 18.9, -61], [27.2, 21.4, -63.4], [24, 22, -67], [21.4, 24.6, -71], [20, 26.4, -72.6]], 0.09);
-    s.relic('bot_pod', [12.4, 21.5, -108], [0.5, 0.4, 1.1], 3.6).relic('bot_pod', [10.4, 3.85, 25.8], [0.2, 2.2, 0.24]).cable([[10.2, 5, 25.6], [9, 4.1, 26.6], [7.6, 4.08, 26.4], [7, 4.6, 27.2]], 0.05);
+    s.relic('bot_pod', [12.4, 21.5, -108], [0.5, 0.4, 1.1], 3.6).breaks({ name: 'Return to Sender', mat: 'metal', hp: 130, value: 60, bursts: [['sparks', 24]] }, (s) => s.relic('bot_pod', [10.4, 3.85, 25.8], [0.2, 2.2, 0.24]).solid({ k: 'cyl', r: 0.9, h: 2, p: [10.6, 5, 25.6] })).cable([[10.2, 5, 25.6], [9, 4.1, 26.6], [7.6, 4.08, 26.4], [7, 4.6, 27.2]], 0.05);
     s.sign('HUMANS: FULL PRICE\nEVERYONE ELSE: ALSO', 1.7, 0.5, [-6.95, 5.75, 12.5], 0.35).sign('EXIT THROUGH THE SHOP. THERE IS NO SHOP.', 4.6, 0.5, [0, 6.1, 27.44], Math.PI); s.done();
   },
 };
