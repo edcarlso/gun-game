@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { LevelBuilder } from '../core/types';
+import type { LevelBuilder, V3 } from '../core/types';
+import type { Surf } from '../core/sculpt';
 import { damp, lerp, makeRng, rand, smooth, TAU } from '../core/math';
 import { beamMat, blob, fade, type Frame, type Stage } from './kit';
 
@@ -22,6 +23,13 @@ export function dunes(st: Stage, half: number) {
 }
 export function boulder(f: Frame, r: number, h: number) { f.geo('matte', blob(f.st.rng, r, DUST[0], DUST[3], [0, h * 0.4, 0], (h / r) * 0.62, 1, 0.2)); f.solidCyl(r * 0.84, h * 0.86, 0, 0, 0, 'concrete'); }
 export const pebbles = (st: Stage, n: number, keep: (x: number, z: number) => boolean) => { for (let i = 0; i < n; i++) { const x = st.r(-29, 29), z = st.r(-29, 29); if (keep(x, z)) st.root.geo('matte', blob(st.rng, st.r(0.08, 0.26), DUST[0], DUST[2], [x, 0.03, z], 0.6, 0, 0.25), false); } };
+/** Sculpt.pipe in `n` lengths that look like one. Lying about (`flat`) it is hit along its own way, not anywhere in the box round it. */
+export function hose(f: Frame, c: Surf, pts: V3[], r: number, seg: number, radial: number, n: number, flat = false) {
+  const way = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...(p as [number, number, number])))), all = new THREE.TubeGeometry(way, seg, r, radial), idx = all.index!;
+  for (let k = 0; k < n; k++) { const a = Math.round((k * seg) / n), b = Math.round(((k + 1) * seg) / n), g = all.clone(); g.setIndex([...idx.array.slice(a * radial * 6, b * radial * 6)]); f.art((s) => s.geo(c, g.toNonIndexed()), !flat); }
+  if (flat) for (let k = 0; k < seg; k++) { const a = way.getPointAt(k / seg), b = way.getPointAt((k + 1) / seg), d = Math.hypot(b.x - a.x, b.z - a.z), m = a.clone().add(b).multiplyScalar(0.5); f.st.collide('rubber', { k: 'box', half: [r, r, d / 2], p: f.w(m.x, m.y, m.z), ry: f.ry + Math.atan2(b.x - a.x, b.z - a.z) }); }
+  return f;
+}
 /** Natural arch along x. Legs stand `span` apart, clear height `h`: tall enough for a boss. */
 export function arch(f: Frame, span: number, h: number, thick = 1.5, solid = true) {
   const { st } = f, N = 14, S = 7, t = new Tris(), P: number[][][] = [];

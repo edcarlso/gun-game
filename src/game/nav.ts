@@ -4,7 +4,7 @@ import { rand } from '../core/math';
 import type { PropImpl } from './world';
 
 /** Cell size, small robot clearance, wide (boss) clearance, step a robot climbs, head height, highest thing that can be a floor where the level does not say (LevelDef.climb). */
-const S = 0.5, NEAR = 0.34, WIDE = 0.95, STEP = 0.55, HEAD = 1.7, TOP = 2.2, FAR = 65535;
+const S = 0.5, NEAR = 0.34, WIDE = 0.95, STEP = 0.55, HEAD = 1.7, TOP = 2.2, FAR = 65535, /** Scenery that breaks is no step: they go round a stump. */ LOW = 0.25;
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Vector3(), _h = new THREE.Vector3(), _u = new THREE.Vector3(), _l = new THREE.Vector3(), I = new THREE.Quaternion(), O = new THREE.Vector3();
 /** Metres up per metre of x and of z, and how high the floor is at the point that was asked about. */
 export interface Slope { x: number; z: number; y: number }
@@ -79,7 +79,7 @@ export class Nav {
   }
   add(p: PropImpl) {
     if (!isHeavy(p) && !p.def.bot?.still) return; const cells: number[] = [], seen = new Set<number>();
-    for (const c of p.solids) this.raster(c, p.pos, p.quat, p.scale, 0.3, (i, y0, y1) => { const f = this.floor[i]!; if (y1 > f + STEP && y0 < f + HEAD && !seen.has(i)) { seen.add(i); cells.push(i); if (this.heavy[i]! < 255) this.heavy[i]!++; } });
+    for (const c of p.solids) this.raster(c, p.pos, p.quat, p.scale, 0.3, (i, y0, y1) => { const f = this.floor[i]!; if (y1 > f + (p.def.extra ? LOW : STEP) && y0 < f + HEAD && !seen.has(i)) { seen.add(i); cells.push(i); if (this.heavy[i]! < 255) this.heavy[i]!++; } });
     this.marks.set(p, { cells, x: p.pos.x, y: p.pos.y, z: p.pos.z }); if (cells.length) this.dirty = true;
   }
   drop(p: PropImpl) { const m = this.marks.get(p); if (!m) return; for (const i of m.cells) if (this.heavy[i]!) this.heavy[i]!--; this.marks.delete(p); this.dirty = true; }

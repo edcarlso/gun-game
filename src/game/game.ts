@@ -7,7 +7,7 @@ import { freshSave, loadSave, outdated, writeSave } from '../core/save';
 import { credit } from '../core/board';
 import { actOf, AKIMBO, costOf, forSale, isOpen, openInvasion, openLevels, openOutbreak, ownedOf, recordOf, sectionOf, shortfall, starsToBeat, type Need } from '../core/shop';
 import { ATTACHMENT_IDS, clockOf, INVASION_PAY, isFungus, LEVEL_IDS, LEVEL_PAY, OUTBREAK_PAY, PRICES, rankAt, RANKS, RUNG, WEAPON_IDS, type Act, type LevelId, type News, type PropId, type WeaponId } from '../core/catalog';
-import type { AudioApi, BuiltGun, Checkpoint, FightHud, FxApi, GameApi, GameMode, GameState, GunBuild, GunNode, GunsmithApi, HitInfo, HudState, InputAction, InvasionDef, LevelDef, MedalKey, MedalLine, PartZone, Quality, Results, SaveData, StanceId, UiApi, ViewModelApi } from '../core/types';
+import type { AudioApi, BuiltGun, Checkpoint, FightHud, FxApi, GameApi, GameMode, GameState, GunBuild, GunNode, GunsmithApi, HitInfo, HudState, InputAction, InvasionDef, LevelDef, MedalKey, MedalLine, PartZone, PropDef, Quality, Results, SaveData, StanceId, UiApi, ViewModelApi } from '../core/types';
 import { heft } from '../core/heft';
 import { altOf } from '../core/jet';
 import { clamp, damp } from '../core/math';
@@ -65,6 +65,7 @@ const GUN_CACHE = 8;
 const STOCK_TREES: Partial<Record<string, GunNode>> = { launcher_underbarrel: { part: 'rifle_ar', kids: { under: { part: 'launcher_underbarrel' } } },
   sniper_bolt: { part: 'sniper_bolt', kids: { top: { part: 'scope_sniper' } } }, sniper_50: { part: 'sniper_50', kids: { top: { part: 'scope_huge' } } } };
 /** Degrees a bauble has to be nearer to the crosshair than something that counts before the thumb is helped towards it, and how big one ball counts as. */ const GLITTER = 2, BALL = 1.5;
+/** Is there anything in it for him? What the crosshair, the thumb and auto-fire go by. */ const worth = (d: PropDef) => d.counts !== false || (d.value > 0 && (!!d.festive || (!!d.extra && !d.shy && !d.armor)));
 const _f = new THREE.Vector3(), _t = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
 /** One speck of every shared surface, loose and instanced. Compiled with each scene so nothing that appears later (wreckage, casings, the next gun) stalls a frame. */
 function probes() {
@@ -350,8 +351,8 @@ export class Game implements GameApi {
   private assist(maxDeg: number): { d: THREE.Vector3; a: number; far: number; p: PropImpl } | null {
     const w = this.world!, cam = this.engine.camera, f = cam.getWorldDirection(_f), top: { p: PropImpl; a: number }[] = [];
     for (const p of w.props.values()) {
-      if (!p.alive || (p.def.counts === false && !(p.def.festive && p.def.value > 0)) || (p.paid && w.time - (p.state.hit ?? 0) > WINDOW)) continue; /* what has been paid for only while it is being played */ if (!this.focus(p, cam.position, f, _t)) continue; _t.sub(cam.position); const dist = _t.length(); if (dist > 60 || dist < 0.05) continue;
-      const a = Math.acos(clamp(f.dot(_t) / dist, -1, 1)) * 57.3 - (p.def.aim ? BALL : Math.min(3, (p.size.length() * 14) / dist)) - (p.bot && !(p.bot.d.still && p.state.open) ? 2.5 : 0) + (p.def.festive ? GLITTER : 0); if (a >= maxDeg) continue; // robots before crockery and empty pods, and what counts before what merely glitters
+      if (!p.alive || !worth(p.def) || (p.paid && w.time - (p.state.hit ?? 0) > WINDOW)) continue; /* what has been paid for only while it is being played */ if (!this.focus(p, cam.position, f, _t)) continue; _t.sub(cam.position); const dist = _t.length(); if (dist > 60 || dist < 0.05) continue;
+      const a = Math.acos(clamp(f.dot(_t) / dist, -1, 1)) * 57.3 - (p.def.aim ? BALL : Math.min(3, (p.size.length() * 14) / dist)) - (p.bot && !(p.bot.d.still && p.state.open) ? 2.5 : 0) + (p.def.festive || p.def.extra ? GLITTER : 0); if (a >= maxDeg) continue; // robots before crockery and empty pods, and what counts before what merely glitters
       let k = top.length; while (k > 0 && top[k - 1]!.a > a) k--; if (k < 3) { top.splice(k, 0, { p, a }); top.length = Math.min(3, top.length); }
     }
     for (const c of top) { const d = this.focus(c.p, cam.position, f, new THREE.Vector3())!.sub(cam.position).normalize(), h = w.raycast(cam.position, d, 60); if (h?.surf.kind === 'prop' && h.surf.prop === c.p) return { d, a: c.a, far: h.dist, p: c.p }; }
@@ -384,7 +385,7 @@ export class Game implements GameApi {
     }
     const g = this.right!, opt = g.optics[0]; const aiming = i.aim && !this.gunner.reloading, want = aiming ? (this.vm.peek ? Math.max(1.6, opt?.zoom ?? 1) : opt?.zoom ?? 1) : 1; this.zoom = damp(this.zoom, want, 16 / this.load.aim, real); e.zoom = this.zoom; e.applyFov();
     p.pace = this.load.pace; this.gunner.heft = 1 + (this.load.kick - 1) * (i.touch ? THUMB : 1); p.update(dt, i, this.vm.aim01, e.camera, s.shake); w.playerPos.copy(p.pos); w.playerYaw = p.yaw; w.playerEye.copy(p.eye); w.playerVel.copy(p.vel); e.follow(p.pos, p.yaw); const cd = e.camera.getWorldDirection(_w); this.audio.setListener(p.eye, cd);
-    const cr = w.raycast(p.eye, cd, 80), onT = cr?.surf.kind === 'prop' && (cr.surf.prop.def.counts !== false || !!cr.surf.prop.bot || (!!cr.surf.prop.def.festive && cr.surf.prop.def.value > 0)); this.onTarget = onT; this.gunner.magnet = near && near.a < 2.2 && (!onT || (near.p.def.aim && cr!.surf.kind === 'prop' && cr!.surf.prop === near.p)) /* on the tree is not on the ball */ ? near.d : null;
+    const cr = w.raycast(p.eye, cd, 80), onT = cr?.surf.kind === 'prop' && (!!cr.surf.prop.bot || worth(cr.surf.prop.def)); this.onTarget = onT; this.gunner.magnet = near && near.a < 2.2 && (!onT || (cr!.surf.kind === 'prop' && cr!.surf.prop.def.extra && !near.p.def.extra) /* the bottle, not the hay behind it */ || (near.p.def.aim && cr!.surf.kind === 'prop' && cr!.surf.prop === near.p)) /* on the tree is not on the ball */ ? near.d : null;
     const wet = altOf(g.weapons.map((mw) => mw.def)) === 'wet', short = g.weapons[0]!.stats.projectile === 'flame' && (onT ? cr!.dist : near?.far ?? 0) > SQUIRT, auto = i.touch && s.autoFire && !this.died && !(wet && i.alt) /* he is laying it out, not lighting it */ && !short && (onT || !!this.gunner.magnet), fire = i.fire || auto;
     this.vm.update({ dt, time: this.time, aim: aiming, sprint: i.sprint && i.moveY > 0.3 && !fire, grounded: p.grounded, firing: fire, speed01: p.speed01, lookDX: lx, lookDY: ly, velY: p.vel.y, aspect: e.w / e.h }); e.vmScene.updateMatrixWorld();
     { const b = this.gunner.beats, f = this.fight; b.rule = !f ? 'all' : f.phase === 'fight' ? 'foes' : 'off'; b.auto = auto && !i.fire; }

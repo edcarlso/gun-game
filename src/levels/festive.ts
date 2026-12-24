@@ -43,7 +43,7 @@ export class Festoon {
       for (const p of this.hung) {
         const s = p.scale, on = new Set<Prop>(); if (p.def.id === 'xmas_wreath') { const h = w.raycast(q.set(0, 0.44 * s, 0.2 * s).applyQuaternion(p.quat).add(p.pos), d.set(0, 0, -1).applyQuaternion(p.quat), 0.4 * s, skip); if (h?.surf.kind === 'prop') on.add(h.surf.prop); }
         // The end of a string: whatever is closest to it, and scenery first. A bottle that stands on the fence does not hold the fence's lights.
-        else for (const k of [-1, 1]) { q.set(k * [1.5, 2.5, 0.8][p.variant]! * s, [0.42, 0.6, 0.24][p.variant]! * s, 0).applyQuaternion(p.quat).add(p.pos); let near = 0.35, who: Prop | null = null, fixed = false; for (let i = 0; i < 26 && !fixed; i++) { const y = 1 - (i / 25) * 2, r = Math.sqrt(Math.max(0, 1 - y * y)), h = w.raycast(q, d.set(Math.cos(i * 2.4) * r, y, Math.sin(i * 2.4) * r), 0.35, skip); if (h?.surf.kind === 'prop') { if (h.dist < near) { near = h.dist; who = h.surf.prop; } } else if (h) fixed = true; } if (who && !fixed) on.add(who); }
+        else for (const k of [-1, 1]) { q.set(k * [1.5, 2.5, 0.8][p.variant]! * s, [0.42, 0.6, 0.24][p.variant]! * s, 0).applyQuaternion(p.quat).add(p.pos); let near = 0.35, who: Prop | null = null, fixed = false; for (let i = 0; i < 26 && !fixed; i++) { const y = 1 - (i / 25) * 2, r = Math.sqrt(Math.max(0, 1 - y * y)), h = w.raycast(q, d.set(Math.cos(i * 2.4) * r, y, Math.sin(i * 2.4) * r), 0.35, skip); if (h?.surf.kind === 'prop') { if (h.surf.prop.def.extra) { who = h.surf.prop; break; } if (h.dist < near) { near = h.dist; who = h.surf.prop; } } else if (h) fixed = true; } if (who && !fixed) on.add(who); }
         for (const o of on) out.push({ p, on: o, at: o.pos.clone() });
       } return out;
     };

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { BotId } from '../core/catalog';
 import type { Arrival, InvasionDef, LevelBuilder, WaveGroup } from '../core/types';
-import { Site } from './invasion-kit';
+import { APART, Site, STICK } from './invasion-kit';
 import { at, byHand, g as fun, wave, type Growth } from './outbreak-kit';
 import { mayanRuins } from './mayanRuins';
 
@@ -29,9 +29,9 @@ export const INVASION: InvasionDef = {
   onWave(n, b) { if (n === 3) b.skyTo({ horizon: 0xe8703c, sunColor: 0xffa468, fog: { color: 0xa8604a, near: 55, far: 240 } }, 6); },
   onWin(b) { leave?.(); const { top, horizon, sunColor, sunIntensity, ambient, ambientIntensity, fog } = mayanRuins.sky; b.skyTo({ top, horizon, sunColor, sunIntensity, ambient, ambientIntensity, fog }, 4); },
   extras(b) {
-    ship(b); const s = new Site(b, 13); s.wreck(-25.4, -24, 2.3, 0.9); s.relic('bot_pod', [7.9, -0.25, 2.2], [0.2, 0.8, -0.24]);
-    s.cable([[17.9, 0.7, -12.4], [18.2, 0.08, -10.6], [17.4, 0.08, -4], [18.6, 0.08, 2], [18.4, 0.1, 5.4], [19.4, 3, 7], [20.2, 8.8, 9]], 0.07).ring(20.5, 9.4, 2.7);
-    s.post('PLEASE DO NOT CLIMB\nWE HAVE WINGS', 1.8, 0.56, -4.6, 1.9, 0.3, { bg: '#1f8a4a', fg: '#fff', border: '#fff' }).saucer([-44, 34, -74], 9, { tilt: [0.14, 0, 0.12] }); s.saucer([30, 40, -92], 10, { tilt: [0.12, 0, -0.14] }); s.done();
+    ship(b); const s = new Site(b, 13); s.wreck(-25.4, -24, 2.3, 0.9, { ...APART, name: 'Write-Off', mat: 'metal', hp: 300, value: 100, mass: 900, sound: 'gong_tin', pitch: 0.7, bursts: [['sparks', 30]] }); s.breaks({ ...APART, name: 'Return to Sender', mat: 'metal', hp: 130, value: 50, bursts: [['sparks', 24]] }, (s) => s.relic('bot_pod', [7.9, -0.25, 2.2], [0.2, 0.8, -0.24]));
+    s.lead([[17.9, 0.7, -12.4], [18.2, 0.08, -10.6], [17.4, 0.08, -4], [18.6, 0.08, 2], [18.4, 0.1, 5.4], [19.4, 3, 7], [20.2, 8.8, 9]], 0.07).ring(20.5, 9.4, 2.7);
+    s.post('PLEASE DO NOT CLIMB\nWE HAVE WINGS', 1.8, 0.56, -4.6, 1.9, 0.3, { bg: '#1f8a4a', fg: '#fff', border: '#fff' }, STICK).saucer([-44, 34, -74], 9, { tilt: [0.14, 0, 0.12] }); s.saucer([30, 40, -92], 10, { tilt: [0.12, 0, -0.14] }); s.done();
   },
 };
 

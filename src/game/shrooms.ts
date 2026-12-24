@@ -54,17 +54,32 @@ export class Shrooms {
 
   /** They are up: from now on they can be hit. `x`, `y`, `z`: where the thing they were drawn in stands. */
   plant(list: readonly Shroom[], x = 0, y = 0, z = 0) {
-    for (const s of list) {
+    this.felt = null; for (const s of list) {
       s.on = true; s.x += x; s.z += z; s.lo += y; s.hi += y; s.root += y; if (s.cap) { s.cap.x += x; s.cap.y += y; s.cap.z += z; } this.all.push(s); if (s.stem) this.w.soften(s.stem);
       const i0 = Math.floor((s.x - s.r - this.x0) / CELL), i1 = Math.floor((s.x + s.r - this.x0) / CELL), j0 = Math.floor((s.z - s.r - this.z0) / CELL), j1 = Math.floor((s.z + s.r - this.z0) / CELL);
       if (s.cap || s.follow || s.r > WIDE || i0 < 0 || j0 < 0 || i1 >= this.nx || j1 >= this.nz) { this.wide.push(s); continue; } for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) (this.cells[j * this.nx + i] ??= []).push(s);
     }
+    /* and what it was meant to grow on may be long gone */ for (const p of this.w.bared) this.shed(p, { damage: 1e6, foe: true });
   }
   /** Somebody else is taking them away: not there any more, as far as bullets and feet are concerned. */
   drop(list: readonly Shroom[]) { for (const s of list) { s.on = false; if (s.stem) this.w.uproot(s.stem); s.stem = undefined; } }
 
   /** What they grew on is coming down, and takes them along as they are: drawn by somebody else from here on, and in the book already. */
   bury(over: (x: number, z: number) => boolean, by: Prune) { for (const s of this.all) if (s.on && !s.follow && s.hi > 0.4 && over(s.x, s.z)) this.gone(s, by); }
+
+  /** Moss and threads, which nobody shoots: per mesh, nine numbers a triangle that is not on the floor and no mushroom's, and where it is in there. Once, when the first thing goes that has something to lose. */
+  private felt: { m: THREE.Mesh; at: number[]; mid: Float32Array }[] | null = null;
+  private moss() {
+    if (this.felt) return this.felt; const own = new Map<THREE.Mesh, Uint8Array>(); for (const s of this.all) for (const { m, from, n } of s.parts) { let o = own.get(m); if (!o) own.set(m, (o = new Uint8Array(m.geometry.attributes.position!.count))); o.fill(1, from, from + n); }
+    return (this.felt = [...own].filter(([m]) => !m.geometry.index).map(([m, o]) => { m.updateWorldMatrix(true, false); const a = m.geometry.attributes.position!.array, at: number[] = [], mid: number[] = [], { x, y, z } = _p.setFromMatrixPosition(m.matrixWorld); for (let i = 0; i < o.length; i += 3) { if (o[i]) continue; const v = i * 3, h = (a[v + 1]! + a[v + 4]! + a[v + 7]!) / 3 + y; if (h < 0.1) continue; at.push(i); mid.push((a[v]! + a[v + 3]! + a[v + 6]!) / 3 + x, h, (a[v + 2]! + a[v + 5]! + a[v + 8]!) / 3 + z); } return { m, at, mid: new Float32Array(mid) }; }));
+  }
+  /** What stood here is in pieces: whatever grew on it, or hung from it, does not wait for an invitation. What grows on the floor beside it stays. */
+  shed(p: { pos: THREE.Vector3; quat: THREE.Quaternion; size: THREE.Vector3; solids: readonly ColliderSpec[] }, by: Prune, dir?: THREE.Vector3) {
+    const { x: w, y: h, z: d } = p.size, b = new THREE.Box3(new THREE.Vector3(-w / 2, 0, -d / 2), new THREE.Vector3(w / 2, h, d / 2)), l = new THREE.Vector3(); /* some are solid well behind what is drawn */ for (const c of p.solids) { const [x, y, z] = c.p ?? [0, 0, 0], [hx, hy, hz] = c.k === 'box' ? c.half : c.k === 'ball' ? [c.r, c.r, c.r] : c.axis === 'x' ? [c.h / 2, c.r, c.r] : c.axis === 'z' ? [c.r, c.r, c.h / 2] : [c.r, c.h / 2, c.r], a = c.k === 'box' ? (c.ry ?? 0) : 0, C = Math.abs(Math.cos(a)), S = Math.abs(Math.sin(a)); b.expandByPoint(l.set(x - hx * C - hz * S, y - hy, z - hx * S - hz * C)).expandByPoint(l.set(x + hx * C + hz * S, y + hy, z + hx * S + hz * C)); }
+    const inv = p.quat.clone().invert(), far = b.min.length() + b.max.length() + 1, near = (x: number, z: number) => Math.abs(x - p.pos.x) < far && Math.abs(z - p.pos.z) < far, on = (x: number, y: number, z: number, side: number, lo: number, over: number) => { l.set(x, y, z).sub(p.pos).applyQuaternion(inv); return l.x > b.min.x - side && l.x < b.max.x + side && l.z > b.min.z - side && l.z < b.max.z + side && l.y > lo && l.y < b.max.y + over; }; let k = 0; const now = this.w.time;
+    for (const s of this.all) if (s.on && !s.follow && near(s.x, s.z) && on(s.x, s.root, s.z, s.cap ? 0 : Math.min(0.6, s.r * 0.6 + 0.3), s.root > s.lo ? -0.15 : 0.12, 0.15)) this.due.push({ s, t: now + 0.02 + 0.015 * k++, damage: by.damage, x: s.x - (dir?.x ?? 0), z: s.z - (dir?.z ?? 0), by }); if (k) this.due.sort((a, b) => a.t - b.t);
+    for (const { m, at, mid } of this.moss()) { const q = m.geometry.attributes.position as THREE.BufferAttribute, a = q.array as Float32Array; let any = false; at.forEach((i, n) => { const x = mid[n * 3]!, y = mid[n * 3 + 1]!, z = mid[n * 3 + 2]!; if (!near(x, z) || !on(x, y, z, 0.1, 0.12, 0.3)) return; a.fill(0, i * 3, i * 3 + 9); q.addUpdateRange(i * 3, 9); any = true; mid[n * 3 + 1] = -99; }); if (any) q.needsUpdate = true; }
+  }
 
   // ── what finds them ──
   /** Everything along the way of a bullet, `len` metres of it. True if there was anything. */

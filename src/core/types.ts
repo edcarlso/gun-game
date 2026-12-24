@@ -398,6 +398,11 @@ export interface PropDef {
   /** Counts toward the level's destruction %. Default true. Set false for structure. */
   counts?: boolean;
   /** Holiday stuff, always with `counts: false`: pays its plain value and can be aimed at like anything else, but no percentage, combo or medal ever hears of it. */ festive?: boolean;
+  /** A piece of the scenery that breaks (props/extra.ts, made by Frame.breaks): `counts: false`, but a hit is a hit, and it pays, feeds the combo and is ruined like anything else. */ extra?: boolean;
+  /** Behind everything else, like a fence: no help for thumbs, no auto-fire, and a round that stops in it is neither hit nor miss until it breaks. */ shy?: boolean;
+  /** Bullets and blasts find it, nobody bumps into it: laundry, hedges. */ soft?: boolean;
+  /** The level draws it, so there is no model: this big, and this far from where it stands. */ drawn?: { size: V3; center: V3 };
+  /** Points in the level it is tied to. When the scenery at any of them goes, so does this: strings of lights, a beam on two poles. */ tied?: readonly V3[];
   /** Where the thumb is helped to, if not the middle: written into `out`. Asked every frame, `f` is where he looks. False: leave it alone. */ aim?(p: Prop, from: THREE.Vector3, f: THREE.Vector3, out: THREE.Vector3): boolean;
   onSpawn?(p: Prop, w: WorldApi): void;
   /** Return true to skip default damage handling. */
@@ -542,6 +547,8 @@ export interface LevelBuilder extends WorldApi {
   statics(o: THREE.Object3D, colliders: ColliderSpec[], material?: MaterialKind): void;
   /** A metal sign of the scenery's own: a thin box where its face is. Nobody walks into it and nothing breaks it, but every bullet gets a note out of it. */
   chime(c: Extract<ColliderSpec, { k: 'box' }>): void;
+  /** Scenery that breaks: `def` has no model, the level draws it. `specs` are its colliders in level space, for whoever goes by the floor plan. Frame.breaks does all this. */
+  stand(def: PropDef, at: V3, ry: number, specs: readonly ColliderSpec[]): Prop;
   /** Shorthand: solid box, base-centred at p. */
   block(surf: Surf, w: number, h: number, d: number, p: V3, ry?: number, material?: MaterialKind): void;
   ground(size: number, surf: Surf, material?: MaterialKind, draw?: (g: CanvasRenderingContext2D, px: number) => void): void;

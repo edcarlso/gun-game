@@ -1,11 +1,17 @@
 import * as THREE from 'three';
 import type { BotId, LevelId } from '../core/catalog';
-import type { Arrival, InvasionDef, LevelBuilder, V3, Wave, WaveGroup } from '../core/types';
+import type { Arrival, ColliderSpec, InvasionDef, LevelBuilder, V3, Wave, WaveGroup } from '../core/types';
 import { getProp } from '../props';
-import { Site } from './invasion-kit';
+import type { Thing } from '../props/extra';
+import { APART, Site, STICK } from './invasion-kit';
 import { INVASION as park } from './park-fights';
 import { INVASION as ruins } from './ruins-fights';
 import { INVASION as wall } from './wall-fights';
+
+/** Theirs, and they are not putting in a claim. */
+const WRITE_OFF: Thing = { ...APART, name: 'Write-Off', mat: 'metal', hp: 420, value: 120, mass: 1500, sound: 'gong_tin', pitch: 0.6, bursts: [['sparks', 40], ['dust', 30]] };
+/** A pod nobody came back for. Its four sides go four ways. */
+const RENTAL: Thing = { name: 'Rental, Unreturned', mat: 'metal', hp: 160, value: 25, sound: 'gong_tin', throws: { shell0: { up: 4.4, spin: 6, sound: 'clank' }, shell1: { out: -1.6, up: 2.8, spin: 5 }, shell2: { out: 2.8, up: 5.2, spin: 8, sound: 'clank' }, shell3: { out: 0.6, up: 3.4, spin: 7 } } };
 
 /**
  * Act two: who turns up in each of the places at home, how, and what they did to the roof. Downtown and mars carry their own `invasion`; the ruins, the wall and the fair have a file each, *-fights.ts.
@@ -49,7 +55,7 @@ export const INVASIONS: Partial<Record<LevelId, InvasionDef>> = {
     extras(b) {
       const s = new Site(b, 1); s.saucer([-3.2, 19, -15.2], 6.5, { beam: 0.1, tilt: [0.1, 0, 0.06] }); s.saucer([26, 34, -64], 9, { tilt: [0.16, 0, -0.1] });
       const gnome = getProp('garden_gnome').model(1), up = new THREE.Group(); up.add(gnome); gnome.position.y = -0.3; up.scale.setScalar(1.5); b.statics(up, []); b.tick((_dt, t) => { up.position.set(-3.2 + Math.sin(t * 0.6) * 0.3, 6.5 + Math.sin(t * 0.45) * 3.4, -15.2); up.rotation.set(t * 0.5, t * 0.9, 0.4); }); // promoted
-      s.ring(-3.2, -15.2, 2.7).relic('bot_pod', [12.8, -0.25, -8.6], [0.16, 2.4, 0.28]).cable([[12.4, 0.5, -8.4], [11, 0.06, -9.6], [8.4, 0.06, -9.4], [6.6, 0.5, -10]], 0.05).post('WE COME IN PIECES', 1.5, 0.42, -7.6, -13.4, 0.35);
+      s.ring(-3.2, -15.2, 2.7).breaks({ ...RENTAL, value: 4 }, (s) => s.relic('bot_pod', [12.8, -0.25, -8.6], [0.16, 2.4, 0.28])).lead([[12.4, 0.5, -8.4], [11, 0.06, -9.6], [8.4, 0.06, -9.4], [6.6, 0.5, -10]], 0.05).post('WE COME IN PIECES', 1.5, 0.42, -7.6, -13.4, 0.35, {}, STICK);
       s.door(-3.2, -14.2, 1.8, (p) => { b.fx.burst(p.pos.clone().setY(0.3), 'water', 30, 1.6); b.audio.play('splash', { pos: p.pos }); }).door(-11.6, -17.6, 1.8, (p) => { b.audio.play('thud', { pos: p.pos }); b.fx.burst(p.pos.clone().setY(1), 'paper', 8, 1); }).done();
     },
   },
@@ -79,7 +85,7 @@ export const INVASIONS: Partial<Record<LevelId, InvasionDef>> = {
     sky: { top: 0x2c1684, horizon: 0xf07cb4, sunColor: 0xffb09a, sunIntensity: 2.7, ambient: 0xd8c8ff, ambientIntensity: 1.1, fog: { color: 0xd87ab0, near: 65, far: 400 } },
     extras(b) {
       const s = new Site(b, 3); s.saucer([6.4, 15, -23], 7, { tilt: [0.14, 0, 0.08], beam: 0.1 }); s.saucer([-52, 40, -120], 14, { tilt: [0.2, 0, 0.1] });
-      s.cable([[5, 13.9, -21.6], [3, 9, -14], [-0.6, 6.4, -9], [-2, 5.62, -6.4], [-3.4, 5.6, -4]], 0.13).ring(6.4, -23, 2.9).relic('bot_pod', [-19.4, -0.2, 3.4], [0.1, 1.2, -0.3]).post('PUMP 5: OURS NOW', 1.6, 0.4, -9.4, 2.6, 0.4).lamps(0.5).done();
+      s.cable([[5, 13.9, -21.6], [3, 9, -14], [-0.6, 6.4, -9], [-2, 5.62, -6.4], [-3.4, 5.6, -4]], 0.13).ring(6.4, -23, 2.9).breaks(RENTAL, (s) => s.relic('bot_pod', [-19.4, -0.2, 3.4], [0.1, 1.2, -0.3])).post('PUMP 5: OURS NOW', 1.6, 0.4, -9.4, 2.6, 0.4, {}, STICK).lamps(0.5).done();
     },
   },
   // ── 4. a party, and the first doorman ──
@@ -95,7 +101,7 @@ export const INVASIONS: Partial<Record<LevelId, InvasionDef>> = {
     sky: { top: 0x2a1488, horizon: 0x86d66a, sunColor: 0xd8ffb0, sunIntensity: 1.4, ambient: 0xb0b8ff, ambientIntensity: 1.3, fog: { color: 0x62a066, near: 45, far: 220 } },
     extras(b) {
       const s = new Site(b, 4); s.saucer([0, 21, -29], 8.5, { tilt: [0.24, 0, 0.05] }); s.saucer([-24, 30, -60], 7, { tilt: [0.1, 0, 0.2] });
-      s.cable([[-6.4, 5.2, -9], [-2.6, 4.1, -9.4], [2.6, 4.1, -9.4], [6.4, 5.2, -9]], 0.05).relic('bot_pod', [11.6, -0.2, 9.4], [0.12, -1.6, 0.26]).post('NO ALIENS\nAFTER 9 PM', 1.2, 0.5, -5, 1.4, 0.4, { bg: '#7a3f8a', fg: '#ffe9b0', border: '#ffc84a' }).lamps(0.4);
+      const line: V3[] = [[-6.4, 5.2, -9], [-2.6, 4.1, -9.4], [2.6, 4.1, -9.4], [6.4, 5.2, -9]]; s.breaks({ name: 'Loose Connection', mat: 'metal', hp: 20, value: 4, bits: 5, soft: true, shy: true, tied: [line[0]!, line[3]!] }, (s) => s.cable(line, 0.05).solid(...[-5, -3.6, -2.2, -0.8, 0.8, 2.2, 3.6, 5].map((x): ColliderSpec => ({ k: 'ball', r: 0.16, p: [x, Math.abs(x) > 2.8 ? 4.1 + (Math.abs(x) - 2.8) * 0.3 : 4, -9.35] })))).breaks(RENTAL, (s) => s.relic('bot_pod', [11.6, -0.2, 9.4], [0.12, -1.6, 0.26])).post('NO ALIENS\nAFTER 9 PM', 1.2, 0.5, -5, 1.4, 0.4, { bg: '#7a3f8a', fg: '#ffe9b0', border: '#ffc84a' }, STICK).lamps(0.4);
       s.door(0, -4.6, 2.4, (p) => { b.fx.burst(p.pos, 'candy', 26, 1.6); b.fx.burst(p.pos, 'confetti', 26, 1.6); b.audio.play('party_horn', { pos: p.pos, gain: 0.8 }); }).done();
     },
   },
@@ -131,7 +137,7 @@ export const INVASIONS: Partial<Record<LevelId, InvasionDef>> = {
     sky: { top: 0x124a48, horizon: 0xb4e080, sunColor: 0xe4ffb8, sunIntensity: 2.3, ambient: 0xd0d0ff, ambientIntensity: 1.2, fog: { color: 0xb8dc8c, near: 45, far: 230 } },
     extras(b) {
       const s = new Site(b, 6); s.saucer([0, 20, -31], 9, { tilt: [0.16, 0, 0.05], beam: 4 }); s.saucer([-38, 30, -78], 9, { tilt: [0.1, 0, 0.15] }); s.saucer([44, 36, -92], 11, { tilt: [0.12, 0, -0.12] });
-      s.wreck(-28, 21, 4.4, 1.2).cable([[-25.2, 1.2, 20], [-22.6, 0.07, 18.6], [-19, 0.07, 20.6], [-15.4, 0.07, 19.6]], 0.08).post('PARKED BADLY', 1.5, 0.42, -22.4, 23.6, 0.6).relic('bot_pod', [20.6, -0.2, 21.6], [0.14, -0.8, 0.24]);
+      s.wreck(-28, 21, 4.4, 1.2, WRITE_OFF).lead([[-25.2, 1.2, 20], [-22.6, 0.07, 18.6], [-19, 0.07, 20.6], [-15.4, 0.07, 19.6]], 0.08).post('PARKED BADLY', 1.5, 0.42, -22.4, 23.6, 0.6, {}, STICK).breaks(RENTAL, (s) => s.relic('bot_pod', [20.6, -0.2, 21.6], [0.14, -0.8, 0.24]));
       s.door(-24.6, 21, 1.8, (p) => { b.audio.play('clank', { pos: p.pos }); b.fx.burst(p.pos, 'steam', 14, 1.3); }).done();
     },
   },
@@ -166,7 +172,7 @@ export const INVASIONS: Partial<Record<LevelId, InvasionDef>> = {
     onWave(n, b) { if (n === 3) red(b); },
     extras(b) {
       const s = new Site(b, 8); s.breach(1.6, 7.9, -14.4, 2.6, ['matte', '#3d4566'], { tilt: [0.1, 0.3, -0.12] }); s.saucer([-6, 17, -40], 7, { tilt: [0.2, 0, 0.1], beam: 0.1 }); s.lamps(0.6, 1.05);
-      s.sign('DAYS SINCE LAST INVASION\n0', 3.6, 1.3, [-9.8, 3.4, -16.66], 0, { bg: '#f3efe0', fg: '#c8283c', border: '#c8283c' }).cable([[-0.6, 7.6, -14.2], [-3.6, 6.6, -13.6], [-6.6, 7.2, -13], [-11, 5.2, -12.4]], 0.06).relic('bot_pod', [11.4, -0.2, -19.6], [0.2, -0.6, 0.2]).done();
+      s.sign('DAYS SINCE LAST INVASION\n0', 3.6, 1.3, [-9.8, 3.4, -16.66], 0, { bg: '#f3efe0', fg: '#c8283c', border: '#c8283c' }).cable([[-0.6, 7.6, -14.2], [-3.6, 6.6, -13.6], [-6.6, 7.2, -13], [-11, 5.2, -12.4]], 0.06).breaks(RENTAL, (s) => s.relic('bot_pod', [11.4, -0.2, -19.6], [0.2, -0.6, 0.2])).done();
     },
   },
   // ── 9. several thousand balloons versus the only pointed aliens in the galaxy ──
@@ -215,7 +221,7 @@ export const INVASIONS: Partial<Record<LevelId, InvasionDef>> = {
     onWave(n, b) { if (n === 3) stroll(); if (n === 4) b.skyTo({ horizon: 0xe06a3a, sunColor: 0xff9a60, fog: { color: 0xa85a38, near: 60, far: 310 } }, 6); },
     extras(b) {
       const s = new Site(b, 11); s.saucer([-3, 31, -50], 11, { tilt: [0.18, 0, 0.06], beam: 0.1 }); s.saucer([34, 40, -86], 10, { tilt: [0.12, 0, -0.14] }); s.saucer([-52, 38, -84], 9, { tilt: [0.1, 0, 0.16] });
-      s.relic('bot_pod', [-6.8, -0.2, 13.4], [0.14, 0.6, 0.26]).cable([[-6.6, 0.8, 13], [-5, 0.07, 11.8], [-4.8, 0.07, 9.6], [-6.8, 0.5, 9.8]], 0.06).post('VISITORS\nPLEASE EXPLODE HERE', 1.8, 0.56, 4.9, 12.4, -0.35, { bg: '#1f8a4a', fg: '#fff', border: '#fff' }).lamps(0.42).done(); stroll = passerby(b);
+      s.breaks(RENTAL, (s) => s.relic('bot_pod', [-6.8, -0.2, 13.4], [0.14, 0.6, 0.26])).breaks({ name: 'Loose Connection', mat: 'metal', hp: 20, value: 4, bits: 5, soft: true, shy: true, tied: [[-6.6, 0.8, 13]] }, (s) => s.cable([[-6.6, 0.8, 13], [-5, 0.07, 11.8], [-4.8, 0.07, 9.6], [-6.8, 0.5, 9.8]], 0.06).solid(...[[-5.6, 0.3, 12.3], [-5, 0.1, 11.8], [-4.6, 0.1, 10.8], [-4.8, 0.1, 9.6], [-5.8, 0.25, 9.5]].map((p): ColliderSpec => ({ k: 'ball', r: 0.16, p: p as [number, number, number] })))).post('VISITORS\nPLEASE EXPLODE HERE', 1.8, 0.56, 4.9, 12.4, -0.35, { bg: '#1f8a4a', fg: '#fff', border: '#fff' }, STICK).lamps(0.42).done(); stroll = passerby(b);
     },
   },
   mayan_ruins: ruins, great_wall: wall, amusement_park: park,

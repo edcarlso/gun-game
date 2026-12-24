@@ -1,11 +1,17 @@
-import type { LevelDef } from '../core/types';
-import { deg, speckle, Stage } from './kit';
+import * as THREE from 'three';
+import type { HitInfo, LevelDef, Prop, WorldApi } from '../core/types';
+import { rand } from '../core/math';
+import { fling, sc, v3 } from '../props/boom/kit';
+import { at } from '../props/smash/util';
+import { lands } from '../props/landmarks';
+import { deg, type Frame, speckle, Stage } from './kit';
 import { boardFence, bush, duelingTree, gongFrame, grass, hayBale, house, plankRail, plateRack, powerLine, ridge, rock, stump, tree } from './scenery';
 
 const PLANKS = ['#c79a68', '#b98a58', '#d2a674', '#ad7f50'];
 
 function shed(st: Stage) {
   const f = st.at(-11.5, 0, -9.5, deg(38)), w = 4.2, d = 3.2, h = 2.4;
+  f.breaks({ name: 'Man Cave', hp: 420, value: 15, bits: 9, mass: 600, pitch: 0.6 }, (f) => {
   f.art((s) => {
     for (let i = 0; i < 24; i++) { const x = -w / 2 + (i + 0.5) * (w / 24); if (Math.abs(x) > 0.72) s.box(['wood', st.pick(['#a8443a', '#b54c40', '#9c3d35'])], w / 24 - 0.012, h, 0.05, { p: [x, h / 2, d / 2] }); }
     for (const sd of [-1, 1]) s.box(['wood', '#94382f'], 0.05, h, d, { p: [sd * w / 2, h / 2, 0] });
@@ -15,43 +21,62 @@ function shed(st: Stage) {
     const pk = 1.15, sl = Math.hypot(w / 2, pk) + 0.35, a = Math.atan2(pk, w / 2);
     for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) s.box(['matte', st.pick(['#5d6470', '#525a66', '#69707c'])], sl / 6 + 0.03, 0.07, d + 0.6, { p: [sd * ((i + 0.5) / 6) * (w / 2 + 0.3), h + pk - ((i + 0.5) / 6) * (pk + 0.16) + 0.05, 0], r: [0, 0, -sd * (a + 0.06)] });
     for (let i = 0; i < 9; i++) { const x = -w / 2 + (i + 0.5) * (w / 9), hh = pk * (1 - Math.abs(x) / (w / 2)); s.box(['wood', '#b54c40'], w / 9 - 0.01, hh + 0.1, 0.05, { p: [x, h + hh / 2, d / 2] }); }
-    // An open door, a wagon wheel and a horseshoe: instant shed.
-    s.box(['wood', '#b54c40'], 0.72, 2, 0.05, { p: [-1.1, 1.02, d / 2 + 0.12] }); s.box(['matte', '#fbf1dc'], 0.09, 1.9, 0.02, { p: [-1.1, 1.02, d / 2 + 0.16], r: [0, 0, 0.32] });
-    s.torus(['wood', '#7b5433'], 0.42, 0.045, { p: [1.45, 0.5, d / 2 + 0.12], r: [-0.12, 0, 0] }, Math.PI * 2, 18); for (let i = 0; i < 4; i++) s.box(['wood', '#7b5433'], 0.8, 0.035, 0.035, { p: [1.45, 0.5, d / 2 + 0.12], r: [0, 0, (i * Math.PI) / 4] });
     s.torus(['steel', '#cfd3d6'], 0.12, 0.02, { p: [0, 2.72, d / 2 + 0.05], r: [0, 0, Math.PI] }, Math.PI, 10);
   });
+  // An open door, a wagon wheel and a horseshoe: instant shed.
+  f.breaks({ name: 'Open Door Policy', hp: 65, value: 3, bits: 3 }, (f) => f.art((s) => {
+    s.box(['wood', '#b54c40'], 0.72, 2, 0.05, { p: [-1.1, 1.02, d / 2 + 0.12] }); s.box(['matte', '#fbf1dc'], 0.09, 1.9, 0.02, { p: [-1.1, 1.02, d / 2 + 0.16], r: [0, 0, 0.32] });
+  }));
+  f.breaks({ name: 'Third Wheel', hp: 40, value: 3 }, (f) => f.art((s) => {
+    s.torus(['wood', '#7b5433'], 0.42, 0.045, { p: [1.45, 0.5, d / 2 + 0.12], r: [-0.12, 0, 0] }, Math.PI * 2, 18); for (let i = 0; i < 4; i++) s.box(['wood', '#7b5433'], 0.8, 0.035, 0.035, { p: [1.45, 0.5, d / 2 + 0.12], r: [0, 0, (i * Math.PI) / 4] });
+  }));
   f.solid(w, h, d, 0, 0, 0, 'wood');
   f.sign('MAN CAVE\n(NO GNOMES)', 1.05, 0.42, 1.3, 1.75, d / 2 + 0.06, { dull: true, bg: '#f4e3b8', fg: '#5a2018', border: '#5a2018' });
+  });
 }
 
 function picnicTable(st: Stage, x: number, z: number, ry: number) {
   const f = st.at(x, 0, z, ry);
+  f.breaks({ name: 'Rained Off', hp: 110, value: 6, bits: 6 }, (f) => {
   f.art((s) => {
     for (let i = 0; i < 5; i++) s.box(['wood', i % 2 ? '#b98350' : '#c79060'], 2, 0.045, 0.145, { p: [0, 0.7375, (i - 2) * 0.155] });
     for (const sd of [-1, 1]) { for (const k of [-1, 1]) s.box(['wood', i2(k)], 2, 0.045, 0.14, { p: [0, 0.44, sd * 0.72 + k * 0.075] }); for (const e of [-0.75, 0.75]) s.box(['wood', '#8c5f38'], 0.05, 0.92, 0.09, { p: [e, 0.36, sd * 0.42], r: [-sd * 0.52, 0, 0] }); }
     for (const e of [-0.75, 0.75]) { s.box(['wood', '#8c5f38'], 0.05, 0.09, 1.65, { p: [e, 0.4, 0] }); s.box(['wood', '#8c5f38'], 0.05, 0.08, 0.75, { p: [e, 0.68, 0] }); }
   });
   f.solid(2, 0.05, 0.78, 0, 0.71, 0, 'wood'); for (const sd of [-1, 1]) f.solid(2, 0.06, 0.3, 0, 0.403, sd * 0.72, 'wood'); for (const e of [-0.75, 0.75]) f.solid(0.08, 0.7, 0.5, e, 0, 0, 'wood');
+  });
   return { f, y: 0.762, bench: 0.465 };
 }
 const i2 = (k: number) => (k > 0 ? '#c79060' : '#b98350');
 
 function washingLine(st: Stage) {
   const x = 9.6, z0 = -14, z1 = -8;
-  st.root.art((s) => {
+  st.root.breaks({ name: 'Dry Spell', mat: 'metal', hp: 65, value: 4, bits: 4 }, (f) => {
+  f.art((s) => {
     for (const z of [z0, z1]) { s.cyl(['paint', '#e9e4d8'], 0.045, 0.05, 2.3, { p: [x, 1.15, z] }, 'y', 8); s.box(['paint', '#e9e4d8'], 1.1, 0.06, 0.06, { p: [x, 2.25, z] }); }
     for (const k of [-0.45, 0.45]) s.pipe(['matte', '#f5f0e2'], [[x + k, 2.27, z0], [x + k, 2.12, (z0 + z1) / 2], [x + k, 2.27, z1]], 0.008, 10, 3);
+  });
     const hang = (k: number, z: number, w: number, h: number, c: string, extra?: 'shirt' | 'pants' | 'polka') => {
+      f.breaks({ name: extra === 'polka' ? 'Weather Balloons' : extra === 'pants' ? 'Slacker' : extra === 'shirt' ? 'Short Notice' : 'Clean Sheet', mat: 'fabric', hp: 18, value: 2, bits: 2, soft: true }, (f) => f.art((s) => {
       const y = 2.13; s.box(['matte', c], 0.018, h, w, { p: [x + k, y - h / 2, z], r: [0, 0, st.r(-0.05, 0.05)] });
       if (extra === 'shirt') for (const e of [-1, 1]) s.box(['matte', c], 0.018, 0.34, 0.24, { p: [x + k, y - 0.2, z + e * (w / 2 + 0.06)], r: [e * 0.5, 0, 0] });
       if (extra === 'pants') s.box(['matte', '#8fae5c'], 0.022, h * 0.62, 0.05, { p: [x + k, y - h * 0.7, z] });
       if (extra === 'polka') for (let i = 0; i < 9; i++) s.cyl(['matte', '#ff5a6e'], 0.05, 0.05, 0.024, { p: [x + k, y - 0.12 - (i % 3) * 0.16, z + (Math.floor(i / 3) - 1) * 0.2] }, 'x', 8);
       for (const e of [-0.35, 0.35]) s.box(['wood', '#e0b878'], 0.03, 0.09, 0.02, { p: [x + k, y + 0.01, z + e * w] });
+      }));
     };
     hang(-0.45, -13, 1.35, 1.25, '#f7f4ea'); hang(-0.45, -11.4, 0.62, 0.72, '#e8483c', 'shirt'); hang(-0.45, -10, 0.72, 0.54, '#fff3f0', 'polka'); hang(-0.45, -9, 0.6, 0.7, '#3f7fd0', 'shirt');
     hang(0.45, -12.6, 0.55, 0.95, '#3d5a92', 'pants'); hang(0.45, -10.8, 1.5, 1.3, '#ffd35c'); hang(0.45, -9.1, 0.5, 0.9, '#54607a', 'pants');
+  for (const z of [z0, z1]) f.solid(0.1, 2.3, 0.1, x, 0, z, 'metal');
   });
-  for (const z of [z0, z1]) st.root.solid(0.1, 2.3, 0.1, x, 0, z, 'metal');
+}
+
+/** What was under the lid. */
+function dinner(p: Prop, h: HitInfo, w: WorldApi) {
+  const c = at(p, -0.2, 0.95, 0), go = (k: number, up: number) => v3(h.dir.x * k + rand(-1.6, 1.6), up * rand(0.7, 1.2), h.dir.z * k + rand(-1.6, 1.6)), spot = () => c.clone().add(v3(rand(-0.25, 0.25), rand(0, 0.12), rand(-0.2, 0.2)));
+  for (let i = 0; i < 6; i++) fling(w, `coal-${i % 3}`, () => sc().ico([i % 3 ? 'glow' : 'matte', i % 3 ? new THREE.Color(1.5, 0.42, 0.08).getHex() : '#2a2624'], 0.05, 0).build(), spot(), go(1.4, 3.6), { life: rand(3, 5), mass: 0.3 });
+  for (let i = 0; i < 2; i++) fling(w, 'sausage', () => sc().capsule(['paint', '#9c4a2a'], 0.026, 0.15, {}, 'x').box(['matte', '#3a1c12'], 0.012, 0.008, 0.045, { p: [-0.04, 0.024, 0], r: [0, 0.5, 0] }).box(['matte', '#3a1c12'], 0.012, 0.008, 0.045, { p: [0.04, 0.024, 0], r: [0, 0.5, 0] }).build(), spot(), go(1, 5.5), { life: 11, mass: 0.2, spin: 12, onUpdate: lands(w, 'thud', 0.15) });
+  w.audio.play('clank', { pos: p.center, gain: 1, pitch: 0.7 }); w.audio.play('hiss', { pos: p.center, gain: 0.35, pitch: 1.3 }); w.fx.smoke(c, v3(0, 1.2, 0), 0.8, 0x6a625c, 2);
 }
 
 export const backyard: LevelDef = {
@@ -82,11 +107,11 @@ export const backyard: LevelDef = {
 
     // ── BBQ ──
     const q = st.at(-9.6, 0, -0.4, deg(55));
-    q.art((s) => {
-      s.sphere(['paint', '#d23a2e'], 0.42, { p: [0, 0.88, 0], s: [1.25, 0.72, 0.9] }, 16); s.cyl(['chrome', '#dddddd'], 0.53, 0.53, 0.03, { p: [0, 0.88, 0], s: [1, 1, 0.75] }, 'y', 20);
-      s.box(['wood', '#7a4e2c'], 0.3, 0.035, 0.035, { p: [0, 1.06, 0.36] }); for (const x of [-0.3, 0.3]) for (const z of [-0.2, 0.2]) s.cyl(['gunmetal', '#3a3a40'], 0.018, 0.018, 0.72, { p: [x, 0.36, z] }, 'y', 6);
-      s.box(['wood', '#b07b46'], 0.5, 0.03, 0.4, { p: [0.78, 0.83, 0] }); s.cyl(['rubber', '#222'], 0.1, 0.1, 0.05, { p: [-0.34, 0.1, -0.22] }, 'x', 12); s.cyl(['rubber', '#222'], 0.1, 0.1, 0.05, { p: [-0.34, 0.1, 0.22] }, 'x', 12);
-    }).solid(0.95, 1.18, 0.7, 0, 0, 0, 'metal').solid(0.5, 0.03, 0.4, 0.78, 0.815, 0, 'wood');
+    q.breaks({ name: 'Well Done', mat: 'metal', hp: 90, value: 12, sound: 'gong_tin', bursts: [['embers', 26], ['dust', 14]], also: dinner, throws: { lid: { out: 1.4, up: 8.5, spin: 9, mass: 6, life: 10, sound: 'clank' }, pan: { out: 1.6, up: 1.8, spin: 3, mass: 14, sound: 'clank' }, shelf: { up: 2.4, spin: 4, mass: 4 } } }, (q) => q.art((s) => {
+      const half = (a: number) => new THREE.SphereGeometry(0.42, 16, 6, 0, Math.PI * 2, a, Math.PI / 2), at = { p: [0, 0.88, 0], s: [1.25, 0.72, 0.9] } as const; s.bit('pan').geo(['paint', '#d23a2e'], half(Math.PI / 2), at).bit('lid').geo(['paint', '#d23a2e'], half(0), at).box(['wood', '#7a4e2c'], 0.3, 0.035, 0.035, { p: [0, 1.06, 0.36] }).bit('pan'); s.cyl(['chrome', '#dddddd'], 0.53, 0.53, 0.03, { p: [0, 0.88, 0], s: [1, 1, 0.75] }, 'y', 20);
+      s.bit(''); for (const x of [-0.3, 0.3]) for (const z of [-0.2, 0.2]) s.cyl(['gunmetal', '#3a3a40'], 0.018, 0.018, 0.72, { p: [x, 0.36, z] }, 'y', 6);
+      s.bit('shelf').box(['wood', '#b07b46'], 0.5, 0.03, 0.4, { p: [0.78, 0.83, 0] }).bit(''); s.cyl(['rubber', '#222'], 0.1, 0.1, 0.05, { p: [-0.34, 0.1, -0.22] }, 'x', 12); s.cyl(['rubber', '#222'], 0.1, 0.1, 0.05, { p: [-0.34, 0.1, 0.22] }, 'x', 12);
+    }).solid(0.95, 1.18, 0.7, 0, 0, 0, 'metal').solid(0.5, 0.03, 0.4, 0.78, 0.815, 0, 'wood'));
     q.put('propane_tank', -0.95, 0, 0.1); q.put('jar', 0.72, 0.848, 0.05); q.put('jar', 0.9, 0.848, -0.06, { v: 1 });
 
     // ── the steel: spread sideways so 8, 10, 11, 12 and 18 m all show at once, even on an upright phone, above the bottles ──
@@ -117,14 +142,15 @@ export const backyard: LevelDef = {
     shed(st); washingLine(st);
 
     // ── edges and beyond ──
-    for (let i = 0; i < 6; i++) { const x = -13.75 + i * 5.5; boardFence(st.at(x, 0, -26), 5.4, 1.9, PLANKS); }
-    for (const sd of [-1, 1]) for (let i = 0; i < 7; i++) boardFence(st.at(sd * 17, 0, -23.2 + i * 5.5, sd * -Math.PI / 2), 5.4, 1.9, PLANKS);
-    for (let i = 0; i < 6; i++) boardFence(st.at(-13.75 + i * 5.5, 0, 12.1, Math.PI), 5.4, 1.9, PLANKS);
+    const fence = (f: Frame) => f.breaks({ name: 'Neighbourly Terms', hp: 100, value: 1, bits: 6, shy: true }, (f) => boardFence(f, 5.4, 1.9, PLANKS));
+    for (let i = 0; i < 6; i++) fence(st.at(-13.75 + i * 5.5, 0, -26));
+    for (const sd of [-1, 1]) for (let i = 0; i < 7; i++) fence(st.at(sd * 17, 0, -23.2 + i * 5.5, sd * -Math.PI / 2));
+    for (let i = 0; i < 6; i++) fence(st.at(-13.75 + i * 5.5, 0, 12.1, Math.PI));
     house(st.at(-13, 0, -39, deg(14)), { w: 11, d: 8, h: 5, wall: '#f0c98a', roof: '#8a4636' }); house(st.at(5.5, 0, -42, deg(-4)), { w: 10, d: 8, h: 5.2, wall: '#9fc4cf', roof: '#5a5f73' }); house(st.at(23, 0, -36, deg(-24)), { w: 10, d: 8, h: 4.6, wall: '#efa58c', roof: '#6d4a3a' });
     house(st.at(-31, 0, -20, deg(66)), { w: 10, d: 8, h: 4.6, wall: '#c8d6a4', roof: '#7a4a3a' }); house(st.at(32, 0, -8, deg(-80)), { w: 11, d: 8, h: 5, wall: '#f3e6c8', roof: '#80493c' }); house(st.at(3, 0, 25, Math.PI), { w: 14, d: 8, h: 5, wall: '#f3e2c0', roof: '#7a4238' }); house(st.at(-27, 0, 9, deg(88)), { w: 10, d: 8, wall: '#e6a26e' });
     for (const [x, z, h] of [[-4, -33, 8.5], [14.5, -31.5, 9.5], [-20.5, -30, 8], [20.5, -15, 7.5], [-21, -5, 8.5], [21, 4, 8], [-1, -50, 11], [30, -46, 11], [-33, -44, 11], [15, 19, 8], [-15, 20, 9]] as const) tree(st.at(x, 0, z, x), h, st.pick(['#3c6b2c', '#4a6e28', '#346235']), st.pick(['#b4cf4e', '#d4c04a', '#a2c64c']), false);
     tree(st.at(13.4, 0, -12.6), 6.4, '#3c6b2c', '#c2d450'); tree(st.at(-14.2, 0, -14.6), 5.6, '#5a6e26', '#e2b843');
-    for (const [x, z, r] of [[-15.6, 3, 0.8], [15.4, 6, 0.9], [15.5, 0.4, 0.7], [-15.5, -4, 0.8], [7, -25, 0.8], [-6.5, -25.1, 0.9], [0.6, -25.2, 0.75], [15.4, -24.4, 0.9]] as const) bush(st.at(x, 0, z, Math.abs(x) > 15 ? 1.57 : 0), r);
+    for (const [x, z, r] of [[-15.6, 3, 0.8], [15.4, 6, 0.9], [15.5, 0.4, 0.7], [-15.5, -4, 0.8], [7, -25, 0.8], [-6.5, -25.1, 0.9], [0.6, -25.2, 0.75], [15.4, -24.4, 0.9]] as const) st.at(x, 0, z, Math.abs(x) > 15 ? 1.57 : 0).breaks({ name: 'Hedge Fund', mat: 'fir', hp: 40, value: 2, bits: 3, shy: true, soft: true, bursts: [['needles', 30]] }, (f) => bush(f, r));
     powerLine(st, [[-34, -30], [-12, -31], [11, -31.5], [36, -29]], 9);
     ridge(st, 130, -1.7, 1.7, 8, 20, '#6f9a6a', 36, 0.55); ridge(st, 165, -1.7, 1.7, 18, 36, '#7d93a8', 30, 0.5);
     grass(st, 620, -16.6, 16.6, -25.6, 11.5, ['#7fa53c', '#98b94a', '#6b9434', '#b9c258'], 0.2, (x, z) => Math.hypot((x + 3.2) / 1.9, (z + 14.2) / 1.3) > 1.15);

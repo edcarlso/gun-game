@@ -7,11 +7,11 @@ import { sc, toss, v3 } from './boom/kit';
 import { at, smash, stages, streak } from './smash/util';
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, rx?: number): ColliderSpec => ({ k: 'box', half: [w / 2, h / 2, d / 2], p: [x, y, z], rx });
-const blast = (h: HitInfo) => (h.source === 'blast' ? 2.1 : 1);
+export const blast = (h: HitInfo) => (h.source === 'blast' ? 2.1 : 1);
 /** Horizontal shove along the shot. A blast or a fall from above has little, so pick a side. */
-const along = (h: HitInfo) => { const f = v3(h.dir.x, 0, h.dir.z); if (f.lengthSq() < 0.04) f.set(rand(-1, 1), 0, rand(-1, 1)); return f.normalize(); };
+export const along = (h: HitInfo) => { const f = v3(h.dir.x, 0, h.dir.z); if (f.lengthSq() < 0.04) f.set(rand(-1, 1), 0, rand(-1, 1)); return f.normalize(); };
 /** Debris hook: noise and dust once, when a falling piece meets something. */
-function lands(w: WorldApi, sound: 'thud' | 'clank' | 'hit_wood', gain: number, shake = 0) {
+export function lands(w: WorldApi, sound: 'thud' | 'clank' | 'hit_wood', gain: number, shake = 0) {
   let y = NaN, v = 0, done = false;
   return (o: THREE.Object3D, dt: number) => {
     if (done || dt <= 0) return; const n = (o.position.y - y) / dt; y = o.position.y; if (!(n < 99)) return;

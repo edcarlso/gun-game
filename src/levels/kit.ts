@@ -8,6 +8,7 @@ import { lerp, makeRng, type Rng } from '../core/math';
 import type { World } from '../game/world';
 import { getProp } from '../props';
 import { FUSED, fuse, fusible } from '../props/smash/fuse';
+import { extra, type Bit, type Thing, type Wreck } from '../props/extra';
 
 interface Bounds { min: THREE.Vector3; max: THREE.Vector3; size: THREE.Vector3 }
 const boundsCache = new Map<string, Bounds>();
@@ -29,7 +30,8 @@ export function propBounds(id: PropId, v = 0): Bounds {
 export interface PutOpts { ry?: number; v?: number; s?: number; gap?: number; state?: Record<string, any> }
 export interface BoxOpts { ry?: number; mat?: MaterialKind | false; shadow?: boolean }
 const PROP_GAP = 0.003, STACK_GAP = 0.0004;
-const _m = new THREE.Matrix4(), _c = new THREE.Color(), _c2 = new THREE.Color();
+const UPSIDE = (c: ColliderSpec) => (c.k === 'box' ? !!(c.rx || c.rz) : c.k === 'cyl' && !!c.axis && c.axis !== 'y'), Y = new THREE.Vector3(0, 1, 0);
+const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _c = new THREE.Color(), _c2 = new THREE.Color();
 
 /**
  * Collects a level's scenery and merges it into a handful of meshes. Scenery is authored in local frames
@@ -52,8 +54,28 @@ export class Stage {
   push(mat: THREE.Material, geo: THREE.BufferGeometry, shadow: boolean) {
     const key = mat.uuid + (shadow ? '+' : ''); let e = this.geos.get(key);
     if (!e) this.geos.set(key, (e = { mat, shadow, list: [] }));
-    e.list.push(geo);
+    e.list.push(geo); if (this.now) { const b: Bit = { mesh: null, start: 0, count: 0, tag: geo.userData.bit ?? '', mid: new THREE.Vector3(), size: new THREE.Vector3() }; this.now.geos.push(geo); this.now.bits.push(b); this.where.set(geo, b); }
   }
+  /** The thing being drawn, if it is one that breaks: whatever is pushed belongs to it. */ private now: { geos: THREE.BufferGeometry[]; bits: Bit[]; cols: ColliderSpec[]; kids: Prop[]; plates: ColliderSpec[] } | null = null;
+  private where = new Map<THREE.BufferGeometry, Bit>();
+  /** See Frame.breaks. */
+  thing(f: Frame, o: Thing, draw: (f: Frame) => void): Prop {
+    const up = this.now, t = (this.now = { geos: [], bits: [], cols: [], kids: [], plates: [] } as NonNullable<Stage['now']>); try { draw(f); } finally { this.now = up; }
+    // Its own axes, unless one of its colliders leans: those cannot be turned round a second time.
+    const ry = t.cols.some(UPSIDE) ? 0 : f.ry, box = new THREE.Box3(), b = new THREE.Box3(), at = new THREE.Vector3();
+    t.geos.forEach((g, i) => { const p = g.attributes.position!; b.makeEmpty(); for (let k = 0; k < p.count; k++) b.expandByPoint(_v.fromBufferAttribute(p as THREE.BufferAttribute, k).applyAxisAngle(Y, -ry)); b.getCenter(t.bits[i]!.mid); b.getSize(t.bits[i]!.size); box.union(b); });
+    box.getCenter(at).setY(box.min.y); const size = box.getSize(new THREE.Vector3()), mid = at.clone(); for (const q of t.bits) q.mid.sub(mid); at.applyAxisAngle(Y, ry);
+    const cols = t.cols.map((c): ColliderSpec => { const p = _v.set(...((c.p ?? [0, 0, 0]) as [number, number, number])).sub(at).applyAxisAngle(Y, -ry).toArray(); return c.k === 'box' ? { ...c, p, ry: (c.ry ?? 0) - ry } : { ...c, p }; });
+    if (!cols.length) cols.push({ k: 'box', half: [size.x / 2, size.y / 2, size.z / 2], p: [0, size.y / 2, 0] });
+    const w: Wreck = { bits: t.bits, cols, kids: t.kids, plates: t.plates }, p = this.b.stand(extra(o, w, size, cols), [at.x, at.y, at.z], ry, t.cols); up?.kids.push(p); return p;
+  }
+  /** Same shapes, same order as bake(s.build()), but each by itself. */
+  scatter(s: Sculpt, m: THREE.Matrix4, shadow: boolean) {
+    const { shapes, extras } = s.loose(); for (const { id, geo } of shapes) this.push(mats[id], geo.applyMatrix4(m), shadow && id !== 'glass' && id !== 'glow'); for (const o of extras) this.bake(o, m, shadow);
+  }
+  get breaking() { return !!this.now; }
+  /** Merged, in this order, into this: where to find each bit of what breaks. */
+  private settleIn(list: readonly THREE.BufferGeometry[], flat: boolean) { let n = 0; const l: Bit[] = []; for (const g of list) { const b = this.where.get(g), c = flat && g.index ? g.index.count : g.attributes.position!.count; if (b) { b.start = n; b.count = c; l.push(b); } n += c; } return (m: THREE.Mesh) => { for (const b of l) b.mesh = m; }; }
   bake(o: THREE.Object3D, m: THREE.Matrix4, shadow: boolean) {
     o.updateMatrixWorld(true);
     o.traverse((c) => {
@@ -63,7 +85,8 @@ export class Stage {
       this.push(mat, me.geometry, shadow && !!plain && me.castShadow);
     });
   }
-  collide(mat: MaterialKind, c: ColliderSpec) { const l = this.cols.get(mat); if (l) l.push(c); else this.cols.set(mat, [c]); }
+  collide(mat: MaterialKind, c: ColliderSpec) { const l = this.cols.get(mat); if (l) l.push(c); else this.cols.set(mat, [c]); this.now?.cols.push(c); }
+  /** See Frame.plate. */ chime(c: Parameters<LevelBuilder['chime']>[0]) { this.b.chime(c); this.now?.plates.push(c); }
   shade(x: number, z: number, hw: number, hd: number, ry: number) { this.ao.push([x, z, hw, hd, ry]); }
 
   ground(size: number, color: string, material: MaterialKind, draw?: (g: CanvasRenderingContext2D, px: number, m: number, rng: Rng) => void) {
@@ -94,14 +117,14 @@ export class Stage {
     // Every opaque surface class shares one material, so plain scenery is two draws: with and without shadows.
     for (const shadow of [true, false]) {
       const l = [...this.geos].filter(([, e]) => e.shadow === shadow && fusible(e.mat)); if (!l.length) continue; for (const [k] of l) this.geos.delete(k);
-      const m = new THREE.Mesh(fuse(l.flatMap(([, e]) => e.list.map((geo) => ({ mat: e.mat, geo })))), FUSED); m.castShadow = shadow; m.receiveShadow = true; vis.add(m);
+      const own = this.settleIn(l.flatMap(([, e]) => e.list), true), m = new THREE.Mesh(fuse(l.flatMap(([, e]) => e.list.map((geo) => ({ mat: e.mat, geo })))), FUSED); own(m); m.castShadow = shadow; m.receiveShadow = true; vis.add(m);
     }
     for (const { mat, shadow, list } of this.geos.values()) {
-      const m = new THREE.Mesh(list.length > 1 ? mergeGeometries(list)! : list[0]!, mat);
+      const own = this.settleIn(list, false), m = new THREE.Mesh(list.length > 1 ? mergeGeometries(list)! : list[0]!, mat); own(m);
       m.castShadow = shadow; m.receiveShadow = !(mat instanceof THREE.MeshBasicMaterial); if (mat.transparent) m.renderOrder = 2;
       vis.add(m);
     }
-    this.b.statics(vis, []);
+    this.where.clear(); this.b.statics(vis, []);
     for (const [mat, list] of this.cols) this.b.statics(new THREE.Group(), list, mat);
     this.settle();
     // Every shadow caster is an extra draw call. Teacups are below the shadow map's resolution, and a car's shadow does not need its mirrors.
@@ -122,7 +145,13 @@ export class Frame {
   w(x: number, y: number, z: number): [number, number, number] { return [this.x + x * this.c + z * this.s, this.y + y, this.z - x * this.s + z * this.c]; }
   at(x: number, y: number, z: number, ry = 0) { const p = this.w(x, y, z); return new Frame(this.st, p[0], p[1], p[2], this.ry + ry); }
   /** Sculpt visual-only scenery in this frame. */
-  art(fn: (s: Sculpt) => void, shadow = true) { const s = new Sculpt(); fn(s); this.st.bake(s.build(), this.mtx, shadow); return this; }
+  art(fn: (s: Sculpt) => void, shadow = true) { const s = new Sculpt(); fn(s); if (this.st.breaking) this.st.scatter(s, this.mtx, shadow); else this.st.bake(s.build(), this.mtx, shadow); return this; }
+  /**
+   * Scenery that breaks. Put whatever draws it inside, art(), geo(), solid() and all, and nothing else changes: same look, same place, same dice, no draw call. When it is shot to bits, what flies is what was drawn.
+   * One inside another comes down with it. Things that stand or hang on it are looked after. A metal sign inside goes on playing until it does: that takes hits elsewhere.
+   *   f.breaks({ name: 'Rained Off', hp: 80, value: 4 }, (f) => { f.art((s) => ...); f.solid(...); });
+   */
+  breaks(o: Thing, draw: (f: Frame) => void): Prop { return this.st.thing(this, o, draw); }
   geo(mat: MatId, g: THREE.BufferGeometry, shadow = true) { this.st.push(mats[mat], g.applyMatrix4(this.mtx), shadow); return this; }
   /** Invisible collider box, base at y. */
   solid(w: number, h: number, d: number, x: number, y: number, z: number, mat: MaterialKind = 'concrete', ry = 0) {
@@ -130,6 +159,9 @@ export class Frame {
     if (this.y + y < 0.3 && Math.min(w, d) < 6) { const p = this.w(x, 0, z); this.st.shade(p[0], p[2], w / 2, d / 2, this.ry + ry); }
     return this;
   }
+  /** The same without its shadow on the ground: for bays, which share one (`shade`). */
+  block(w: number, h: number, d: number, x: number, y: number, z: number, mat: MaterialKind = 'concrete') { this.st.collide(mat, { k: 'box', half: [w / 2, h / 2, d / 2], p: this.w(x, y + h / 2, z), ry: this.ry }); return this; }
+  shade(w: number, d: number, x: number, z: number) { const p = this.w(x, 0, z); this.st.shade(p[0], p[2], w / 2, d / 2, this.ry); return this; }
   solidCyl(r: number, h: number, x: number, y: number, z: number, mat: MaterialKind = 'concrete') {
     this.st.collide(mat, { k: 'cyl', r, h, p: this.w(x, y + h / 2, z) });
     if (this.y + y < 0.3) { const p = this.w(x, 0, z); this.st.shade(p[0], p[2], r * 0.8, r * 0.8, 0); }
@@ -141,8 +173,12 @@ export class Frame {
     if (o.mat !== false) this.solid(w, h, d, x, y, z, o.mat ?? 'concrete', o.ry ?? 0);
     return this;
   }
+  /** box(), drawn in `n` lengths along x that nobody can tell from one: something to come apart into. */
+  boards(n: number, surf: Surf, w: number, h: number, d: number, x: number, y: number, z: number, o: BoxOpts = {}) {
+    for (let i = 0; i < n; i++) this.box(surf, w / n, h, d, x + ((i + 0.5) / n - 0.5) * w, y, z, { ...o, mat: false }); if (o.mat !== false) this.solid(w, h, d, x, y, z, o.mat ?? 'concrete'); return this;
+  }
   /** This is sheet metal, it faces local +Z (turned by ry), and it plays when shot. */
-  plate(w: number, h: number, x: number, y: number, z: number, ry = 0) { const a = this.ry + ry, p = this.w(x, y, z); this.st.b.chime({ k: 'box', half: [w / 2, h / 2, 0.02], p: [p[0] - Math.sin(a) * 0.008, p[1], p[2] - Math.cos(a) * 0.008], ry: a }); return this; }
+  plate(w: number, h: number, x: number, y: number, z: number, ry = 0) { const a = this.ry + ry, p = this.w(x, y, z); this.st.chime({ k: 'box', half: [w / 2, h / 2, 0.02], p: [p[0] - Math.sin(a) * 0.008, p[1], p[2] - Math.cos(a) * 0.008], ry: a }); return this; }
   /** Signs are metal unless they say `dull`: wood, cloth, paper, or paint on something. */
   sign(text: string, w: number, h: number, x: number, y: number, z: number, style: SignStyle & { dull?: boolean } = {}, glow = false, ry = 0) {
     if (!style.dull) this.plate(w, h, x, y, z, ry);
@@ -202,6 +238,11 @@ export class Frame {
     out.forEach(([id, v, cx, k], i) => this.put(id, cx + off + extra * i, y, z, { ...o, v, s: k }));
     return this;
   }
+}
+
+/** Looks like one solid box with its base at y, and is five boards, for whoever wants to see it come apart. */
+export function panels(s: Sculpt, c: Surf, w: number, h: number, d: number, x: number, y: number, z: number, t = 0.05) {
+  s.box(c, w, t, d, { p: [x, y + h - t / 2, z] }); for (const k of [-1, 1]) s.box(c, w, h - t, t, { p: [x, y + (h - t) / 2, z + (k * (d - t)) / 2] }).box(c, t, h - t, d - t * 2, { p: [x + (k * (w - t)) / 2, y + (h - t) / 2, z] }); return s;
 }
 
 /** Low-poly foliage/rock lump: faceted, jittered, lit from above in vertex colour. */

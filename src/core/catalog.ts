@@ -99,7 +99,7 @@ export type FungusId = (typeof FUNGUS_PROP_IDS)[number];
 export const isFungus = (id: string) => id.startsWith('fun_');
 /** Anything that can be in a wave. */
 export type BotId = Exclude<(typeof ROBOT_PROP_IDS)[number], 'bot_pod' | 'bot_rocket'> | FungusId;
-export type PropId = (typeof CITY_PROP_IDS)[number] | (typeof FESTIVE_PROP_IDS)[number] | (typeof MARS_PROP_IDS)[number] | (typeof ROBOT_PROP_IDS)[number] | FungusId | (typeof LANDMARK_PROP_IDS)[number] | (typeof RUINS_PROP_IDS)[number] | (typeof WALL_PROP_IDS)[number] | (typeof PARK_PROP_IDS)[number] | (typeof BOOM_PROP_IDS)[number] | (typeof VENUE_PROP_IDS)[number] | (typeof SMASH_PROP_IDS)[number];
+export type PropId = (typeof CITY_PROP_IDS)[number] | (typeof FESTIVE_PROP_IDS)[number] | (typeof MARS_PROP_IDS)[number] | (typeof ROBOT_PROP_IDS)[number] | FungusId | (typeof LANDMARK_PROP_IDS)[number] | (typeof RUINS_PROP_IDS)[number] | (typeof WALL_PROP_IDS)[number] | (typeof PARK_PROP_IDS)[number] | (typeof BOOM_PROP_IDS)[number] | (typeof VENUE_PROP_IDS)[number] | (typeof SMASH_PROP_IDS)[number] | 'extra' /* scenery that breaks, props/extra.ts: many things, one id, and not in the registry */;
 
 /**
  * What each level pays per dollar of damage. Evens out how much there is to break, so a round pays about $3k in the backyard, then
