@@ -25,7 +25,7 @@ export function settingsScreen(game: GameApi, nav: Nav, onLayout: () => void, ne
   const col = (t: string, ...k: Node[]) => h('div', 'set-c', h('h3', '', t), ...k);
   const loud = col('NOISE', slider('master', 'Volume', '', 0, 1, pct), slider('music', 'Music', '', 0, 1, pct), row('Test sound', isCoarse() ? 'Silence? Turn up the volume buttons.' : '', btn('BANG', 'slab', () => game.audio.gun('shotgun')))), look = col('AIMING', slider('sens', 'Look sensitivity', '', 0.2, 3, (v) => `${v.toFixed(2)}x`), toggle('invertY', 'Brett mode', 'Reverses the Y axis. Drag up to look down.')), thumbs = col('TOUCH', ...touch);
   const gfx = col('PICTURE', row('Quality', 'Auto adapts.', q.el), slider('shake', 'Screen shake', '', 0, 1.5, pct), ...(canFullscreen() ? [row('Fullscreen', '', btn('TOGGLE', 'slab', toggleFullscreen, { icon: 'full' }))] : []));
-  const odd = col('PAPERWORK', toggle('unlockAll', 'Unlock everything', 'We were never here.'), row("What's new", 'Every update, in writing.', btn('READ', 'slab', news)), box);
+  const odd = col('PAPERWORK', toggle('festive', 'Holiday stuff', 'Trees, presents, snowmen. All of it breaks.'), toggle('unlockAll', 'Unlock everything', 'We were never here.'), row("What's new", 'Every update, in writing.', btn('READ', 'slab', news)), box);
   const p = page('settings', 'SETTINGS', nav, h('div', 'set-g', loud, ...(isCoarse() ? [thumbs, look] : [look]), gfx, ...(isCoarse() ? [] : [thumbs]), odd));
   return { el: p.el, show() { done.textContent = ''; box.classList.remove('sure'); for (const f of syncs) f(); p.scroll.scrollTop = 0; }, back() { if (!box.classList.contains('sure')) return false; box.classList.remove('sure'); return true; } };
 }

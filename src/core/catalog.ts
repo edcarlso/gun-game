@@ -89,6 +89,8 @@ export const PARK_PROP_IDS = ['ferris_wheel', 'coaster_span', 'coaster_train', '
 export const CITY_PROP_IDS = ['taxi', 'city_bus', 'hotdog_cart', 'newsstand', 'city_hydrant', 'traffic_light', 'mail_dropbox', 'phone_booth', 'city_lamp', 'billboard', 'cafe_table', 'roof_tank', 'parking_meter', 'trash_can', 'food_truck', 'shop_sign', 'blade_sign', 'shop_awning', 'city_window', 'street_tree', 'city_bench', 'barricade', 'dumpster', 'donut', 'planter', 'traffic_cone', 'street_sign', 'window_ac', 'city_banner', 'roof_unit'] as const;
 /** props/mars.ts owns these */
 export const MARS_PROP_IDS = ['mars_rover', 'habitat_dome', 'solar_panel', 'oxygen_tank', 'antenna_dish', 'lander', 'crystal_cluster', 'potato_planter', 'mars_flag', 'supply_crate', 'mars_barrel', 'golf_cart', 'space_toilet', 'mars_pane', 'mars_frame', 'mars_sign', 'xeno_belt', 'xeno_shell', 'xeno_press', 'xeno_forge', 'xeno_arm', 'xeno_vat', 'xeno_pylon', 'xeno_bin'] as const;
+/** props/festive owns these. All `festive`: what they are worth is money and nothing else. */
+export const FESTIVE_PROP_IDS = ['xmas_tree_s', 'xmas_tree', 'xmas_tree_l', 'xmas_gift', 'xmas_fruitcake', 'xmas_snowman', 'xmas_wreath', 'xmas_sleigh', 'xmas_lights', 'xmas_cane'] as const;
 /** props/robots owns these. Only machines: metal, bolts, wires, glowing eyes. bot_rocket is what the big boss fires; it is a prop so that it can be shot down. */
 export const ROBOT_PROP_IDS = ['bot_claw', 'bot_laser', 'bot_saw', 'bot_roller', 'bot_shield', 'bot_boss_fat', 'bot_boss_big', 'bot_pod', 'bot_rocket'] as const;
 /** What came back on your boots. The same machinery as the robots moves them. */
@@ -97,7 +99,7 @@ export type FungusId = (typeof FUNGUS_PROP_IDS)[number];
 export const isFungus = (id: string) => id.startsWith('fun_');
 /** Anything that can be in a wave. */
 export type BotId = Exclude<(typeof ROBOT_PROP_IDS)[number], 'bot_pod' | 'bot_rocket'> | FungusId;
-export type PropId = (typeof CITY_PROP_IDS)[number] | (typeof MARS_PROP_IDS)[number] | (typeof ROBOT_PROP_IDS)[number] | FungusId | (typeof LANDMARK_PROP_IDS)[number] | (typeof RUINS_PROP_IDS)[number] | (typeof WALL_PROP_IDS)[number] | (typeof PARK_PROP_IDS)[number] | (typeof BOOM_PROP_IDS)[number] | (typeof VENUE_PROP_IDS)[number] | (typeof SMASH_PROP_IDS)[number];
+export type PropId = (typeof CITY_PROP_IDS)[number] | (typeof FESTIVE_PROP_IDS)[number] | (typeof MARS_PROP_IDS)[number] | (typeof ROBOT_PROP_IDS)[number] | FungusId | (typeof LANDMARK_PROP_IDS)[number] | (typeof RUINS_PROP_IDS)[number] | (typeof WALL_PROP_IDS)[number] | (typeof PARK_PROP_IDS)[number] | (typeof BOOM_PROP_IDS)[number] | (typeof VENUE_PROP_IDS)[number] | (typeof SMASH_PROP_IDS)[number];
 
 /**
  * What each level pays per dollar of damage. Evens out how much there is to break, so a round pays about $3k in the backyard, then

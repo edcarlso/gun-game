@@ -5,7 +5,7 @@ import type { GunNode, SaveData, Settings } from './types';
 
 const KEY = 'gun-game-save-v1';
 export const defaultSettings = (): Settings => ({
-  master: 0.8, music: 0.45, sens: 1, invertY: false, quality: 'auto', aimAssist: true, autoFire: false, leftHanded: false, shake: 1, unlockAll: false,
+  master: 0.8, music: 0.45, sens: 1, invertY: false, quality: 'auto', aimAssist: true, autoFire: false, leftHanded: false, shake: 1, unlockAll: false, festive: true,
 });
 export const freshSave = (): SaveData => ({
   v: 1, ladder: 3, career: 0, cash: 0, owned: { pistol_9mm: 1 }, opened: ['backyard'], shots: 0, destroyed: 0,
