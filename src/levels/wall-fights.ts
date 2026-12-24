@@ -68,7 +68,7 @@ export const OUTBREAK: InvasionDef = {
   extras(b: LevelBuilder) {
     follow(b, SOIL); const s = (wild = new Growth(b, 317)); s.skins = ['ochre', 'rose', 'teal', 'cream', 'rust']; root(s);
     for (const [x, z, h, skin] of HILL) s.giant(x, z, h, { y: land(x, z) - 0.3, solid: false, skin, seg: 12 }); for (const [i, h, skin, o] of [[0, 17, 'rose', -7], [2, 24, 'ochre', 9], [3, 26, 'teal', -11]] as const) { const [x, y, z] = FAR[i]!; s.giant(x + o, z + 3, h, { y: y - 3, solid: false, skin, seg: 12 }); }
-    s.giant(13, -33.4, 9.5, { y: land(13, -33.4) - 0.3, solid: false, skin: 'rust', lean: 0, seg: 17 }).relic('wall_cabin', [13, land(13, -33.4) + 9.0, -33.4], [0.05, 0.7, 0.14], 1.1); // Number six. It suits it.
+    s.giant(13, -33.4, 9.5, { y: land(13, -33.4) - 0.3, solid: false, skin: 'rust', lean: 0, seg: 17 }).join(() => s.relic('wall_cabin', [13, land(13, -33.4) + 9.0, -33.4], [0.05, 0.7, 0.14], 1.1)); // Number six. It suits it.
     // Rows of it up the corners, spaced like the teeth on top.
     for (const [x, y, z, a, n] of [[-7.4, 1.4, -11.9, 0, 7], [7.2, 1.2, -11.9, 0, 7], [28.8, 2, -9.9, 0, 9], [43.2, 2, -9.9, 0, 8], [26.9, 8, -57.9, 0, 8], [43.2, 8, -57.9, 0, 7], [44.1, 9, -66, Math.PI / 2, 8], [-1.9, 6.1, -20.9, 0, 6], [-0.9, 6.1, -24.4, Math.PI / 2, 6]] as const) s.shelf(x, y, z, a, n, n * 0.55, { k: 1.5 });
     const c = (x: number, z: number, n = 6, k = 1.7) => { s.cluster(x, z, n, 0.55, { y: walkway(x, z) - 0.02, k }); return s; };

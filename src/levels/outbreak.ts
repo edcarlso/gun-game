@@ -3,6 +3,7 @@ import type { LevelId } from '../core/catalog';
 import { Sculpt, type Surf } from '../core/sculpt';
 import type { InvasionDef, LevelBuilder, Prop, SkyDef } from '../core/types';
 import type { PropImpl, World } from '../game/world';
+import { shroom } from '../game/shrooms';
 import { overgrownSky } from '../game/sky';
 import { AMBER_GLOW, FLESH, FLESH2, GILL_GLOW } from '../props/fungus/kit';
 import { backyard } from './backyard';
@@ -36,7 +37,7 @@ function homecoming(b: LevelBuilder, s: Growth) {
   s.art((q) => { q.box(['matte', '#8a6a44'], 1.25, 0.03, 0.75, { p: [0, 0.03, 0] }).box(['matte', '#5a4028'], 1.29, 0.024, 0.79, { p: [0, 0.028, 0] }).sign('WIPE YOUR FEET', 1.1, 0.34, { bg: '#8a6a44', fg: '#2f1f14', border: '#8a6a44' }, { p: [0, 0.05, 0.12], r: [-Math.PI / 2, 0, 0] }); }, { p: [x + 0.02, 0, z + 0.02], r: [0, 0.32, 0] }, false);
   // He walked here from the gate, and it shows.
   s.art((q) => { for (let i = 0; i < 9; i++) { const k = i / 8, px = 1.2 + (x + 0.3 - 1.2) * k, pz = 11 + (z + 0.7 - 11) * k, a = Math.atan2(x + 0.3 - 1.2, z + 0.7 - 11), sd = i % 2 ? 0.13 : -0.13; for (const [d, l] of [[0.05, 0.1], [-0.12, 0.055]] as const) q.cyl(MARS, 0.5, 0.5, 0.012, { p: [px + Math.cos(a) * sd + Math.sin(a) * d, 0.012, pz - Math.sin(a) * sd + Math.cos(a) * d], r: [0, a, 0], s: [0.13, 1, l * 2] }, 'y', 9); } }, undefined, false).post('WELCOME HOME', 1.5, 0.4, -3.75, 2.95, 0.45, { bg: '#fff6e0', fg: '#b8402e', border: '#b8402e' });
-  const bud = new Sculpt().cyl(FLESH, 0.012, 0.02, 0.16, { p: [0, 0.08, 0] }, 'y', 6).lathe(AMBER_GLOW, [[0, 0.15], [0.07, 0.14], [0.06, 0.18], [0.03, 0.205], [0, 0.21]], undefined, 9).cyl(FLESH2, 0.008, 0.012, 0.1, { p: [0.03, 0.05, 0.02], r: [0, 0, -0.4] }, 'y', 5).sphere(GILL_GLOW, 0.022, { p: [0.052, 0.1, 0.02] }, 7).build(); bud.position.set(0, 0.24, -0.045); bud.scale.setScalar(0.001); boots[0]!.add(bud); let t = 0;
+  const bud = new Sculpt().cyl(FLESH, 0.012, 0.02, 0.16, { p: [0, 0.08, 0] }, 'y', 6).lathe(AMBER_GLOW, [[0, 0.15], [0.07, 0.14], [0.06, 0.18], [0.03, 0.205], [0, 0.21]], undefined, 9).cyl(FLESH2, 0.008, 0.012, 0.1, { p: [0.03, 0.05, 0.02], r: [0, 0, -0.4] }, 'y', 5).sphere(GILL_GLOW, 0.022, { p: [0.052, 0.1, 0.02] }, 7).build(); bud.position.set(0, 0.24, -0.045); bud.scale.setScalar(0.001); boots[0]!.add(bud); let t = 0; const left = boots[0]!; (b as unknown as World).shrooms.plant([shroom({ r: 0.2, colors: [0xffb52e, 0xe9dcba], follow: (at) => (bud.scale.x > 0.4 && bud.visible && left.parent ? (bud.getWorldPosition(at).setY(at.y + 0.18), 0.2) : 0), hide: () => { bud.visible = false; } })]);
   b.tick((dt) => { if (t > 9) return; t += dt; const k = Math.max(0, Math.min(1, (t - 3.5) / 5)); bud.scale.setScalar(Math.max(0.001, k * k * 1.25)); boots[0]!.rotation.z = t > 6 && t < 9 ? Math.sin(t * 30) * 0.035 * Math.max(0, Math.sin(t * 2.4)) : 0; });
 }
 /** Up through the lawn a few steps in front of him: where the boots are, if he is still standing about near them. */
@@ -49,7 +50,7 @@ const RISE = 3.3, SUNNY: Partial<SkyDef> = backyard.sky, WILD: Partial<SkyDef> =
 
 /** Mushroom, cloud. Quantity: one. Drawn round 0, 0. */
 function bigCloud(s: Growth, h: number) {
-  s.giant(0, 0, h, { skin: 'olive', solid: false, seg: 22, lean: 0 }).art((q) => { for (let i = 0; i < 12; i++) { const a = i * 2.4, k = i % 3, r = h * (0.2 + k * 0.07); q.ico(['matte', k ? '#8b9858' : '#7c8a4e'], h * (0.13 - k * 0.012), 1, { p: [Math.sin(a) * r, h * (0.93 - k * 0.055), Math.cos(a) * r], s: [1, 0.72, 1] }); } q.torus(['matte', '#b7b184'], h * 0.13, h * 0.035, { p: [0, h * 0.4, 0], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.7] }, 6.3, 16); q.torus(AMBER_GLOW, h * 0.31, h * 0.008, { p: [0, h * 0.735, 0], r: [Math.PI / 2, 0, 0] }, 6.3, 22); }, undefined, false);
+  s.giant(0, 0, h, { skin: 'olive', solid: false, seg: 22, lean: 0 }).join(() => s.art((q) => { for (let i = 0; i < 12; i++) { const a = i * 2.4, k = i % 3, r = h * (0.2 + k * 0.07); q.ico(['matte', k ? '#8b9858' : '#7c8a4e'], h * (0.13 - k * 0.012), 1, { p: [Math.sin(a) * r, h * (0.93 - k * 0.055), Math.cos(a) * r], s: [1, 0.72, 1] }); } q.torus(['matte', '#b7b184'], h * 0.13, h * 0.035, { p: [0, h * 0.4, 0], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.7] }, 6.3, 16); q.torus(AMBER_GLOW, h * 0.31, h * 0.008, { p: [0, h * 0.735, 0], r: [Math.PI / 2, 0, 0] }, 6.3, 22); }, undefined, false));
 }
 
 export const OUTBREAKS: Partial<Record<LevelId, InvasionDef>> = {
