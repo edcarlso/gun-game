@@ -30,6 +30,9 @@ const P = {
   drop: '<path fill-rule="evenodd" d="M12 1c4 5.5 7 9 7 13.2A7 7 0 0 1 5 14.2C5 10 8 6.5 12 1zM8 14a4.2 4.2 0 0 0 4 4.6v-2.2a2.2 2.2 0 0 1-1.8-2.4z"/>',
   flag: '<path d="M4 1h3v2h14l-4 5 4 5H7v10H4z"/>',
   sound: '<path d="M2 8.5h4.5L13 3v18l-6.5-5.5H2z"/><path fill="none" stroke="currentColor" stroke-width="2.4" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9.2 9.2 0 0 1 0 13"/>',
+  pen: '<path d="M17 1l6 6-3 3-6-6zM12.5 5.5l6 6L8 22l-7 1 1-7z"/>',
+  plus: '<path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/>',
+  dice: '<path fill-rule="evenodd" d="M5 2h14l3 3v14l-3 3H5l-3-3V5zM7.5 5.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-4.5 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>',
   bin: '<path d="M8 1h8v3h6v3H2V4h6zM4 8.5h16L18.5 23h-13z"/>',
 } as const;
 export type IconName = keyof typeof P;
