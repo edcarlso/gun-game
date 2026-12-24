@@ -55,13 +55,13 @@ export class Invasion {
   /** End the peace now. */
   alarm() { if (this.phase !== 'calm') return; const s = this.def.alarm?.(this.w); this.phase = 'break'; this.t = typeof s === 'number' ? s : 3; this.o.hooks.alarm(); }
   private start() {
-    const wave = this.def.waves[this.n]!; this.phase = 'fight'; this.clock = 0; this.jobs = wave.groups.flatMap((g) => Array.from({ length: g.count }, (_, i) => ({ bot: g.bot, t: (g.delay ?? 0) + i * (g.gap ?? 1.1), at: g.at }))).sort((a, b) => a.t - b.t);
+    const wave = this.def.waves[this.n]!; this.phase = 'fight'; this.clock = 0; const sq = this.w.mech.squad; if (sq) { sq.wave = this.n; sq.rest = false; } this.jobs = wave.groups.flatMap((g) => Array.from({ length: g.count }, (_, i) => ({ bot: g.bot, t: (g.delay ?? 0) + i * (g.gap ?? 1.1), at: g.at }))).sort((a, b) => a.t - b.t);
     // Empties from the last wave make room, or by wave six the street is a car park.
     for (const x of [...this.pods]) if (!x.crew.length) { this.pods.splice(this.pods.indexOf(x), 1); if (x.p.alive) { this.w.fx.burst(x.p.center, 'dust', 20, 1.5); this.w.mech.beam(x.p.pos, 2); this.w.vanish(x.p); } }
     this.o.hooks.wave(this.n, wave); this.def.onWave?.(this.n, this.w);
   }
   private waveOver() {
-    this.beaten = ++this.n; if (this.n < this.def.waves.length) { this.phase = 'break'; this.t = BREATHER; this.o.hooks.cleared(this.n - 1); return; }
+    const sq = this.w.mech.squad; if (sq) sq.rest = true; this.beaten = ++this.n; if (this.n < this.def.waves.length) { this.phase = 'break'; this.t = BREATHER; this.o.hooks.cleared(this.n - 1); return; }
     this.phase = 'won'; this.w.ceasefire(); [...this.w.bots].forEach((b, i) => this.w.after(0.2 + i * 0.12, () => this.w.destroy(b, { source: 'script', foe: true }))); this.def.onWin?.(this.w); this.o.hooks.won();
   }
 
@@ -70,7 +70,7 @@ export class Invasion {
     // The place it was told to, unless he is standing in it. A landlord does not care who is standing in it: he has a ring and 2.6 seconds to leave.
     const own = at === undefined ? undefined : this.points[at]; if (own && (big || Math.hypot(own.p[0] - this.w.playerPos.x, own.p[2] - this.w.playerPos.z) > 6)) return own; if (this.points.length) {
       // Not on top of him, not twice running, and whatever grows has to be able to get off it: the middle of the roundabout is for the landlord.
-      const me = this.w.playerPos, nav = this.w.mech.nav, all = this.points.map((p, i) => ({ p, i, d: Math.hypot(p.p[0] - me.x, p.p[2] - me.z) })), walk = this.o.how === 'sprout' ? all.filter((x) => nav.reachable(x.p.p[0], x.p.p[2])) : all, some = walk.length ? walk : all, fresh = some.filter((x) => x.i !== this.last), far = fresh.length ? fresh : some, ok = far.filter((x) => x.d > 7), c = (ok.length ? ok : far.sort((a, b) => b.d - a.d).slice(0, 1))[Math.floor(rand(ok.length || 1))]!; this.last = c.i; return c.p;
+      const me = this.w.playerPos, nav = this.w.mech.nav, all = this.points.map((p, i) => ({ p, i, d: Math.hypot(p.p[0] - me.x, p.p[2] - me.z) })), walk = this.o.how === 'sprout' ? all.filter((x) => nav.reachable(x.p.p[0], x.p.p[2])) : all, some = walk.length ? walk : all, fresh = some.filter((x) => x.i !== this.last), far = fresh.length ? fresh : some, ok = far.filter((x) => x.d > 7), sq = this.w.mech.squad, off = (x: { p: Arrival }) => this.w.offView(x.p.p[0], x.p.p[2]), side = sq && !sq.wits.lane && rand(1) < sq.nerve * sq.stood ? ok.filter((x) => x.d < 24 && off(x) > 1 && off(x) < 2.5) : [], /* whoever stands looking at one door gets the other one */ pick = side.length ? side : ok, c = (pick.length ? pick : far.sort((a, b) => b.d - a.d).slice(0, 1))[Math.floor(rand(pick.length || 1))]!; this.last = c.i; return c.p;
     }
     const p = this.w.arrivals(1, this.o.indoor ? 6 : 9)[0]!; return { p: [p.x, p.y, p.z] };
   }
