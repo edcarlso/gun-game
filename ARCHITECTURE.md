@@ -17,9 +17,11 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/game/tally.ts` | `Beats` | Accuracy and everything else a medal is judged by, during a run |
 | `src/core/sculpt.ts`, `mats.ts` | `Sculpt`, `mats`, `signTexture` | Procedural modelling, shared materials |
 | `src/core/engine.ts` | `Engine` | Renderer, sky, quality tiers, adaptive resolution, shader warm-up, context-loss recovery, two-pass viewmodel |
-| `src/core/save.ts` | `loadSave` | Save data; turns pre-shop saves (`ladder` 1 and 2) into owned guns |
+| `src/core/profiles.ts`, `store.ts` | `players`, `seated`, `addPlayer`, `saveKey` | Who plays in this browser and under which key each save lies; localStorage that never throws |
+| `src/core/save.ts` | `loadSave(who)`, `writeSave(s, who)` | Save data of one player; turns pre-shop saves (`ladder` 1 and 2) into owned guns |
 | `src/game/world.ts` | `World` | Physics, props, damage, fire, chain explosions, debris |
 | `src/game/bots.ts`, `nav.ts` | `Mech`, `Nav` | Robot movers: batches, steering, trampling, attack turns; the 0.5 m floor grid and flow field |
+| `src/game/squad.ts` | `Squad`, `wits` | Act two: what the robots work out between them, and how much of it in which place |
 | `src/game/hostile.ts`, `health.ts` | `Hostile`, `Health` | Bolts, rockets and floor warnings; the player's 100 points |
 | `src/game/waves.ts`, `sky.ts` | `Invasion`, `SkyShift` | Calm, alarm, waves, arrivals; sky changes |
 | `src/game/spores.ts` | `Spores` | Act three's holes in the floor, spore clouds, puddles and lobbed blobs |
@@ -67,6 +69,16 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 - Act one places are never bought. The next in `ACT_ONE` opens at 90% destruction of the one before, or at `LEVEL_GOAL` career. A place put in between later gets a half `RUNG` (`catalog.ts`: pay in acts two and three and for medals goes by that, so nobody else's moves) and goes on `ADDED`: old saves that are past it find it open (`openAdded`), and PLAY only sends them there when nothing is waiting ahead. Release version: `package.json`, shown bottom left. Every release needs an entry in `core/changelog.ts` (the build checks); players see it once after updating (`ui/whatsnew.ts`).
 - Ammo stays with a gun that is put away (`Gunner.stash`); a run starts with everything full. Built guns are cached in `Game.guns`, so never dispose one you were handed.
 - `play()` is synchronous, but the clock and picture hold (`game.warming > 0`, loading screen up) until shaders have compiled. Direct `step()` calls ignore that.
+
+## Players
+Several people share a browser, up to eight. `gun-game-players` only says who there is (id, name, icon, who played last); everything they have done, settings included, is in a save each.
+- The first player is `p1` and keeps `gun-game-save-v1`, the key from before there were players. Never move, copy or rename it. Everybody else's is `gun-game-save-v1:<id>`. Same pattern for the news they have read and for a save that was set aside. Ask `saveKey`, `newsKey` and `badKey`, never type a key.
+- The registry may be broken or missing: whoever has a save is found again, under a new silly name. `registry()` reads it afresh each time and puts it right, because other tabs write to it too.
+- `Game.who` is the player of this tab, kept in `sessionStorage` over a reload. `Game.commit()` writes to that key and no other, writes nothing for somebody who was deleted (`gone` in the registry), and nothing at all if this tab has nothing new, or an idle one would put back old progress (`known` in `save.ts`). `commit(true)` is for the red button: it counts whatever is there. If another tab got further with the same player, `catchUp` goes on from there, at the latest on the way back to the menu. What storage refuses (`store.ts`) is tried again at every commit and whenever somebody is deleted.
+- `Game.become(id)` hands over without a reload, from the menu only. It replaces `game.save` with a new object: read `game.save` when you need it, never keep it. Anything new that remembers something about the player belongs in the save; if it lives in a module or in the UI, reset it there.
+- A save that stops the game from starting goes the same way whether it is found at the start or in `become`: `main.ts` reloads once, in case it was only a hiccup, then sets it aside for its own player and tries once more.
+- With more than one player the game asks who it is when it opens (`ui/who.ts`). Icons are in `ui/faces.ts`: 64x64, one ink line, a tile colour nobody else has. A new one needs its id in `FACES`; an id stays for good. Two players never share one.
+- Names are what somebody typed: `textContent` only, by way of `say` in `who.ts`, which makes room for scripts taller than ours. `tidy` is the only way in. The invented ones are nobody real and nobody's country.
 
 ## Aim beats money
 What keeps an expensive gun from playing the game by itself. Cheap guns must never notice any of it: `tests/skill.mjs` counts their hits.
@@ -128,6 +140,15 @@ A robot is a `PropDef` with a `bot` block (`BotDef` in `types.ts`), in `src/prop
   }, onDestroy: (p, h, w) => scrap(p, h, w, ['claw_l', 'claw_r']) }
 ```
 
+## Robots with a plan
+Act two only: `mech.squad` is null in acts one and three and in the backyard, and everything asks it with `?.`. `WITS` in `game/squad.ts` is the one table: `nerve` 0..1 per place, deliveries from 0.4 up, `lane` where nobody can be gone round.
+- **Standing still.** `camp` counts the seconds within 2.2 m of one spot; leaving takes three off. `w.stood` (0..1) is the same for brains: Kevin charges on it, arrivals come in from the side, Desk Troopers fan out. Flanking alone never beat somebody who stands still with a good rifle. The deliveries do.
+- **Deliveries.** A robot who sees him points, ring and whistle for 1.5 s, then a printer, a piano, a safe, each sooner than the last until he moves. The first of a level lands in front of him, so he knows what the ring means. Shot down, it pays a tip (`TREATS`), not what the thing is worth, or he would stand there ordering safes. His own feet are not on the screen: `fightHud.drop` puts it there. Never add a thing that lands on him without it.
+- **Going round.** `Mech.walk` lets `Squad.steer` change the goal of a claw or roller that is walking to him: huddle, then left, right and one in front as bait, meet behind something, go together, or when he reloads. `bot.post.on` says where in that it is. The way there is a `Detour` in `nav.ts`, a flow field that keeps 5 m off him, 3000 cells a step.
+- Two claws queue behind a Doorman. `w.cover(p)` is a step behind something after a volley.
+- **Fair play.** What starts where he is not looking bleeps and takes `p.bot.late` seconds longer: add it to every new wind-up. Nothing arrives behind him on purpose.
+- Measure with somebody who stands and somebody who walks, several runs each, before and after touching a number here.
+
 ## How to write an invasion level
 Downtown and mars carry `invasion` on their `LevelDef`; the other places have an entry in `src/levels/invasion.ts`, and the ruins, the wall and the fair a file each, `src/levels/*-fights.ts`, with both acts in it. Only `waves` is required.
 ```ts
@@ -169,11 +190,13 @@ One idea: fuel is seconds of burning, wherever it is. In the air it is a glob, o
 
 ## Testing
 - `tests/flame.mjs` covers the jet, puddles, wet and lit, the tank and how much of a shop one match may take. `jet`, `floor`, `wet`, `tank` or `town` runs one part.
+- `tests/profiles.mjs` covers players: old saves, switching, deleting, broken registries and saves, blocked storage, two tabs, and whether it all fits. `old`, `edit`, `burn`, `news`, `broken`, `blocked`, `tabs` or `fits` runs one part.
 - `tests/skill.mjs` covers plate, the aim rule, blasts, beats and weight. Run it after touching any `plate`: it checks how many hits a cheap gun needs and prints what hosing takes.
 - `tests/steel.mjs` covers the tunes, their pitch, the window and who gets paid when. `notes` needs no browser.
 - `tests/signs.mjs` does the same for every metal sign, and counts the notices on scenery and machines.
 - `tests/medals.mjs` covers the table of medals, what each one is judged by and what is paid. Move its inputs along with a threshold.
 - `tests/fungus.mjs rules` covers act three's campaign, saves and mechanics, `places` wins every place in it. Without an argument it does both.
+- `tests/smart.mjs` covers what the robots do together: deliveries, going round, queueing, notice from behind, and that acts one and three have none of it.
 - `tests/robots.mjs` covers the invasion rules, `tests/smoke.mjs` every place in act one and five of them in act two.
 - `tests/places.mjs` has the pay of every old place typed out, plays the ladder on paper, and tries `climb`, `decks`, `keep`, ghost zones and tilted rings on a hill of its own. It also asks every place for its own song and its waves in both later acts. `LEVEL_PAY` of a new place is measured: ten rounds, median near what its `RUNG` should bring.
 - Set `save.settings.quality` explicitly in tests: on `auto` a slow software renderer steps the tier down after 5 s.

@@ -1,9 +1,10 @@
 import { ACT_ONE, ACT_THREE, ACT_TWO, LADDER_V1, LADDER_V2, LEVEL_IDS, PRICES, type LevelId, type PartId } from './catalog';
 import { soundMedals, soundTally } from './medals';
 import { AKIMBO, countParts, openAdded, openInvasion, openLevels, openOutbreak } from './shop';
+import { badKey, saveKey, FIRST } from './profiles';
+import { get, set, stuck } from './store';
 import type { GunNode, SaveData, Settings } from './types';
 
-const KEY = 'gun-game-save-v1';
 export const defaultSettings = (): Settings => ({
   master: 0.8, music: 0.45, sens: 1, invertY: false, quality: 'auto', aimAssist: true, autoFire: false, leftHanded: false, shake: 1, unlockAll: false, festive: true,
 });
@@ -31,9 +32,10 @@ function repair(s: SaveData) {
   s.invasion = section(s.invasion, ACT_TWO); s.outbreak = section(s.outbreak, ACT_THREE);
   for (const all of [s.levels, s.invasion.levels, s.outbreak.levels]) for (const id of Object.keys(all) as LevelId[]) { const r = all[id]; if (!r || typeof r !== 'object' || !LEVEL_IDS.includes(id)) { delete all[id]; continue; } if ('medals' in r) { const m = soundMedals(r.medals); if (m) r.medals = m; else delete r.medals; } }
 }
-export function loadSave(): SaveData {
+/** Everything one player has. */
+export function loadSave(who = FIRST): SaveData {
+  const raw = get(saveKey(who)); known.set(saveKey(who), [raw, null]);
   try {
-    const raw = localStorage.getItem(KEY);
     if (raw) {
       const d = JSON.parse(raw) as SaveData;
       if (d && d.v === 1 && Array.isArray(d.builds) && d.builds.length) {
@@ -48,7 +50,19 @@ export function loadSave(): SaveData {
         return s;
       }
     }
-  } catch { /* storage blocked or corrupt: start fresh */ }
+  } catch { /* corrupt: start fresh */ }
+  if (raw) set(badKey(who), raw); // kept, not used: the next commit writes over it
   return freshSave();
 }
-export function writeSave(s: SaveData) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage blocked */ } }
+/** Per key: what was in storage when this tab last looked or wrote, and what this tab had to say then. `null`: just read, nothing said yet. */ const known = new Map<string, readonly [had: string | null, said: string | null]>();
+/** Somebody else has written since, and this tab has nothing new. */
+const idle = (k: string, raw: string, now: string | null) => { const [had, said] = known.get(k) ?? [null, null]; return now !== null && now !== raw && now !== had && (said === null || said === raw); };
+/** Another tab is further on with the same player: read it again. */
+export const outdated = (s: SaveData, who = FIRST) => { const k = saveKey(who); return idle(k, JSON.stringify(s), get(k)); };
+/** A tab that has nothing new to say says nothing, or one left open since breakfast would put back what was true at breakfast. `sure`: he pressed the red button, it counts whatever is there. */
+export function writeSave(s: SaveData, who = FIRST, sure = false) {
+  const k = saveKey(who), raw = JSON.stringify(s), now = get(k); if (!sure && idle(k, raw, now)) { known.set(k, [known.get(k)?.[0] ?? null, raw]); return; }
+  known.set(k, [raw, (raw === now && !stuck(k)) || set(k, raw) ? raw : '' /* refused: say it again next time */]);
+}
+/** What the card of somebody who is not playing says about them. */
+export function peekSave(who: string): { career: number; cash: number } { const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0); try { const d = JSON.parse(get(saveKey(who)) ?? '') as Partial<SaveData>; return { career: n(d.career), cash: n(d.cash) }; } catch { return { career: 0, cash: 0 }; } }

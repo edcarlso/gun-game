@@ -1,6 +1,22 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.12', title: 'SEASON\'S BEATINGS', items: [
+    ['Holiday stuff', 'Trees, lots of balls, snowmen, wreaths and sleighs, in every place. All of it breaks. The trees burn.'],
+    ['Presents', 'Do not shake them. Shoot them.'],
+    ['Not feeling it?', 'Settings, Holiday stuff, off. It pays, but it never counts toward your stars.'],
+  ] },
+  { v: '2.11', title: 'WHO IS SHOOTING?', items: [
+    ['Players', 'Up to eight on one browser, each with their own guns, money, medals and settings. Tap your name on the front page.'],
+    ['Your progress', 'Exactly where you left it. You are the first player, and you have been given a name. Sorry. You can change it.'],
+  ] },
+  { v: '2.10', title: 'DO NOT STAND THERE', items: [
+    ['Later on', 'If you have got far enough for something to shoot back: it has been thinking. It goes round. It waits for your reload.'],
+    ['Standing still', 'No longer a plan. If something tells you to move, move.'],
+  ] },
+  { v: '2.9.1', title: 'THE NUKE COMES BACK', items: [
+    ['The nuke', 'Reloads every time now, within about five seconds, whatever it is bolted to and whatever else you are shooting. So does everything else with one or two shots in it.'],
+  ] },
   { v: '2.9', title: 'READ THE SIGNS', items: [
     ['Metal signs', 'Road signs, shop signs, billboards, warning notices. Shoot one the way you would shoot a steel target.'],
     ['Steel targets', 'Two more things to find out by shooting quickly.'],

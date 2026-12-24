@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { Engine } from '../core/engine';
 import { DesktopInput, makeInput } from '../core/input';
-import { freshSave, loadSave, writeSave } from '../core/save';
+import { playedLast, REGISTRY, saveKey, seated, sit, wasDeleted } from '../core/profiles';
+import { get, tab } from '../core/store';
+import { freshSave, loadSave, outdated, writeSave } from '../core/save';
 import { actOf, AKIMBO, costOf, forSale, isOpen, openInvasion, openLevels, openOutbreak, ownedOf, recordOf, sectionOf, shortfall, starsToBeat, type Need } from '../core/shop';
-import { ATTACHMENT_IDS, clockOf, INVASION_PAY, isFungus, LEVEL_IDS, LEVEL_PAY, OUTBREAK_PAY, PRICES, RANKS, RUNG, WEAPON_IDS, type Act, type LevelId, type News, type PropId, type WeaponId } from '../core/catalog';
+import { ATTACHMENT_IDS, clockOf, INVASION_PAY, isFungus, LEVEL_IDS, LEVEL_PAY, OUTBREAK_PAY, PRICES, rankAt, RANKS, RUNG, WEAPON_IDS, type Act, type LevelId, type News, type PropId, type WeaponId } from '../core/catalog';
 import type { AudioApi, BuiltGun, Checkpoint, FightHud, FxApi, GameApi, GameMode, GameState, GunBuild, GunNode, GunsmithApi, HitInfo, HudState, InputAction, InvasionDef, LevelDef, MedalKey, MedalLine, PartZone, Quality, Results, SaveData, StanceId, UiApi, ViewModelApi } from '../core/types';
 import { heft } from '../core/heft';
 import { altOf } from '../core/jet';
@@ -12,6 +14,7 @@ import { WINDOW } from '../core/tunes';
 import { accuracyOf, judge, medalPay, medalsFor } from '../core/medals';
 import { words } from '../core/words';
 import { mats } from '../core/mats';
+import { Squad, wits } from './squad';
 import { World, type PropImpl } from './world';
 import { Player } from './player';
 import { Projectiles } from './projectiles';
@@ -70,10 +73,10 @@ function probes() {
 }
 
 export class Game implements GameApi {
-  state: GameState = 'loading'; save: SaveData = loadSave(); input = makeInput(); audio: AudioApi; levels = LEVELS as readonly LevelDef[];
+  state: GameState = 'loading'; who = seated(); save: SaveData = loadSave(this.who); input = makeInput(); audio: AudioApi; levels = LEVELS as readonly LevelDef[];
   engine: Engine; fx: FxApi; vm: ViewModelApi; ui: UiApi; smith: GunsmithApi; gunner: Gunner; desktop: DesktopInput;
   world: World | null = null; player: Player | null = null; proj: Projectiles | null = null; level: LevelDef | null = null; mode: GameMode = 'rampage'; act: Act = 1; /** Set where there are robots, now or later. */ fight: Invasion | null = null; health: Health | null = null; private sky: SkyShift | null = null; private builtAct: Act = 1; private builtFestive = true;
-  private fightHud: FightHud = { hp: 1, immortal: false, wave: 1, waves: 1, title: '', left: 0, breather: null, boss: null, threats: Array.from({ length: 8 }, () => ({ a: 0, hot: false })), threatN: 0, hits: Array.from({ length: 4 }, () => ({ a: 0, t: 0 })) };
+  private fightHud: FightHud = { hp: 1, immortal: false, wave: 1, waves: 1, title: '', left: 0, breather: null, boss: null, threats: Array.from({ length: 8 }, () => ({ a: 0, hot: false })), threatN: 0, drop: { what: '', t: 0 }, hits: Array.from({ length: 4 }, () => ({ a: 0, t: 0 })) };
   right: BuiltGun | null = null; left: BuiltGun | null = null; build: GunBuild;
   score = 0; combo = 0; comboT = 0; timeLeft: number | null = null; topCombo = 0; shots = 0; kills = 0; biggest: Results['biggest'] = null;
   /** What he is carrying does this to him. */ private load = heft(0); /** No damage in this wave so far. */ private clean = true; /** He has been told what the combo wants. */ private hinted = false; /** On the clock when the third star came. */ private threeAt: number | null = null; /** What a checkpoint brought along: paid for already. */ private carried = 0; /** The aim bonus has been seen to. */ private settled = true; /** Medals won in this run. */ private gongs: MedalKey[] = []; /** From a checkpoint that nobody kept count at: no medals. */ private uncounted = false;
@@ -93,9 +96,9 @@ export class Game implements GameApi {
     this.ui = createUi(uiRoot, this); this.smith = createGunsmith(uiRoot, this); this.smith.scene.environment ??= this.engine.roomEnv;
     this.engine.onResize = (w, h) => this.smith.resize(w, h); this.smith.resize(this.engine.w, this.engine.h);
     this.desktop = new DesktopInput(canvas, this.input, () => this.state === 'playing' && !this.choosing, () => { if (!this.input.touch) this.pause(); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'playing') this.pause(); this.commit(); this.audio.suspend(true); } else if (this.state !== 'paused') this.audio.suspend(false); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'playing') this.pause(); this.commit(); this.audio.suspend(true); return; } if (this.state !== 'paused') this.audio.suspend(false); this.heard(''); /* phones do not wake a sleeping tab for news */ });
     const unlock = () => this.audio.unlock(); for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, unlock, { passive: true, capture: true });
-    addEventListener('pagehide', () => this.commit());
+    addEventListener('pagehide', () => this.commit()); addEventListener('storage', (e) => this.heard(e.key));
     this.engine.onLost = () => { this.pause(); this.commit(); this.lostT = performance.now(); setTimeout(() => this.stillLost(), 4000); };
     this.engine.onRestored = () => { this.lostT = 0; this.smith.scene.environment = this.engine.roomEnv; document.getElementById('lost')?.remove(); if (this.world) this.warm(); };
     this.engine.onStruggle = () => { const q = this.engine.quality; if (this.save.settings.quality !== 'auto' || q === 'low') return; this.tierCap = q === 'high' ? 'medium' : 'low'; if (this.state !== 'playing' || (this.engine.fps < 18 && !this.choosing)) this.applyQuality(); };
@@ -105,7 +108,7 @@ export class Game implements GameApi {
   private stillLost() {
     if (!this.lostT || document.getElementById('lost')) return; const b = document.createElement('div'); b.id = 'lost'; b.innerHTML = '<b>GRAPHICS FELL OVER</b><p>Your progress is saved. Tap to reload.</p>'; b.onclick = () => location.reload(); document.body.append(b);
   }
-  start() { this.setState('menu'); this.showcase(); this.last = performance.now(); this.engine.renderer.setAnimationLoop((t) => this.frame(t)); }
+  start() { sit(this.who); this.setState('menu'); this.showcase(); playedLast(this.who); this.last = performance.now(); this.engine.renderer.setAnimationLoop((t) => this.frame(t)); }
 
   // ── GameApi ──
   private setState(s: GameState, d?: Results) {
@@ -124,9 +127,27 @@ export class Game implements GameApi {
     const l = LEVELS.find((x) => x.id === id); if (l) return l.name;
     return ([...WEAPON_IDS, ...ATTACHMENT_IDS] as string[]).includes(id) ? getPart(id as never).name : id;
   }
-  rank() { let i = 0; RANKS.forEach((r, k) => { if (this.save.career >= r[0]) i = k; }); return { name: RANKS[i]![1], index: i, next: RANKS[i + 1]?.[0] ?? null }; }
-  commit() { writeSave(this.save); }
-  resetSave() { const s = freshSave(); s.settings = { ...this.save.settings, unlockAll: false }; Object.assign(this.save, s); delete this.save.lastLevel; this.syncBuilds(); this.equip(this.save.builds[0]!.id); this.commit(); }
+  rank() { const i = rankAt(this.save.career); return { name: RANKS[i]![1], index: i, next: RANKS[i + 1]?.[0] ?? null }; }
+  commit(sure = false) { if (!wasDeleted(this.who)) writeSave(this.save, this.who, sure); }
+  become(id: string) {
+    if (this.state !== 'menu' || wasDeleted(id)) return false; if (id === this.who) { sit(id); playedLast(id); return true; } this.commit(); const was = [this.who, this.save] as const;
+    const wear = (who: string, save: SaveData) => { this.who = who; this.save = save; this.gunner.group = 'all'; this.applySettings(); this.showcase(); };
+    try { wear(id, loadSave(id)); sit(id); playedLast(id); return true; }
+    catch (e) { // Same as a start that fails: main.ts tries again, then sets the save aside, if this tab can remember whose it was.
+      console.error(e); [this.who, this.save] = was; if (get(saveKey(id)) && sit(id) && tab.set('gun-game-bad-save', '0')) location.reload(); else wear(...was); return false;
+    }
+  }
+  /** The same player got further in another tab, and this one has nothing new: go on from there. */
+  private catchUp() { if (wasDeleted(this.who) || !outdated(this.save, this.who)) return false; this.save = loadSave(this.who); this.applySettings(); return true; }
+  /** Another tab may have changed something. In a round it waits until he is back in the menu. */
+  private heard(key: string | null) {
+    const smith = this.state === 'gunsmith' && this.smithFrom !== 'paused'; if (!smith && this.state !== 'menu' && this.state !== 'results') return;
+    if (wasDeleted(this.who)) { if (smith) this.closeGunsmith(); else if (this.state === 'menu') this.evict(); return; }
+    if (this.catchUp()) { if (smith) this.smith.open(this.build); else this.ui.players(false); } else if (key === REGISTRY || key === null) this.ui.players(false);
+  }
+  /** Deleted from another tab. Somebody else has the menu now, and nobody plays on in their save without being asked. */
+  private evict() { this.become(seated()); this.ui.players(true); }
+  resetSave() { const s = freshSave(); s.settings = { ...this.save.settings, unlockAll: false }; Object.assign(this.save, s); delete this.save.lastLevel; this.syncBuilds(); this.equip(this.save.builds[0]!.id); this.commit(true); }
   applySettings() {
     const s = this.save.settings; this.audio.setVolume(s.master, s.music); if (s.quality !== 'auto') this.tierCap = null; this.applyQuality(); this.syncBuilds();
     if (this.right && !this.save.builds.includes(this.build)) this.equipBuild(this.save.builds.find((b) => b.id === this.save.equipped)!); // "unlock everything" was switched off
@@ -240,6 +261,7 @@ export class Game implements GameApi {
     this.player = new Player(w, l); w.playerPos.copy(this.player.pos); this.proj = new Projectiles(w, (k) => { this.mark(k); }, this.gunner.beats);
     this.player.onStep = () => this.audio.play('footstep', { gain: 0.25 }); this.player.onLand = () => this.audio.play('land', { gain: 0.4 });
     w.maxDebris = MAX_DEBRIS[this.engine.quality]; w.crowd = BOTS[this.engine.quality][0]; this.fresh = true;
+    const plan = act === 2 && inv ? wits(id) : null; if (plan) w.mech.squad = new Squad(w, plan);
     if (inv) w.arm(new Set<PropId>(inv.waves.flatMap((x) => x.groups.map((g) => g.bot))), BOTS[this.engine.quality][1]); this.warm();
   }
   private unload() { this.gunner.leave(); this.fight = this.health = this.sky = null; this.proj?.clear(); this.fx.clear(); this.fxHost.removeFromParent(); this.world?.dispose(); this.world = null; this.player = null; this.proj = null; }
@@ -247,8 +269,8 @@ export class Game implements GameApi {
   private showcase() { const { lastLevel: l, lastAct: a = 1 } = this.save, ok = !!l && isOpen(this.save, l, a); this.loadLevel(ok ? l : LEVEL_IDS[0], ok ? actOf(l, a) : 1); }
   pause() { if (this.state === 'playing') this.setState('paused'); }
   resume() { if (this.state === 'paused') { this.setState('playing'); this.desktop.lock(); } }
-  restart(over = false) { this.walkOff(); if (this.level) this.play(this.level.id, this.mode, this.act, over); }
-  toMenu() { this.walkOff(); this.commit(); this.setState('menu'); this.showcase(); }
+  restart(over = false) { if (wasDeleted(this.who)) { this.toMenu(); return; } this.walkOff(); if (this.level) this.play(this.level.id, this.mode, this.act, over); }
+  toMenu() { this.walkOff(); this.commit(); this.catchUp(); this.setState('menu'); if (wasDeleted(this.who)) this.evict(); else this.showcase(); }
   /** What good aim adds to what this run earned. Once a run. */
   private tip() {
     if (this.settled) return 0; this.settled = true; const a = accuracyOf(this.gunner.beats) ?? 0, v = Math.round((this.score - this.carried) * (AIM_BONUS.find(([n]) => a >= n)?.[1] ?? 0)); if (v) this.award(v, false); return v;
@@ -264,7 +286,7 @@ export class Game implements GameApi {
   openGunsmith(id?: string) { this.smithFrom = this.state === 'playing' ? 'paused' : this.state; this.world?.hush(); this.setState('gunsmith'); this.smith.open(this.save.builds.find((b) => b.id === id) ?? this.build); }
   closeGunsmith() {
     this.smith.close(); this.commit(); this.equipBuild(this.save.builds.find((b) => b.id === this.save.equipped) ?? this.save.builds[0]!);
-    if (this.smithFrom === 'paused') { this.state = 'paused'; this.setState('playing'); this.desktop.lock(); } else this.setState('menu');
+    if (this.smithFrom === 'paused') { this.state = 'paused'; this.setState('playing'); this.desktop.lock(); return; } this.catchUp(); this.setState('menu'); if (wasDeleted(this.who)) this.evict();
   }
 
   // ── rules ──
@@ -360,7 +382,7 @@ export class Game implements GameApi {
       }
     }
     const g = this.right!, opt = g.optics[0]; const aiming = i.aim && !this.gunner.reloading, want = aiming ? (this.vm.peek ? Math.max(1.6, opt?.zoom ?? 1) : opt?.zoom ?? 1) : 1; this.zoom = damp(this.zoom, want, 16 / this.load.aim, real); e.zoom = this.zoom; e.applyFov();
-    p.pace = this.load.pace; this.gunner.heft = 1 + (this.load.kick - 1) * (i.touch ? THUMB : 1); p.update(dt, i, this.vm.aim01, e.camera, s.shake); w.playerPos.copy(p.pos); w.playerEye.copy(p.eye); w.playerVel.copy(p.vel); e.follow(p.pos, p.yaw); const cd = e.camera.getWorldDirection(_w); this.audio.setListener(p.eye, cd);
+    p.pace = this.load.pace; this.gunner.heft = 1 + (this.load.kick - 1) * (i.touch ? THUMB : 1); p.update(dt, i, this.vm.aim01, e.camera, s.shake); w.playerPos.copy(p.pos); w.playerYaw = p.yaw; w.playerEye.copy(p.eye); w.playerVel.copy(p.vel); e.follow(p.pos, p.yaw); const cd = e.camera.getWorldDirection(_w); this.audio.setListener(p.eye, cd);
     const cr = w.raycast(p.eye, cd, 80), onT = cr?.surf.kind === 'prop' && (cr.surf.prop.def.counts !== false || !!cr.surf.prop.bot || (!!cr.surf.prop.def.festive && cr.surf.prop.def.value > 0)); this.onTarget = onT; this.gunner.magnet = near && near.a < 2.2 && (!onT || (near.p.def.aim && cr!.surf.kind === 'prop' && cr!.surf.prop === near.p)) /* on the tree is not on the ball */ ? near.d : null;
     const wet = altOf(g.weapons.map((mw) => mw.def)) === 'wet', short = g.weapons[0]!.stats.projectile === 'flame' && (onT ? cr!.dist : near?.far ?? 0) > SQUIRT, auto = i.touch && s.autoFire && !this.died && !(wet && i.alt) /* he is laying it out, not lighting it */ && !short && (onT || !!this.gunner.magnet), fire = i.fire || auto;
     this.vm.update({ dt, time: this.time, aim: aiming, sprint: i.sprint && i.moveY > 0.3 && !fire, grounded: p.grounded, firing: fire, speed01: p.speed01, lookDX: lx, lookDY: ly, velY: p.vel.y, aspect: e.w / e.h }); e.vmScene.updateMatrixWorld();
@@ -381,7 +403,7 @@ export class Game implements GameApi {
   private bossWas = false;
   /** Waves, health and who is where. */
   private war(dt: number, p: Player, w: World) {
-    const f = this.fight!, h = this.fightHud; if (!this.died) f.update(dt); this.health!.update(dt, f.resting, p.pos, p.yaw, h); f.hud(h); if (f.calm) return;
+    const f = this.fight!, h = this.fightHud; if (!this.died) f.update(dt); this.health!.update(dt, f.resting, p.pos, p.yaw, h); f.hud(h); const sq = w.mech.squad; if (sq) { sq.dry = this.gunner.reloading; sq.over(p.pos, h.drop); } else h.drop.what = ''; if (f.calm) return;
     if (!!h.boss !== this.bossWas) { this.bossWas = !!h.boss; this.audio.music(this.tune(), this.level!.id); }
     const half = (Math.atan(Math.tan((this.engine.camera.fov * Math.PI) / 360) * this.engine.camera.aspect)) * 0.92; let n = 0;
     for (const b of w.bots) {

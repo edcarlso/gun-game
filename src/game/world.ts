@@ -14,6 +14,7 @@ import { Hostile } from './hostile';
 import { type Coat, Fuel } from './fuel';
 import { Spores } from './spores';
 import { isHeavy, type Slope } from './nav';
+import { Squad } from './squad';
 
 type Body = RAPIER.RigidBody;
 /** What one big round does to plate. The first 20 always count in full: a pistol never notices there is any. */
@@ -95,7 +96,8 @@ export interface WorldHooks {
 
 /** One loaded level: scene graph, rigid bodies, props, debris and destruction rules. */
 export class World implements LevelBuilder {
-  scene = new THREE.Scene(); time = 0; playerPos = new THREE.Vector3(); playerEye = new THREE.Vector3(0, 1.66, 0); playerVel = new THREE.Vector3();
+  scene = new THREE.Scene(); time = 0; playerPos = new THREE.Vector3(); playerEye = new THREE.Vector3(0, 1.66, 0); playerVel = new THREE.Vector3(); playerYaw = 0;
+  /** How far a point is from the middle of his view, seen from above, radians. */ offView(x: number, z: number) { const a = Math.atan2(this.playerPos.x - x, this.playerPos.z - z) - this.playerYaw; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); }
   /** Set before build. */ act: Act = 1; climb: LevelDef['climb'];
   /** Where the player may go; set before build. */ bounds: { min: V3; max: V3 } = { min: [-40, 0, -40], max: [40, 20, 40] }; readonly solids: ColliderSpec[] = []; private _mech: Mech | null = null; private _foe: Hostile | null = null; private _spores: Spores | null = null; private _fuel: Fuel | null = null;
   phys = new RAPIER.World({ x: 0, y: -12, z: 0 });
@@ -223,13 +225,13 @@ export class World implements LevelBuilder {
   // ── robots ──
   get mech() { return (this._mech ??= new Mech(this)); } private get foe() { return (this._foe ??= new Hostile(this)); } get spores() { return (this._spores ??= new Spores(this)); } get fuel() { return (this._fuel ??= new Fuel(this)); }
   /** Get models, draw batches and the floor plan ready while the level is loading. */
-  arm(ids: Iterable<PropId>, tokens: number) { const all = [...ids]; if (all.some(isFungus)) void this.spores; for (const id of new Set<PropId>([...all, 'bot_rocket', 'bot_pod'])) { const d = getProp(id); if (d.bot) for (let v = 0; v < (d.variants ?? 1); v++) this.mech.prime(id, v, model(d, v).proto); } this.mech.tokens.shoot = tokens; void this.foe; void this.mech.nav; }
+  arm(ids: Iterable<PropId>, tokens: number) { const all = [...ids]; if (all.some(isFungus)) void this.spores; for (const id of new Set<PropId>([...all, 'bot_rocket', 'bot_pod'])) { const d = getProp(id); if (d.bot) for (let v = 0; v < (d.variants ?? 1); v++) this.mech.prime(id, v, model(d, v).proto); } this.mech.tokens.shoot = tokens; void this.foe; void this.mech.nav; if (this.mech.squad) for (const id of Squad.needs) model(getProp(id), 0); }
   get bots(): readonly PropImpl[] { return this._mech?.list ?? []; }
-  walk: WorldApi['walk'] = (p, to, o) => this.mech.walk(p, to, o); fly: WorldApi['fly'] = (p, to, o) => this.mech.fly(p, to, o); face: WorldApi['face'] = (p, at) => this.mech.face(p, at); spot: WorldApi['spot'] = (p, d) => this.mech.spot(p, d);
+  walk: WorldApi['walk'] = (p, to, o) => this.mech.walk(p, to, o); fly: WorldApi['fly'] = (p, to, o) => this.mech.fly(p, to, o); face: WorldApi['face'] = (p, at) => this.mech.face(p, at); spot: WorldApi['spot'] = (p, d) => this.mech.spot(p, d); cover: WorldApi['cover'] = (p) => this.mech.cover(p); get stood() { return this._mech?.squad?.stood ?? 0; }
   sees(p: Prop) { return this.mech.sees(p); } mayAttack: WorldApi['mayAttack'] = (p, k, hold) => this.mech.mayAttack(p, k, hold);
   hurt(n: number, from: THREE.Vector3, o: { knock?: number } = {}) { return this.hooks.hurt?.(n, from, o.knock ?? 0) ?? false; }
   bolt: WorldApi['bolt'] = (a, d, o) => this.foe.bolt(a, d, o); missile: WorldApi['missile'] = (a, d, o) => this.foe.missile(a, d, o); warn(at: THREE.Vector3, r: number, s: number, c?: number) { this.foe.warn(at, r, s, c); }
-  /** Bolts and rockets in the air go away. */ ceasefire() { this._foe?.clear(); this._spores?.clear(); }
+  /** Bolts and rockets in the air go away. */ ceasefire() { this._mech?.squad?.off(); this._foe?.clear(); this._spores?.clear(); }
   /** The run is over but the place stays on screen: robots stop where they are. */ truce() { this.ceasefire(); if (this._mech) this._mech.truce = true; for (const p of this.bots) p.state.loop?.stop(); }
   /** Robots' own noises, and whatever is on fire, until the next frame. For when the picture stands still but the sound does not. */ hush() { for (const p of this.bots) p.state.loop?.set({ gain: 0 }); this._foe?.hush(); this.fireLoop?.stop(); this.fireLoop = null; /* update lights it again */ }
   arrivals(n: number, min = 9) { return this.mech.arrivals(n, min); }

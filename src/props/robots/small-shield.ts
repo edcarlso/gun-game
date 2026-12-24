@@ -47,8 +47,8 @@ export const SHIELD: RobotDef = {
     if ((s.after = (s.after ?? 0) - dt) > 0) { glow(p, 0); pose({ swing: 1.05, gun: aimX }); return; } glow(p, 0);
     if (s.knock > 0) { const q = Math.sin(s.knock * 21); s.knock -= dt; pose({ gun: q > 0 ? -0.15 : -0.6, k: 22 }); if (q > 0.9 && (s.kt ?? 0) < s.t) { s.kt = s.t + 0.2; w.audio.play('clank', { pos: local(p, 0, 1.4, 0.7), gain: 0.6, pitch: 0.7 }); s.kx = 0.06; } } // raps on his own door: knock knock
     else { pose({}); if (door.alive && far > 6 && far < 22 && s.cd > 0.9 && s.t > (s.nk ?? 2)) { s.nk = s.t + rand(4, 8); s.knock = 0.88; } }
-    if (door.alive && far < 2.1 && up && s.cd < 1.4 && w.mayAttack(p, 'melee', 1)) { s.bash = 0.62; s.did = false; s.knock = 0; w.audio.play('bot_arm', { pos: p.center, gain: 0.45, pitch: 1.5 }); return; }
-    if (s.cd <= 0 && d < 13 && w.sees(p) && w.face(p) < 0.3 && w.mayAttack(p, 'shoot', 1.8)) { s.wind = 0.85; s.knock = 0; w.audio.play('bot_arm', { pos: p.center, gain: 0.6 }); w.audio.play('squeak', { pos: p.center, gain: 0.3, pitch: 0.5 }); }
+    if (door.alive && far < 2.1 && up && s.cd < 1.4 && w.mayAttack(p, 'melee', 1)) { s.bash = 0.62 + b.late; s.did = false; s.knock = 0; w.audio.play('bot_arm', { pos: p.center, gain: 0.45, pitch: 1.5 }); return; }
+    if (s.cd <= 0 && d < 13 && w.sees(p) && w.face(p) < 0.3 && w.mayAttack(p, 'shoot', 1.8)) { s.wind = 0.85 + b.late; s.knock = 0; w.audio.play('bot_arm', { pos: p.center, gain: 0.6 }); w.audio.play('squeak', { pos: p.center, gain: 0.3, pitch: 0.5 }); }
   },
   onDestroy(p, h, w) {
     const k = h.source === 'blast' ? 1.5 : 1, open = !p.parts.shield!.alive; pop(p, h, w, 1.5); w.explode(p.center, { style: 'small', radius: 1.6, damage: 30, force: 4 }); if (!open) limbs(p, 'shield').shield.rotation.x = 0.35; fling(p, 'shield', w, h.dir, k * 0.8, { life: 7, spin: 4 }); fling(p, 'gun', w, h.dir, k); fling(p, 'head', w, h.dir, k, { up: 3.5, lights: 1.6 }); fling(p, 'hull', w, h.dir, k * 0.7, { trail: 'smoke', lights: 0.6, spin: 5 }); fling(p, 'leg_l', w, h.dir, k * 0.6); w.fx.burst(p.center, 'coins', 8, 1); w.audio.play('bot_die', { pos: p.center, gain: 0.85, pitch: rand(0.6, 0.7) }); w.shake(0.35);

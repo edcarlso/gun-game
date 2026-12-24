@@ -40,7 +40,7 @@ export const CLAW: RobotDef = {
     if (!arms.length) { // no claws left: use your head
       if (s.dash > 0) { s.dash -= dt; glow(p, 1.4); pitch = 0.5; lean = 0.18; lift = -0.05; const v = Math.hypot(b.vel.x, b.vel.z); w.walk(p, s.goal, { speed: 8.5 }); if (d < 1.35 && up) { w.hurt(8, p.center, { knock: 4 }); w.audio.play('clank', { pos: p.center, gain: 0.8, pitch: 0.8 }); s.dash = 0; s.cd = 1.4; s.daze = 0.5; } else if (s.dash <= 0 || (s.dash < 0.55 && v < 1.2)) { s.dash = 0; s.cd = 1.2; s.daze = 1; w.audio.play('clank', { pos: p.center, gain: 0.5, pitch: 1.3 }); w.fx.burst(p.center, 'sparks', 8, 0.8); } pose(); return; }
       if (s.wind > 0) { s.wind -= dt; glow(p, 1.2); pitch = -0.4; lean = -0.2; w.face(p); L.legs_a.rotation.y = Math.sin(s.t * 40) * 0.2; L.legs_b.rotation.y = -L.legs_a.rotation.y; if (s.wind <= 0) { s.dash = 0.9; s.goal = p.pos.clone().add(new THREE.Vector3(me.x - p.pos.x, 0, me.z - p.pos.z).setLength(d + 2.5)); } pose(); return; } // pawing the ground
-      if ((s.daze = (s.daze ?? 0) - dt) > 0) { reel(p); L.hull.rotation.y = Math.sin(s.t * 11) * 0.35; pose(); return; } L.hull.rotation.y = 0; glow(p, 0); w.walk(p, undefined, { stop: 2.6, speed: 4 }); if (d < 5 && up && s.cd <= 0 && w.sees(p) && w.mayAttack(p, 'melee', 1.6)) { s.wind = 0.65; w.audio.play('bot_arm', { pos: p.center, gain: 0.4, pitch: 1.6 }); } pose(); return;
+      if ((s.daze = (s.daze ?? 0) - dt) > 0) { reel(p); L.hull.rotation.y = Math.sin(s.t * 11) * 0.35; pose(); return; } L.hull.rotation.y = 0; glow(p, 0); w.walk(p, undefined, { stop: 2.6, speed: 4 }); if (d < 5 && up && s.cd <= 0 && w.sees(p) && w.mayAttack(p, 'melee', 1.6)) { s.wind = 0.65 + b.late; w.audio.play('bot_arm', { pos: p.center, gain: 0.4, pitch: 1.6 }); } pose(); return;
     }
     if (s.wind > 0) { // rears up, claws wide, then all of it at once
       s.wind -= dt; glow(p, 1 + (0.5 - s.wind)); pitch = -0.5; lift = 0.14; raise = 1.05; gape = 0.95; lean = -0.12; w.walk(p, undefined, { stop: 1.1, speed: 1.6 });
@@ -49,7 +49,7 @@ export const CLAW: RobotDef = {
     else if (s.gloat > 0) { s.gloat -= dt; glow(p, 0); raise = 0.8; gape = Math.sin(s.t * 26) > 0 ? 0.8 : 0; lift = Math.abs(Math.sin(s.t * 13)) * 0.12; w.walk(p, _v.set(p.pos.x * 2 - me.x, 0, p.pos.z * 2 - me.z), { speed: 2, face: me }); } // applause
     else {
       glow(p, 0); const far = clamp((d - 3) / 4), a = Math.sin(s.t * 1.7 + p.uid * 2.4) * 1.35 * far; _v.set(me.x + ((me.z - p.pos.z) / (d || 1)) * a, me.y, me.z - ((me.x - p.pos.x) / (d || 1)) * a); w.walk(p, _v, { stop: 0.95 * (1 - far), speed: 5 * (0.82 + 0.4 * Math.max(0, Math.sin(s.t * 4.2 + p.uid))) }); pitch = 0.1 * pace;
-      if (s.t > (s.next ?? 3)) { s.next = s.t + rand(2, 5); if (d < 12) w.audio.play('clank', { pos: p.center, gain: 0.16, pitch: rand(1.8, 2.3) }); s.arm = 0; } if (d < 1.65 && up && s.cd <= 0 && w.mayAttack(p, 'melee', 1)) { s.wind = 0.48; s.arm = arms.length > 1 && Math.random() < 0.5 ? (Math.random() < 0.5 ? 1 : -1) : 0; chat(p, w, 1.9, 0.3); }
+      if (s.t > (s.next ?? 3)) { s.next = s.t + rand(2, 5); if (d < 12) w.audio.play('clank', { pos: p.center, gain: 0.16, pitch: rand(1.8, 2.3) }); s.arm = 0; } if (d < 1.65 && up && s.cd <= 0 && w.mayAttack(p, 'melee', 1)) { s.wind = 0.48 + b.late; s.arm = arms.length > 1 && Math.random() < 0.5 ? (Math.random() < 0.5 ? 1 : -1) : 0; chat(p, w, 1.9, 0.3); }
     } pose();
   },
   onDestroy(p, h, w) {

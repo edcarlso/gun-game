@@ -348,6 +348,7 @@ export interface BotState {
   /** How far it is under the floor: 0 out, 1 gone. The core does this for arrivals and w.burrow; do not attack while > 0.2 (w.mayAttack says no). */ readonly sink: number;
   /** Facing, radians. 0 looks down +Z. Set by w.walk / w.face. */ readonly yaw: number;
   /** Multiplies its colour, above 1 glows. Use it for telegraphs; put it back to 1,1,1. Hits flash white on their own. */ readonly tint: THREE.Color;
+  /** Act two: add this to a wind-up. More than 0 when it starts where he is not looking. Set by w.mayAttack. */ readonly late: number;
 }
 /** A hit zone with its own hp: a shield, an arm gun, a rocket rack, a weak spot. */
 export interface PartZone {
@@ -475,6 +476,8 @@ export interface WorldApi {
   face(p: Prop, at?: THREE.Vector3): number;
   /** A point `dist` metres from the player it could stand on and see him from, near where it is now, or null. For shooters looking for a spot. Cheap, but not every frame. */
   spot(p: Prop, dist: number): THREE.Vector3 | null;
+  /** Act two: somewhere to wait behind something, a step or two away, or null. Once a volley, not every frame. */ cover(p: Prop): THREE.Vector3 | null;
+  /** How long he has been standing in one spot, 0 on his feet .. 1 furniture. Always 0 outside act two. */ readonly stood: number;
   /** Nothing solid between its eye and the player's (small stuff does not count). Cached for 0.15 s. */
   sees(p: Prop): boolean;
   /**
@@ -639,12 +642,15 @@ export interface FightHud {
   /** Seconds until the next wave, or null during one. */ breather: number | null;
   boss: { name: string; hp: number /* 0..1 */ } | null;
   /** Robots out of view: angle clockwise from straight ahead, radians, and whether it is about to attack. Reused array, `threatN` are valid. */ threats: { a: number; hot: boolean }[]; threatN: number;
+  /** A delivery on its way to where he is standing: what it is ('' for none), and 1 just ordered .. 0 here. */ drop: { what: string; t: number };
   /** Recent damage: where from, and 1 fresh .. 0 gone. Fixed length. */ hits: { a: number; t: number }[];
 }
 export interface Results { level: LevelId; act?: Act; mode: GameMode; /** Set when there were robots. */ fight?: { killed: number; waves: number; beaten: number; cleared: boolean; died: boolean }; score: number; pct: number; stars: number; best: boolean; destroyed: number; shots: number; topCombo: number; biggest: { name: string; value: number } | null; news: News[]; /** 0..1, when he fired enough to say. */ accuracy?: number; /** Money for it, already paid. */ aimBonus?: number; medals?: MedalLine[] }
 
 /** What UI modules can ask the game to do. */
 export interface GameApi {
+  /** Id of the player in this tab: core/profiles.ts. */ readonly who: string;
+  /** Hand the game to somebody else: everything in `save`, the place behind the menu, sound and picture. Only from the menu; false if it could not be done. */ become(id: string): boolean;
   readonly state: GameState; readonly save: SaveData; readonly input: InputState; readonly audio: AudioApi;
   readonly levels: readonly LevelDef[];
   /** Act two = with robots, act three = with fungus. Mars knows its own act. 'rampage' where there are waves means 'invasion'. */
@@ -679,6 +685,7 @@ export interface UiApi {
   announce(title: string, sub?: string, kind?: 'combo' | 'style' | 'warn' | 'star' | 'end' /* warn, and nothing that was queued follows it */): void;
   news(n: News): void;                                  // toast during play
   rack(): void;                                         // open the gun picker
+  players(ask: boolean): void;                          // another tab changed who there is, or `ask`: the one who was playing here is gone
 }
 export interface GunsmithApi {
   readonly scene: THREE.Scene; readonly camera: THREE.PerspectiveCamera;
