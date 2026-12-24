@@ -5,10 +5,11 @@ import { playedLast, REGISTRY, saveKey, seated, sit, wasDeleted } from '../core/
 import { get, tab } from '../core/store';
 import { freshSave, loadSave, outdated, writeSave } from '../core/save';
 import { credit } from '../core/board';
-import { actOf, AKIMBO, costOf, forSale, isOpen, openInvasion, openLevels, openOutbreak, ownedOf, recordOf, sectionOf, shortfall, starsToBeat, type Need } from '../core/shop';
+import { actOf, AKIMBO, costOf, FACTORY, forSale, isOpen, openInvasion, openLevels, openOutbreak, ownedOf, recordOf, sectionOf, shortfall, starsToBeat, type Need } from '../core/shop';
 import { ATTACHMENT_IDS, clockOf, INVASION_PAY, isFungus, LEVEL_IDS, LEVEL_PAY, OUTBREAK_PAY, PRICES, rankAt, RANKS, RUNG, WEAPON_IDS, type Act, type LevelId, type News, type PropId, type WeaponId } from '../core/catalog';
 import type { AudioApi, BuiltGun, Checkpoint, FightHud, FxApi, GameApi, GameMode, GameState, GunBuild, GunNode, GunsmithApi, HitInfo, HudState, InputAction, InvasionDef, LevelDef, MedalKey, MedalLine, PartZone, PropDef, Quality, Results, SaveData, StanceId, UiApi, ViewModelApi } from '../core/types';
 import { heft } from '../core/heft';
+import { byTheBook, discover, percent, shout, showOff, type ShowOff } from '../core/showoff';
 import { altOf } from '../core/jet';
 import { clamp, damp } from '../core/math';
 import { WINDOW } from '../core/tunes';
@@ -61,9 +62,8 @@ const THUMB = 0.3;
 const SQUIRT = 24;
 /** Guns kept built after being put away, so swapping back is instant. */
 const GUN_CACHE = 8;
-/** Guns that make no sense alone ship bolted to a host. */
-const STOCK_TREES: Partial<Record<string, GunNode>> = { launcher_underbarrel: { part: 'rifle_ar', kids: { under: { part: 'launcher_underbarrel' } } },
-  sniper_bolt: { part: 'sniper_bolt', kids: { top: { part: 'scope_sniper' } } }, sniper_50: { part: 'sniper_50', kids: { top: { part: 'scope_huge' } } } };
+/** What nobody pulled a trigger for himself (a fire, a wall) pays show-off money by the plainest gun fired in the last so many seconds, or he would burn the shop with one and pose with another. */
+const BLAME = 6;
 /** Degrees a bauble has to be nearer to the crosshair than something that counts before the thumb is helped towards it, and how big one ball counts as. */ const GLITTER = 2, BALL = 1.5;
 /** Is there anything in it for him? What the crosshair, the thumb and auto-fire go by. */ const worth = (d: PropDef) => d.counts !== false || (d.value > 0 && (!!d.festive || (!!d.extra && !d.shy && !d.armor)));
 const _f = new THREE.Vector3(), _t = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
@@ -85,14 +85,14 @@ export class Game implements GameApi {
   private runNews: News[] = []; private slow = { t: 0, k: 1 }; private last = 0; private time = 0; private endT = -1; private smithFrom: GameState = 'menu'; private zoom = 1; private menuT = 0; private lastTick = 0; private comboRoom = 0; /** Best score here before this run. */ private bar = 0;
   private guns = new Map<string, BuiltGun>(); private fresh = false; /** Shaders still compiling: hold the clock and the picture. */ private warming = 0; private tierCap: Quality | null = null; private onTarget = false; private lostT = 0;
   private fxHost: THREE.Scene; private bonusAt = new Map<string, { paid: number; shown: number }>(); private bonusAny = -9;
-  private hudState: HudState = { gunName: '', stanceName: '', mode: 'free', levelName: '', ammo: [], reloading: false, fireGroup: 'all', score: 0, combo: 0, comboT: 0, timeLeft: null, destruction: 0, cash: 0, aim01: 0, overlay: 'none', spread: 0, onTarget: false, fps: 60, fight: null };
+  private hudState: HudState = { gunName: '', stanceName: '', mode: 'free', levelName: '', ammo: [], reloading: false, fireGroup: 'all', score: 0, combo: 0, comboT: 0, timeLeft: null, destruction: 0, cash: 0, showOff: 0, aim01: 0, overlay: 'none', spread: 0, onTarget: false, fps: 60, fight: null };
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.engine = new Engine(canvas); this.fxHost = new THREE.Scene();
     this.audio = createAudio(); this.fx = createFx(this.fxHost, this.engine.vmScene); this.vm = createViewModel(this.audio); this.engine.vmScene.add(this.vm.object);
     this.gunner = new Gunner(this.engine, this.fx, this.audio, this.vm, {
       hit: (k) => { if (this.mark(k)) return; this.audio.play('hitmarker', { gain: k ? 0.5 : 0.25, pitch: k ? 0.8 : 1.2 }); },
-      shot: () => { this.shots++; this.save.shots++; },
+      shot: () => { this.shots++; this.save.shots++; const id = this.build.id, x = this.show.extra; let a = this.worn.get(id); if (!a) this.worn.set(id, (a = { x, t: 0 })); a.x = x; a.t = this.time; this.fired = a; },
     });
     this.syncBuilds(); this.build = this.save.builds.find((b) => b.id === this.save.equipped) ?? this.save.builds[0]!;
     this.ui = createUi(uiRoot, this); this.smith = createGunsmith(uiRoot, this); this.smith.scene.environment ??= this.engine.roomEnv;
@@ -168,11 +168,13 @@ export class Game implements GameApi {
     const ok = (n?: GunNode): boolean => { if (!n) return false; try { getPart(n.part); } catch { return false; } return Object.values(n.kids ?? {}).every(ok); };
     const all = [...this.save.builds, ...(this.save.shelved ?? [])].filter((b) => b && typeof b.id === 'string' && ok(b.tree) && !!getPart(b.tree.part).weapon), usable = (b: GunBuild) => (b.custom ? !shortfall(this.save, b.tree).size : ownedOf(this.save, b.id.slice(6) as WeaponId) > 0);
     this.save.builds = all.filter(usable); const shelf = all.filter((b) => b.custom && !usable(b)); if (shelf.length) this.save.shelved = shelf; else delete this.save.shelved;
-    for (const id of WEAPON_IDS) if (ownedOf(this.save, id) && !this.save.builds.some((b) => b.id === stock(id))) this.save.builds.push({ id: stock(id), name: getPart(id).name, tree: STOCK_TREES[id] ?? { part: id }, finish: 'stock', stance: 'auto' });
+    for (const id of WEAPON_IDS) if (ownedOf(this.save, id) && !this.save.builds.some((b) => b.id === stock(id))) this.save.builds.push({ id: stock(id), name: getPart(id).name, tree: FACTORY[id] ?? { part: id }, finish: 'stock', stance: 'auto' });
     const order = (b: GunBuild) => (b.custom ? 1000 : WEAPON_IDS.indexOf(b.id.slice(6) as never)); this.save.builds.sort((a, b) => order(a) - order(b));
     if (!this.save.builds.some((b) => b.id === this.save.equipped)) this.save.equipped = this.save.builds[0]!.id;
   }
-  private autoStance(g: BuiltGun): StanceId { return g.size === 'heavy' ? 'commando' : g.size === 'shoulder' ? 'shoulder' : 'classic'; }
+  /** How a build ends up in his hands: the way he asked for, if it can be done and he has two of everything it takes. */
+  private holdOf(b: GunBuild): StanceId { const size = getPart(b.tree.part).size ?? 'longarm', ok = this.vm.stancesFor({ size }, !shortfall(this.save, b.tree, 2).size), book = byTheBook(size); return b.stance !== 'auto' && ok.includes(b.stance) ? b.stance : ok.includes(book) ? book : ok[0]!; }
+  showOff(b: GunBuild) { return showOff(b.tree, b.finish, this.holdOf(b), getPart); } holdName(b: GunBuild) { return this.vm.stanceName(this.holdOf(b)); }
   /** Freeze the run while the rack is open: picking a gun should not cost seconds. */
   chooseGun(open: boolean) {
     if (this.state !== 'playing' || open === this.choosing) return; this.choosing = open; this.input.queue.length = 0; this.desktop.reset(); this.input.lookX = this.input.lookY = 0;
@@ -186,8 +188,7 @@ export class Game implements GameApi {
   }
   private trimGuns() { for (const [k, g] of this.guns) { if (this.guns.size <= GUN_CACHE) return; if (g !== this.right && g !== this.left) { this.guns.delete(k); g.dispose(); } } }
   private equipBuild(b: GunBuild) {
-    this.build = b; this.right = this.gun(b, 'R'); const ok = this.vm.stancesFor(this.right, this.pair());
-    const st = b.stance !== 'auto' && ok.includes(b.stance) ? b.stance : ok.includes(this.autoStance(this.right)) ? this.autoStance(this.right) : ok[0]!;
+    this.build = b; this.right = this.gun(b, 'R'); const st = this.holdOf(b); this.show = this.showOff(b);
     this.left = AKIMBO.has(st) ? this.gun(b, 'L') : null; this.vm.equip(this.right, this.left, st); this.gunner.setGuns(this.right, this.left); this.weigh(); this.trimGuns();
   }
   private weigh() { this.load = heft((this.right?.kg ?? 0) + (this.left?.kg ?? 0)); }
@@ -195,13 +196,13 @@ export class Game implements GameApi {
   private pair() { return !shortfall(this.save, this.build.tree, 2).size; }
   stancesForEquipped() { return this.vm.stancesFor(this.right!, this.pair()).map((id) => ({ id, name: this.vm.stanceName(id) })); }
   setStance(s: StanceId) {
-    if (!this.right || !this.vm.stancesFor(this.right, this.pair()).includes(s)) return; this.build.stance = s; this.vm.cancel();
+    if (!this.right || !this.vm.stancesFor(this.right, this.pair()).includes(s)) return; this.build.stance = s; this.show = this.showOff(this.build); this.vm.cancel();
     this.left = AKIMBO.has(s) ? this.left ?? this.gun(this.build, 'L') : null; this.vm.setStance(s, this.left); this.gunner.setGuns(this.right, this.left); this.weigh(); this.trimGuns(); this.commit();
   }
   play(id: LevelId, mode: GameMode, act: Act = 1, over = false) {
     act = actOf(id, act); const inv = this.robots(id, act); if (inv ? mode === 'rampage' : mode === 'invasion') mode = inv ? 'invasion' : 'rampage';
     this.mode = mode; this.act = act; if (!this.world || !this.fresh || this.level?.id !== id || this.builtAct !== act || this.builtFestive !== this.save.settings.festive) this.loadLevel(id, act); this.fresh = false; this.owed = this.bow = 0; this.save.lastLevel = id; this.save.lastAct = act; if (over && mode === 'invasion') this.forget(id, act); const from = this.checkAt(id, mode, act); this.sharp = this.soft = 0; this.enlist(inv, from); this.bar = recordOf(this.save, id, act)?.best ?? 0; this.comboRoom = COMBO_BURST; this.bonusAt.clear(); this.score = this.combo = this.comboT = this.topCombo = this.shots = this.kills = 0; this.score = this.carried = from?.score ?? 0; this.gunner.beats.load(from?.tally); this.uncounted = !!from && !from.tally; this.gongs = []; this.settled = false; this.threeAt = null; this.hinted = false; this.clean = true; this.biggest = null; this.runNews = []; this.endT = -1; this.timeLeft = mode === 'rampage' ? clockOf(id, act) : null; this.slow.t = 0; this.lastTick = 0;
-    this.audio.setBoss(false); this.gunner.refill(); this.equipBuild(this.build); this.setState('playing'); this.desktop.lock(); this.prebuild();
+    this.worn.clear(); this.fired = null; this.poseCash = this.poseBase = this.poseRest = 0; this.audio.setBoss(false); this.gunner.refill(); this.equipBuild(this.build); this.setState('playing'); this.desktop.lock(); this.prebuild();
     const hello = () => this.ui.announce(this.level!.name, from ? words(act).again : mode === 'rampage' ? `Wreck everything. ${Math.ceil(this.timeLeft!)} seconds.` : inv && !inv.calm ? inv.hello ?? (mode === 'free' ? words(act).helloFree : words(act).hello) : inv ? (act === 3 && inv.hello) || 'Wreck everything. Take your time.' : 'No clock. No rules.', 'star');
     if (this.warming) { this.ui.setState('loading'); this.ui.setLoading(0.8, 'LOADING AMMO'); this.onWarm = () => { if (this.state === 'playing') { this.ui.setState('playing'); hello(); } }; } else hello();
   }
@@ -283,7 +284,7 @@ export class Game implements GameApi {
   finish() {
     if (!this.world || !this.level) return; const f = this.fight, early = this.early, pct = early ? this.razed() : this.pct(), stars = this.stars(), r = this.record(), best = this.score > this.bar; if (f?.cleared) r.cleared = true;
     r.stars = Math.max(r.stars, stars); r.best = Math.max(r.best, this.score); r.bestPct = Math.max(r.bestPct, pct); const accuracy = accuracyOf(this.gunner.beats) ?? undefined, aimBonus = this.tip(); this.decorate(); this.save.biggestCombo = Math.max(this.save.biggestCombo, this.topCombo); this.commit(); this.world.truce();
-    this.state = 'results'; /* the medals are to say how it went, not how it is going */ this.setState('results', { level: this.level.id, act: this.act, ...(f && !early ? { fight: { killed: f.kills, waves: f.hudWaves, beaten: f.beaten, cleared: f.cleared, died: this.died } } : {}), mode: this.mode, score: this.score, pct, stars, best, destroyed: this.kills, shots: this.shots, topCombo: this.topCombo, biggest: this.biggest, accuracy, aimBonus, medals: this.medalLines(), news: this.runNews.filter((n) => n.type === 'level' || (!ownedOf(this.save, n.id as WeaponId) && PRICES[n.id as WeaponId] <= this.save.cash)) });
+    this.state = 'results'; /* the medals are to say how it went, not how it is going */ this.setState('results', { level: this.level.id, act: this.act, ...(f && !early ? { fight: { killed: f.kills, waves: f.hudWaves, beaten: f.beaten, cleared: f.cleared, died: this.died } } : {}), mode: this.mode, score: this.score, pct, stars, best, destroyed: this.kills, shots: this.shots, topCombo: this.topCombo, biggest: this.biggest, accuracy, aimBonus, showOff: { cash: this.poseCash, extra: this.poseBase ? this.poseCash / this.poseBase : 0 }, medals: this.medalLines(), news: this.runNews.filter((n) => n.type === 'level' || (!ownedOf(this.save, n.id as WeaponId) && PRICES[n.id as WeaponId] <= this.save.cash)) });
   }
   openGunsmith(id?: string) { this.smithFrom = this.state === 'playing' ? 'paused' : this.state; this.world?.hush(); this.setState('gunsmith'); this.smith.open(this.save.builds.find((b) => b.id === id) ?? this.build); }
   closeGunsmith() {
@@ -298,9 +299,19 @@ export class Game implements GameApi {
   private pct() { return this.fight ? this.fight.pct : this.razed(); }
   /** How much of the place is gone, robots or no robots. */
   private razed() { return this.world?.total ? this.world.destroyed / this.world.total : 0; }
-  /** Money. Without `score` it is a settling up afterwards: no part of the run, and nobody shouts about it. */
-  private award(v: number, score = true) {
-    const s = this.save, had = s.cash; if (score) this.score += v; s.career += v; s.cash += v; if (s.settings.unlockAll) return;
+  // ── showing off ──  What things pay when they break pays more out of a silly gun. Waves, medals, aim and the clock do not.
+  /** What is in his hands now. */ private show!: ShowOff; /** The one the screen knows about. */ private shown: ShowOff | null = null; /** By build: how silly it was when it last fired, and when. */ private worn = new Map<string, { x: number; t: number }>(); private fired: { x: number; t: number } | null = null;
+  /** Paid for it in this run, for how much damage, and the cents still owed: teacups are $1 each. */ private poseCash = 0; private poseBase = 0; private poseRest = 0;
+  /** The share on top for this hit. It goes by the gun that did it, as it was then: nothing he picks up, paints or turns over afterwards counts. */
+  private pose(h?: HitInfo) {
+    if (h?.foe) return 0; const w = h?.build ? this.worn.get(h.build) : undefined, last = this.fired ?? { x: this.show.extra }; if (w) return w.x; if (!h || h.source === 'bullet') return last.x;
+    let x = Infinity; for (const a of this.worn.values()) if (this.time - a.t < BLAME) x = Math.min(x, a.x); return x < Infinity ? x : last.x;
+  }
+  /** Pay for something broken. `x` on top is cash and nothing else. */
+  private earn(v: number, x: number) { const c = v * x + this.poseRest, e = Math.floor(c + 1e-9); this.poseRest = c - e; this.poseBase += v; this.poseCash += e; this.award(v, true, e); }
+  /** Money. Without `score` it is a settling up afterwards: no part of the run, and nobody shouts about it. `extra` is only for spending. */
+  private award(v: number, score = true, extra = 0) {
+    const s = this.save, had = s.cash; if (score) this.score += v; s.career += v; s.cash += v + extra; if (s.settings.unlockAll) return;
     const id = this.level!.id, act = this.act, pct = this.pct(), beat = id === 'mars' ? !!this.fight?.cleared : pct >= STARS[starsToBeat(id, act) - 1]!;
     const news: News[] = openLevels(s, beat && act === 1 ? id : undefined).map((x) => ({ id: x, type: 'level' })); if (beat) news.push(...openInvasion(s, { id, act }).map((x): News => ({ id: x, type: 'level', act: 2 })), ...openOutbreak(s, { id, act }).map((x): News => ({ id: x, type: 'level', act: 3 })));
     // A gun he can now pay for is for the results. Nobody wants a catalogue in the middle of it.
@@ -311,13 +322,13 @@ export class Game implements GameApi {
     if (this.state !== 'playing' || h.damage >= 1e9 && h.source === 'impact' || h.foe && (!p.bot || h.source === 'script')) return; // robots pay for their own mess, and nobody pays for a robot that blew itself up
     if (p.def.festive) { this.treat(p, h); return; } this.owedAt = this.time; const T = this.gunner.beats, style = !!h.weak || !!h.air, stuck = !style && !!this.fight && !this.early && this.combo >= PLAIN; if (h.weak) T.soft++; if (h.air) T.air++; if (stuck && !this.hinted) { this.hinted = true; this.ui.announce('AIM FOR x4', undefined, 'style'); }
     if (!stuck && (this.comboRoom >= 1 || !this.combo)) { this.combo++; this.comboRoom = Math.max(0, this.comboRoom - 1); } this.comboT = 1; this.topCombo = Math.max(this.topCombo, this.combo); T.combo = Math.max(T.combo, this.combo); this.kills++; credit(this.save, h.build ?? this.build.id);
-    const mult = Math.min(5, 1 + Math.floor(this.combo / 5)), v = this.pay(p.def.value + (mult - 1) * Math.min(p.def.value, COMBO_CAP), !!p.bot); this.award(v); if (!this.biggest || p.def.value > this.biggest.value) this.biggest = { name: p.def.name, value: p.def.value };
+    const mult = Math.min(5, 1 + Math.floor(this.combo / 5)), v = this.pay(p.def.value + (mult - 1) * Math.min(p.def.value, COMBO_CAP), !!p.bot), x = this.pose(h); this.earn(v, x); if (!this.biggest || p.def.value > this.biggest.value) this.biggest = { name: p.def.name, value: p.def.value };
     if (this.combo % 5 === 0 && this.combo !== this.lastChime) { this.lastChime = this.combo; this.audio.play('combo_up', { gain: 0.6, pitch: 0.8 + Math.min(1, this.combo / 60) }); } const s = this.screen(p.center); if (s) this.ui.pop(s.x, s.y, `$${v.toLocaleString('en-US')}`, p.def.value >= 1000 ? 3 : p.def.value >= 200 ? 2 : p.def.value >= 40 ? 1 : 0);
-    if (h.air) this.onBonus(p.center, 'SKEET', clamp(p.def.value * SKEET, SKEET_MIN, SKEET_MAX), !!p.bot);
+    if (h.air) this.onBonus(p.center, 'SKEET', clamp(p.def.value * SKEET, SKEET_MIN, SKEET_MAX), !!p.bot, false, x);
   }
   /** Put holiday stuff where there is none yet. For the tests and dev pages. */ dress(f: Parameters<typeof festoon>[2]) { if (this.world && this.level) festoon(this.world, this.level, f); }
   /** Holiday stuff: the plain price, and nothing that a medal or a multiplier could tell apart from a day in June. */
-  private treat(p: PropImpl, h: HitInfo) { if (!(p.def.value > 0)) return; const v = this.pay(p.def.value), s = this.screen(p.center); this.award(v); credit(this.save, h.build ?? this.build.id); if (s) this.ui.pop(s.x, s.y, `$${v.toLocaleString('en-US')}`, p.def.value >= 40 ? 1 : 0); }
+  private treat(p: PropImpl, h: HitInfo) { if (!(p.def.value > 0)) return; const v = this.pay(p.def.value), s = this.screen(p.center); this.earn(v, this.pose(h)); credit(this.save, h.build ?? this.build.id); if (s) this.ui.pop(s.x, s.y, `$${v.toLocaleString('en-US')}`, p.def.value >= 40 ? 1 : 0); }
   /** Things pay what the place pays. In acts two and three robots, and anything to do with them, pay better. */
   private pay(v: number, bots = false) { const id = this.level!.id; return Math.max(1, Math.round(v * (!bots || this.act === 1 ? LEVEL_PAY[id] : this.act === 3 ? OUTBREAK_PAY(id) : INVASION_PAY(id)))); }
   private lastChime = 0;
@@ -332,8 +343,8 @@ export class Game implements GameApi {
   /** Something came off a robot. */
   private onPart(p: PropImpl, z: PartZone, at = p.center) { if (this.state !== 'playing') return; this.ui.hit('kill'); if (z.value) this.onBonus(at, z.label ?? 'PART OFF', z.value, !!p.bot); }
   /** Trick bonus. Nine pellets in one bullseye are one bullseye. */
-  private onBonus(p: THREE.Vector3, label: string, v: number, bots = false, quiet = false) {
-    if (this.state !== 'playing' || !(v > 0)) return; let b = this.bonusAt.get(label); if (!b) this.bonusAt.set(label, (b = { paid: -9, shown: -9 })); if (this.time - b.paid < 0.35) return; b.paid = this.time; v = this.pay(v, bots); this.award(v); if (quiet) return;
+  private onBonus(p: THREE.Vector3, label: string, v: number, bots = false, quiet = false, x = this.pose()) {
+    if (this.state !== 'playing' || !(v > 0)) return; let b = this.bonusAt.get(label); if (!b) this.bonusAt.set(label, (b = { paid: -9, shown: -9 })); if (this.time - b.paid < 0.35) return; b.paid = this.time; v = this.pay(v, bots); this.earn(v, x); if (quiet) return;
     if (this.time - this.bonusAny < 0.12 || this.time - b.shown < 0.7) return; this.bonusAny = b.shown = this.time; const s = this.screen(p); if (s) this.ui.pop(s.x, s.y, `${label} +$${v}`, 2);
   }
   private screen(p: THREE.Vector3) { const v = p.clone().project(this.engine.camera); return v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1 ? null : { x: ((v.x + 1) / 2) * this.engine.w, y: ((1 - v.y) / 2) * this.engine.h }; }
@@ -342,7 +353,7 @@ export class Game implements GameApi {
     if (typeof a === 'object') { const b = this.save.builds[a.slot]; if (b && b !== this.build) this.equip(b.id); return; }
     const n = this.save.builds.length, i = this.save.builds.indexOf(this.build);
     if (a === 'reload') this.gunner.reload(); else if (a === 'next' || a === 'prev') { if (n > 1) this.equip(this.save.builds[(i + (a === 'next' ? 1 : n - 1)) % n]!.id); } else if (a === 'guns') { if (n > 1) this.ui.rack(); } else if (a === 'last') { const id = this.save.recent?.find((x) => x !== this.save.equipped && this.save.builds.some((b) => b.id === x)); if (id) this.equip(id); } else if (a === 'pause') this.pause(); else if (a === 'gunsmith') this.openGunsmith();
-    else if (a === 'stance') { const l = this.stancesForEquipped(), k = l.findIndex((x) => x.id === this.vm.stance), s = l[(k + 1) % l.length]!; if (l.length > 1) { this.setStance(s.id); this.ui.announce(s.name, undefined, 'style'); } }
+    else if (a === 'stance') { const l = this.stancesForEquipped(), k = l.findIndex((x) => x.id === this.vm.stance), s = l[(k + 1) % l.length]!; if (l.length > 1) { this.setStance(s.id); this.ui.announce(this.show.grip ? `${s.name}, ${percent(this.show.grip)} CASH` : s.name, undefined, 'style'); } }
     else if (a === 'flourish') { if (!this.vm.busy && !this.gunner.reloading) this.ui.announce(this.vm.flourish(), undefined, 'style'); } else if (a === 'firegroup') this.ui.announce({ all: 'ALL GUNS', main: 'MAIN GUN ONLY', mounted: 'MOUNTED GUNS ONLY' }[this.gunner.cycleGroup()], undefined, 'style');
   }
   /** Which bit of it to lean towards: the middle, or its open soft spot once he is aiming nearer to that. The thumb still has to go and find it. */
@@ -399,7 +410,8 @@ export class Game implements GameApi {
     if (this.endT < 0 && !this.fight && w.total > 0 && w.destroyed >= w.total && this.bow <= 0) { this.endT = 3; this.ui.announce('TOTAL DESTRUCTION', 'Nothing left. Beautiful.', 'star'); this.audio.play('ui_fanfare'); if (this.timeLeft) this.award(Math.round(this.timeLeft) * 25); }
     if (this.endT > 0) { this.endT -= real; if (this.endT <= 0) { this.finish(); return; } }
     const h = this.hudState, merged = g.weapons.map((mw, k2): HudState['ammo'][number] => { const sl = this.gunner.slots.filter((x) => x.i === k2); return { name: mw.def.name, cur: sl.reduce((a, x) => a + x.ammo, 0), max: sl.length * mw.stats.magSize, alt: k2 > 0 && !!mw.def.underslung, altKind: k2 > 0 && mw.def.underslung ? 'boom' : wet && mw.stats.projectile === 'flame' ? 'wet' : undefined }; });
-    Object.assign(h, { gunName: this.build.name, stanceName: this.vm.stanceName(this.vm.stance), mode: this.mode, levelName: this.level!.name, ammo: merged, reloading: this.gunner.reloading, fireGroup: this.gunner.group, score: this.score, combo: this.combo, comboT: Math.max(0, this.comboT), timeLeft: this.timeLeft, destruction: this.fight?.calm || this.fight?.eve ? this.razed() : this.pct(), cash: this.save.cash, aim01: this.vm.peek ? 0 : this.vm.aim01, overlay: opt?.overlay && this.vm.aim01 > 0.85 ? opt.overlay : 'none', spread: g.weapons[0]!.stats.pellets > 1 ? (Math.tan(this.gunner.cone(g.weapons[0]!.stats.spread, this.vm.aim01)) / Math.tan((e.camera.fov * Math.PI) / 360)) * e.h * 0.5 : (g.weapons[0]!.stats.spread * 5 + this.gunner.heat * 18 + p.speed01 * 8) * (1 - this.vm.aim01 * 0.6), onTarget: onT || !!this.gunner.magnet, fps: e.fps, fight: this.fight && !this.fight.calm && !this.fight.eve ? this.fightHud : null } satisfies HudState);
+    Object.assign(h, { gunName: this.build.name, stanceName: this.vm.stanceName(this.vm.stance), mode: this.mode, levelName: this.level!.name, ammo: merged, reloading: this.gunner.reloading, fireGroup: this.gunner.group, score: this.score, combo: this.combo, comboT: Math.max(0, this.comboT), timeLeft: this.timeLeft, destruction: this.fight?.calm || this.fight?.eve ? this.razed() : this.pct(), cash: this.save.cash, showOff: this.show.extra, aim01: this.vm.peek ? 0 : this.vm.aim01, overlay: opt?.overlay && this.vm.aim01 > 0.85 ? opt.overlay : 'none', spread: g.weapons[0]!.stats.pellets > 1 ? (Math.tan(this.gunner.cone(g.weapons[0]!.stats.spread, this.vm.aim01)) / Math.tan((e.camera.fov * Math.PI) / 360)) * e.h * 0.5 : (g.weapons[0]!.stats.spread * 5 + this.gunner.heat * 18 + p.speed01 * 8) * (1 - this.vm.aim01 * 0.6), onTarget: onT || !!this.gunner.magnet, fps: e.fps, fight: this.fight && !this.fight.calm && !this.fight.eve ? this.fightHud : null } satisfies HudState);
+    if (this.shown !== this.show) { this.shown = this.show; const n = discover(this.save, this.show.odd)[0]; if (n) { this.ui.announce(shout(n.name, this.show), undefined, 'style'); this.audio.play('ui_fanfare', { gain: 0.5 }); this.commit(); } }
     this.ui.hud(h);
   }
   private bossWas = false;

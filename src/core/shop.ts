@@ -4,6 +4,9 @@ import type { GunNode, LevelRecord, SaveData, StanceId } from './types';
 
 /** Stances with a gun in each hand need two of everything. */
 export const AKIMBO: ReadonlySet<StanceId | 'auto'> = new Set<StanceId | 'auto'>(['akimbo', 'akimbo_x', 'gangsta_x2']);
+/** Guns that make no sense alone ship bolted to a host. */
+export const FACTORY: Partial<Record<WeaponId, GunNode>> = { launcher_underbarrel: { part: 'rifle_ar', kids: { under: { part: 'launcher_underbarrel' } } },
+  sniper_bolt: { part: 'sniper_bolt', kids: { top: { part: 'scope_sniper' } } }, sniper_50: { part: 'sniper_50', kids: { top: { part: 'scope_huge' } } } };
 /** Parts still to be bought, with how many. */
 export type Need = ReadonlyMap<PartId, number>;
 

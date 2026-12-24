@@ -41,6 +41,8 @@ export interface GunMeta {
   lock?: RigNode;
   /** Cylinder chambers per revolution. */
   steps?: number;
+  /** When in the time between two shots the cylinder comes round, as shares of it: from, to. Without it, at once. */
+  turn?: readonly [from: number, to: number];
   /** Sockets that ride on a moving node. */
   ride?: Record<string, RigNode>;
   /** Mounting point for underslung weapons: touches the host rail. */

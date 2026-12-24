@@ -3,7 +3,7 @@ import type { Surf } from '../../core/sculpt';
 import { BORE, BRASS, Gun, PI, RUBBER, STEEL, TAU, blade, notch, paint, post, rail, screws, serrate, sil, sock, strip, tones, turned } from './kit';
 
 /** Radiation trefoil on a yellow disc. */
-const trefoil = (g: CanvasRenderingContext2D, w: number, h: number) => {
+export const trefoil = (g: CanvasRenderingContext2D, w: number, h: number) => {
   const x = w / 2, y = h / 2, R = h * 0.47; g.fillStyle = '#f5c518'; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.strokeStyle = g.fillStyle = '#17181a'; g.lineWidth = h * 0.03; g.beginPath(); g.arc(x, y, R * 0.93, 0, 7); g.stroke();
   for (let i = 0; i < 3; i++) { const a = PI / 6 + (i * TAU) / 3; g.beginPath(); g.arc(x, y, R * 0.78, a, a + PI / 3); g.arc(x, y, R * 0.26, a + PI / 3, a, true); g.fill(); } g.beginPath(); g.arc(x, y, R * 0.16, 0, 7); g.fill();
 };

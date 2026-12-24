@@ -43,4 +43,10 @@ export const BOOMS: Recipes<BoomName> = {
     const s = k.noise(2.6, 'pink'); k.sweep(s, 'lp', (t) => 200 + 1500 * Math.exp(-(((t - 0.9) / 0.4) ** 2)), 0.9); k.env(s, [0, 0], [0.8, 1], [1.2, 0.7], [2.6, 0]); k.mix(a, k.norm(s), 0.55, 0.4); yield;
     return k.finish(k.sat(a, 1.8), 1, 1.6);
   }),
+  // The big one with the reverb taken away: crack, one deep knock, and the air falling back in. Short enough to do again in a second.
+  boom_nukelet: R(3, 32000, function* (k) {
+    const a = yield* boom(k, { len: 2.1, peak: 1, T: 0.008, bright: 8000, dark: 170, body: 0.17, sub: [112, 27, 0.075, 0.42], drive: 8, rumble: [0.42, 0.36], debris: 14, slaps: [[0.24, 0.14], [0.55, 0.08]] }); yield;
+    k.mix(a, k.exp(k.hp(k.noise(0.06), 2400), 0.008), 0, 0.5); const s = k.noise(0.9, 'pink'); k.sweep(s, 'lp', (t) => 180 + 1300 * Math.exp(-(((t - 0.3) / 0.14) ** 2)), 0.9); k.env(s, [0, 0], [0.26, 1], [0.45, 0.6], [0.9, 0]); k.mix(a, k.norm(s), 0.16, 0.26); yield;
+    return k.finish(k.sat(a, 1.5), 0.96, 0.6);
+  }),
 };

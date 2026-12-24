@@ -33,7 +33,7 @@ const THROW = 11, LOFT = 4, EMPTY = 0.25, TANKS = 2;
 /** Something heavy stops climbing here, radians. */
 const CEILING = 0.12;
 
-/** One shot and it is a stick. Those are never left empty for long: */ const few = (w: { magSize: number }) => w.magSize <= 2;
+/** One shot and it is a stick. Those are never left empty for long: */ const few = (w: { magSize: number; projectile: string }) => w.magSize <= 2 || w.projectile === 'nukelet' /* nor is anything else with an atom in it */;
 /** this many seconds at most, whatever else he is doing. Put away counts. */ const patience = (w: { reloadTime: number }) => w.reloadTime + 1.5;
 /** Fires every weapon in the current contraption. Yes, all of them. */
 export class Gunner {
@@ -103,11 +103,10 @@ export class Gunner {
       if (st.sound === 'gau8') brrt = true;
       const holdFires = st.auto || !root || autoFire, trigger = holdFires || edge || s.burst > 0;
       if (!trigger || s.cd > 0) continue;
-      // Dual wield alternates hands for semi-autos, tapped or held; full autos just run half a beat apart.
+      // Dual wield alternates hands for semi-autos, tapped or held; full autos take turns when tapped and run half a beat apart when held.
       if (pair && s.i === 0) {
         const other = this.slots.find((x) => x.i === 0 && x.hand !== s.hand)!;
-        if (st.auto) { if (edge && s.hand === 'left') { s.cd = 30 / st.rpm; continue; } }
-        else if (s.burst <= 0) { if (this.turn !== s.hand && other.ammo > 0) continue; this.turn = other.hand; other.cd = Math.max(other.cd, 30 / st.rpm); }
+        if (st.auto ? edge : s.burst <= 0) { if (this.turn !== s.hand && other.ammo > 0 && !(st.auto && other.cd > 0)) continue; this.turn = other.hand; other.cd = Math.max(other.cd, 30 / st.rpm); }
       }
       if (st.burst && s.burst <= 0) s.burst = st.burst;
       const gap = 60 / st.rpm; let n = 0;
@@ -165,7 +164,7 @@ export class Gunner {
         const h = w.raycast(cam.position, d, 120), target = h ? h.point : cam.position.clone().addScaledVector(d, 80), start = from.clone();
         const block = w.raycast(cam.position, _a.copy(start).sub(cam.position).normalize(), cam.position.distanceTo(start)); if (block) start.copy(cam.position).addScaledVector(d, 0.2);
         const v = target.sub(start); if (v.dot(d) < 0.5) v.copy(d); v.normalize().multiplyScalar(st.speed ?? 30);
-        if (st.projectile === 'grenade') v.y += (st.speed ?? 20) * 0.07;
+        if (st.projectile === 'grenade') v.y += (st.speed ?? 20) * 0.07; else if (st.projectile === 'nukelet') v.y += (2.5 * Math.min(h?.dist ?? 45, 45)) / (st.speed ?? 30); // as much as it falls on the way there
         proj.add(st.projectile, start, v, st.splash, st.damage, true, beat, aim);
       }
     }

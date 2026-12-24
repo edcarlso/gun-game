@@ -48,10 +48,10 @@ export class WInfo {
   /** A point given in weapon group space, expressed in a rig node's own frame so it rides along when the node moves. */
   on(n: RigNode, p: THREE.Vector3 | readonly number[]) { const r = this.rest.get(n)!, v = p instanceof THREE.Vector3 ? p.clone() : v3(p); return v.sub(r.x.p).applyQuaternion(r.x.q.clone().invert()); }
   nodeBox(n: RigNode) { return boundsIn(this.rig[n]!, this.group); }
-  /** Loose copy of the magazine / rocket, origin = node origin, hidden junk stripped. */
-  cloneCargo(): THREE.Group | null {
+  /** Loose copy of the magazine / rocket, origin = node origin, hidden junk stripped. Numbered rounds are all there, unless it is the `old` one. */
+  cloneCargo(old = false): THREE.Group | null {
     const n = this.cargo?.node; if (!n) return null; const src = this.rig[n]!, g = new THREE.Group(), c = src.clone(true); c.position.set(0, 0, 0); c.quaternion.identity(); c.visible = true;
-    const prune = (o: THREE.Object3D) => { for (const k of [...o.children]) if (!k.visible && n === 'mag') o.remove(k); else { if (n === 'round') k.visible = true; prune(k); } }; prune(c); g.add(c); return g;
+    const prune = (o: THREE.Object3D) => { for (const k of [...o.children]) if (!k.visible && n === 'mag' && (old || !/^r\d/.test(k.name))) o.remove(k); else { if (n === 'round' || !old) k.visible = true; prune(k); } }; prune(c); g.add(c); return g;
   }
   has(n: RigNode) { return !!this.rig[n]; }
   /** Put a node at `v` (0 rest .. 1 open). `rv` lets rotation lead translation, as on a turn-bolt. */

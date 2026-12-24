@@ -14,6 +14,7 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/core/shop.ts` | `ownedOf`, `shortfall`, `costOf`, `CAMPAIGN`, `stepAfter`, `isOpen(save, id, act)`, `recordOf`, `nextUp` | Who owns what and what is open: pure functions on the save |
 | `src/core/medals.ts` | `medalsFor`, `judge`, `medalPay`, `accuracyOf` | The table of medals and who has earned one: pure functions |
 | `src/core/heft.ts` | `kilos`, `loadOf`, `heft` | What a build weighs and what that costs him. The only copy of either sum |
+| `src/core/showoff.ts` | `showOff`, `MOST`, `SURPRISES`, `percent`, `discover` | What a silly gun earns on top, and why. The only copy of the sum |
 | `src/game/tally.ts` | `Beats` | Accuracy and everything else a medal is judged by, during a run |
 | `src/core/sculpt.ts`, `mats.ts` | `Sculpt`, `mats`, `signTexture` | Procedural modelling, shared materials |
 | `src/core/engine.ts` | `Engine` | Renderer, sky, quality tiers, adaptive resolution, shader warm-up, context-loss recovery, two-pass viewmodel |
@@ -29,12 +30,13 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/game/spores.ts` | `Spores` | Act three's holes in the floor, spore clouds, puddles and lobbed blobs |
 | `src/core/words.ts` | `words(act)` | Every text that depends on the act (robots or fungus): use it, never write either in the UI |
 | `src/game/gunner.ts` | `Gunner` | Firing, ammo, hitscan |
-| `src/game/projectiles.ts` | `Projectiles` | Rockets, grenades, thrown fuel tanks, fireworks, the nuke |
+| `src/game/projectiles.ts` | `Projectiles` | Rockets, grenades, thrown fuel tanks, fireworks, the nuke and the little ones |
 | `src/core/jet.ts`, `spill.ts` | `JET`, `altOf`, `bite` | Numbers of the flamethrower that rules, picture and shop share; what ALT does on a build |
 | `src/game/shrooms.ts` | `Shrooms` | Act three's scenery as something that breaks. `w.shrooms`, made the first time anything grows |
 | `src/game/fuel.ts` | `Fuel` | Liquid fire: globs in flight, puddles, what sticks to things. One per `World`, as `w.fuel` |
 | `src/game/tinder.ts` | `Tinder` | Wooden and paper signs on fire: what lights them, how long they take. `w.tinder` |
 | `src/fx/rope.ts` | `Rope` | Everything the flamethrower draws |
+| `src/fx/nuke.ts`, `src/fx/nukelet.ts` | `Nukes`, `Nukelets` | The mushroom cloud, and the 1.5 m ones: all of those are one instanced draw, `SLOTS` at most, the oldest goes first |
 | `src/game/game.ts` | `Game` | State machine, scoring, unlocks, implements `GameApi` |
 | `src/core/tunes.ts` | `TUNES`, `Song`, `deal`, `WINDOW` | What the steel targets and every metal sign play, one note a hit |
 | `src/props/steel.ts` | `play`, `musical`, `knell` | Who gets to play it, who is paid when, and which signs are metal |
@@ -76,6 +78,15 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 - Ammo stays with a gun that is put away (`Gunner.stash`); a run starts with everything full. Built guns are cached in `Game.guns`, so never dispose one you were handed.
 - `play()` is synchronous, but the clock and picture hold (`game.warming > 0`, loading screen up) until shaders have compiled. Direct `step()` calls ignore that.
 
+## Show-off pay
+A build pays up to twice its cash for being ridiculous: paint, parts, guns on guns, a grip that is not in the manual, and surprises. `showOff()` in `core/showoff.ts` does the sum for the workshop, the round and the wallet alike.
+- **Cash only.** Never `score`, `career`, stars, medals or the clock: `earn` in `game.ts` hands `award` the extra by itself. Only things that break pay it, and tricks on them. Waves, winning, medals, aim and seconds left do not. Pops show the plain price, so they still add up to the score.
+- It reads `kind`, `weapon`, `weight` and `underslung`, so a new gun or part needs no entry. A gun as sold is x1: what stands in `FACTORY` (`shop.ts`) is nobody's idea.
+- Each ingredient flattens out towards its `MOST`. A second copy counts half, a third a quarter; a passenger counts by its weight (`BIG`), up to three times a feather, or a pile of cheap rifles would beat a gatling, and one that hangs under a barrel half. Too much money about: turn down `MOST`, not `LEVEL_PAY`.
+- **It goes by the gun that fired, as it was then** (`pose`): what flies knows its build, and `worn` how silly that was at its last shot. A fire or a wall has no build and gets the plainest gun fired in the last `BLAME` seconds.
+- On screen it is "+34%" in `#ff7ac0`, a pink nothing else on the HUD has. Never an x: that is the combo's.
+- `SURPRISES` are found by building one, and pay `ODD` each, two at most. The id goes in `save.seen` as `odd:<id>`: never change one. Price tags leave them out, and the workshop only counts the rest. No name may hint at a later act.
+
 ## Players
 Several people share a browser, up to eight. `gun-game-players` only says who there is (id, name, icon, who played last); everything they have done, settings included, is in a save each.
 - The first player is `p1` and keeps `gun-game-save-v1`, the key from before there were players. Never move, copy or rename it. Everybody else's is `gun-game-save-v1:<id>`. Same pattern for the news they have read and for a save that was set aside. Ask `saveKey`, `newsKey` and `badKey`, never type a key.
@@ -96,6 +107,7 @@ What keeps an expensive gun from playing the game by itself. Cheap guns must nev
 - **Aim rule.** Above 300 rounds a minute in total, a round counts for a soft spot only if the crosshair is within a degree of it (`HitInfo.aim`, set by `Gunner`). It goes by where he points (`Player.aimed`, climb included), not by the shaking camera. A hose has to be held there for 0.13 s first, and every round that hits the thing keeps that clock going, wherever it lands. No `aim`, no rule: tests and scripts are not affected.
 - **Hoses.** Above 1,200 damage a second in total (`HOSE` in `gunner.ts`: minigun, .50, GAU-8 and what is built from them) he also has to stay on a soft spot for 0.13 s, or sweeping and climbing past hats kills a crowd nobody aimed at. What plate stops neither shoves nor stuns, or a minigun is a water cannon. A belt of grenades that misses the soft spot counts as going off far away.
 - **His own blasts** pass `BlastOpts.core`: inside that share of the radius they do their worst, outside all of them share an allowance per target. Leave it out for anything in the level, so barrels stay worth shooting.
+- **Small nukes** (`'nukelet'`: Davy Junior, sixty a minute) are grenades with a hat on. Everything that says `'nuke'` (half the radius as core, one hit for a building, setting fire to things, the white flash, slow motion) is for the big one only. Alone he is slower than the aim rule, so the ordinary core counts, as for a rocket; six on one gun and the aim rule applies like for any other. Whatever he is bolted to, an empty drum is full again within seconds (`few` in `gunner.ts`).
 - **Style pay.** In a fight plain kills stop feeding the combo at 14 (x3); soft spots and mid-air kills (`World.airborne`, asked before the shot shoves it) go on to x5. SKEET, UNTOUCHED and the aim bonus come on top. The aim bonus and medals are cash, never score.
 - **Accuracy** is counted in beats of a quarter second, so a minigun and a bolt action can be compared. In a wave only what fights back counts as a hit, between waves nobody counts. Always game time, or slow motion changes the number.
 - **Weight.** Nothing up to 8 kg, then slower walking, aiming and swapping and more climb. Pace never goes under 0.83: that is what it takes to walk out of the last boss's rings. Damage, spread and turning stay out of it.
@@ -245,10 +257,12 @@ One idea: fuel is seconds of burning, wherever it is. In the air it is a glob, o
 - `tests/skill.mjs` covers plate, the aim rule, blasts, beats and weight. Run it after touching any `plate`: it checks how many hits a cheap gun needs and prints what hosing takes.
 - `tests/steel.mjs` covers the tunes, their pitch, the window and who gets paid when. `notes` needs no browser.
 - `tests/signs.mjs` does the same for every metal sign, counts the notices on scenery and machines, and shoots every sign of every place and act until it comes down. `props` or `scenery` for part of it.
+- `tests/showoff.mjs` covers show-off pay: a table of builds typed out, who gets paid for what, surprises, and whether it fits. `sum`, `shown` or `shapes` runs one part. Move the table along with `MOST`.
 - `tests/medals.mjs` covers the table of medals, what each one is judged by and what is paid. Move its inputs along with a threshold.
 - `tests/fungus.mjs rules` covers act three's campaign, saves and mechanics, `places` wins every place in it, `scenery` shoots the mushrooms that only stand about, `weeding` breaks every one of them in every place. Without an argument it does all four.
 - `tests/smart.mjs` covers what the robots do together: deliveries, going round, queueing, notice from behind, and that acts one and three have none of it.
 - `tests/buildings.mjs` covers the three buildings downtown (what it takes, what is left, who gets out, waves with all of them gone) and where the nuke's cloud stands. `ONLY=nukes`, `rockets`, `last`, `rubble`, `people`, `war`, `again` or `cloud` runs one part.
+- `tests/junior.mjs` covers the small nukes: the rate, how high the clouds stand and how many, that none of them counts as the big one, and that six barrels leave nothing behind.
 - `tests/robots.mjs` covers the invasion rules, `tests/smoke.mjs` every place in act one and five of them in act two.
 - `tests/places.mjs` has the pay of every old place typed out, plays the ladder on paper, and tries `climb`, `decks`, `keep`, ghost zones and tilted rings on a hill of its own. It also asks every place for its own song and its waves in both later acts. `LEVEL_PAY` of a new place is measured: ten rounds, median near what its `RUNG` should bring.
 - Set `save.settings.quality` explicitly in tests: on `auto` a slow software renderer steps the tier down after 5 s.

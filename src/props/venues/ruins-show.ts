@@ -18,7 +18,7 @@ function pace(w: WorldApi, s: Site) {
       now(c, o); if (c.x > 13 && c.z < -4) { s.camp++; if (big && s.camp > 8) w.after(0.7, () => w.bonus(c.setY(3), 'HEALTH AND SAFETY', 600)); if (big) { w.slowmo(0.6, 0.3); w.shake(1.2); } }
       if (s.fin === 2 && !s.proud && c.distanceTo(TEMPLE) < o.radius + 1) { s.proud = true; w.after(0.4, () => w.bonus(v3(0, TOP + 4.4, -11), 'BUILT PROPERLY', 100)); }
     };
-    if (o.style === 'nuke' || o.style === 'small') return go(); const t = Math.max(w.time, s.free); s.free = t + 0.045; if (t <= w.time) go(); else w.after(t - w.time, go);
+    if (o.style === 'nuke' || o.style === 'nukelet' || o.style === 'small') return go(); const t = Math.max(w.time, s.free); s.free = t + 0.045; if (t <= w.time) go(); else w.after(t - w.time, go);
   };
 }
 

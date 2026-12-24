@@ -2,6 +2,7 @@ import { players } from '../core/profiles';
 import type { GameApi, Results, StanceId } from '../core/types';
 import { PRICES, type News, type WeaponId } from '../core/catalog';
 import { actOf, isOpen, starsToBeat, stepAfter, type Step } from '../core/shop';
+import { percent } from '../core/showoff';
 import { words } from '../core/words';
 import { icon, iconSvg } from './icons';
 import { btn, calm, h, money, type Nav, type Screen } from './dom';
@@ -30,16 +31,17 @@ function newsCard(game: GameApi, nav: { shop(id?: string): void }, n: News, play
   c.onclick = () => { game.audio.play('ui_click'); if (l) play({ id: l.id, act: n.act ?? 1 }); else nav.shop(n.id); }; return c;
 }
 export function resultsScreen(game: GameApi, nav: { levels(): void; shop(id?: string): void } & Nav): Screen {
-  const title = h('h2', 'rs-title'), sub = h('p', 'rs-sub'), stars = h('div', 'rs-stars'), score = h('div', 'rs-score', '$0'), best = h('div', 'rs-best', 'NEW RECORD'), stats = h('dl', 'rs-stats'), got = h('div', 'rs-got'), medals = h('div', 'rs-md'), career = careerPanel(game);
+  const title = h('h2', 'rs-title'), sub = h('p', 'rs-sub'), stars = h('div', 'rs-stars'), score = h('div', 'rs-score', '$0'), best = h('div', 'rs-best', 'NEW RECORD'), pose = h('div', 'rs-so'), stats = h('dl', 'rs-stats'), got = h('div', 'rs-got'), medals = h('div', 'rs-md'), career = careerPanel(game);
   stars.innerHTML = [35, 65, 90].map((p) => `<span class="rs-star"><i>${iconSvg('star')}</i><small>${p}%</small></span>`).join('');
   let next: Step | null = null; const go = (s: Step) => launch(game, nav, s.id, s.act), onward = btn('NEXT LEVEL', 'primary', () => { if (next) go(next); }, { icon: 'play' }), again = btn('AGAIN', 'primary', () => game.restart(), { icon: 'restart', auto: true }), over = btn('START OVER', 'slab', () => game.restart(true), { icon: 'restart' }), map = btn('LEVELS', 'slab', () => nav.levels(), { icon: 'map' });
   const acts = h('footer', 'rs-acts', onward, again, over, btn('SHOP', 'slab', () => nav.shop(), { icon: 'gun' }), map, btn('GUNSMITH', 'slab', () => game.openGunsmith(), { icon: 'wrench' }), btn('MENU', 'slab', () => game.toMenu(), { icon: 'home', sfx: 'ui_back' }));
-  const el = h('section', 'screen results', h('div', 'rs-body scroll', h('div', 'rs-a', title, sub, stars, h('div', 'rs-sc', score, best)), h('div', 'rs-b2', medals, stats, got, career.el)), acts);
+  const el = h('section', 'screen results', h('div', 'rs-body scroll', h('div', 'rs-a', title, sub, stars, h('div', 'rs-sc', score, best), pose), h('div', 'rs-b2', medals, stats, got, career.el)), acts);
   let timers: number[] = [], raf = 0; const at = (ms: number, f: () => void) => { timers.push(window.setTimeout(f, ms)); };
   return { el, hide() { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf); }, show(arg) {
     if (!arg) return; const d = arg as Results, l = game.levels.find((x) => x.id === d.level), quick = calm(); this.hide!(); career.sync();
     const act = actOf(d.level, d.act), f = d.fight, after = stepAfter(d.level, act), won = f?.cleared || d.stars >= starsToBeat(d.level, act), say = words(act); next = !f?.died && after && isOpen(game.save, after.id, after.act) && (won || d.news.some((n) => n.id === after.id && (n.act ?? 1) === after.act)) ? after : null; const cp = game.checkpoint(d.level, d.mode, act); over.hidden = !cp; map.hidden = cp; /* one row on a phone */ again.querySelector('.btn-l')!.textContent = cp ? 'BOSS AGAIN' : f?.died ? 'TRY AGAIN' : 'AGAIN'; onward.querySelector('.btn-l')!.textContent = next && next.act > act ? words(next.act).act : 'NEXT LEVEL'; onward.hidden = !next; again.className = `btn ${next ? 'slab' : 'primary'}`;
     title.textContent = f?.died ? say.lost : f?.cleared ? (d.level === 'mars' ? say.left : act === 3 && d.level === 'downtown' ? say.left : say.won) : f ? say.grades[d.stars]! : d.pct >= 0.995 ? 'NOTHING LEFT' : ['BARELY SCRATCHED', 'WELL DENTED', 'THOROUGHLY WRECKED', 'CONDEMNED'][d.stars]!; sub.textContent = `${l?.name ?? ''}${f ? `, ${say.mode}` : ''}`;
+    const so = d.showOff; pose.hidden = !so; pose.classList.toggle('no', !so?.cash); if (so) pose.replaceChildren(...(so.cash ? [h('b', '', `SHOW-OFF PAY +${money(so.cash)}`), h('span', '', `Cash on top, ${percent(so.extra)} on average`)] : [h('span', '', 'Show-off pay: $0. Nobody stares at a factory gun.')]));
     const claim = d.score * 3.7 + d.shots * 1.15 + d.topCombo * 240, dl = (k: string, v: string, note = '', cls = '') => h('div', cls, h('dt', '', k), h('dd', '', v, note && h('small', '', note)));
     stats.replaceChildren(f ? dl(say.killed, String(f.killed), `${f.beaten} of ${f.waves} wave${f.waves === 1 ? '' : 's'} beaten`) : dl('Destroyed', `${Math.floor(d.pct * 100)}%`, `${d.destroyed} thing${d.destroyed === 1 ? '' : 's'}`), dl('Top combo', String(d.topCombo)), d.accuracy === undefined ? dl('Shots fired', d.shots.toLocaleString('en-US')) : dl('Accuracy', `${Math.floor(d.accuracy * 100 + 1e-6)}%`, `${d.shots.toLocaleString('en-US')} shots${d.aimBonus ? '. Aim bonus ' : ''}`, d.aimBonus ? 'aim' : ''), dl('Biggest victim', d.biggest?.name ?? 'None', d.biggest ? money(d.biggest.value) : 'the furniture thanks you'), dl(`Insurance claim filed by ${players().find((p) => p.id === game.who)?.name ?? 'nobody. They were deleted'}`, money(claim), DENIED[(d.score + d.shots) % DENIED.length], 'wide'));
     if (d.aimBonus) stats.querySelector('.aim small')!.append(h('b', '', `+${money(d.aimBonus)}`));

@@ -3,7 +3,7 @@
 export const WEAPON_IDS = [
   'pistol_9mm', 'rifle_22', 'revolver_357', 'shotgun_pump', 'uzi', 'shotgun_db', 'lever_action', 'smg_mp5',
   'rifle_ar', 'launcher_underbarrel', 'hand_cannon', 'sniper_bolt', 'rifle_ak', 'tommy_gun', 'shotgun_auto', 'elephant_gun', 'lmg_belt', 'launcher_grenade',
-  'bazooka', 'sniper_50', 'flamethrower', 'hmg_50', 'minigun', 'mk19', 'recoilless', 'quad_rocket', 'gau8', 'davy_crockett' /* real 1960s M29 nuclear recoilless launcher; the finale */,
+  'bazooka', 'sniper_50', 'flamethrower', 'hmg_50', 'minigun', 'mk19', 'recoilless', 'davy_junior' /* the finale again, sawn off: ten in a drum, mushrooms up to the chest */, 'quad_rocket', 'gau8', 'davy_crockett' /* real 1960s M29 nuclear recoilless launcher; the finale */,
 ] as const;
 export type WeaponId = (typeof WEAPON_IDS)[number];
 
@@ -120,7 +120,7 @@ export const OUTBREAK_PAY = (id: LevelId) => 3.6 + (RUNG[id] - 1) * 0.12;
 export const PRICES: Record<PartId, number> = {
   pistol_9mm: 400, rifle_22: 600, revolver_357: 1800, shotgun_pump: 3200, uzi: 5000, shotgun_db: 5500, lever_action: 6500, smg_mp5: 9000, rifle_ar: 12000,
   hand_cannon: 14000, launcher_underbarrel: 16000, rifle_ak: 17000, sniper_bolt: 18000, tommy_gun: 20000, shotgun_auto: 26000, elephant_gun: 30000, lmg_belt: 34000, launcher_grenade: 38000,
-  bazooka: 45000, sniper_50: 50000, flamethrower: 55000, hmg_50: 70000, minigun: 90000, mk19: 100000, recoilless: 110000, quad_rocket: 140000, gau8: 200000, davy_crockett: 300000,
+  bazooka: 45000, sniper_50: 50000, flamethrower: 55000, hmg_50: 70000, minigun: 90000, mk19: 100000, recoilless: 110000, davy_junior: 120000, quad_rocket: 140000, gau8: 200000, davy_crockett: 300000,
   red_dot: 500, holo: 1500, scope_sniper: 2000, acog: 2500, scope_huge: 8000, scope_thermal: 12000, laser_red: 400, flashlight: 800, laser_green: 3000,
   suppressor: 2000, brake: 2000, bayonet: 1500, duckbill: 4000, dragon_breath: 8000, grip_vertical: 1000, grip_angled: 1500, bipod: 2500,
   mag_extended: 1500, mag_drum: 5000, mag_double_drum: 12000, mag_belt_box: 15000, stock_wood: 800, stock_folding: 2000, stock_tactical: 3000,
