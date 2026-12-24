@@ -47,6 +47,7 @@ export interface SignStyle {
   bg?: string; fg?: string; font?: string; border?: string; w?: number; h?: number;
   /** Custom painter, runs after the background and before the text. */
   draw?: (g: CanvasRenderingContext2D, w: number, h: number) => void;
+  /** Does not ring: wood, or paper. On its own it breaks all the same, and sooner. */ dull?: boolean | 'paper'; /** Not a sign at all, but painted on something. */ paint?: boolean;
   /** Cache key; required if draw is used with identical text. */
   key?: string;
 }
@@ -72,7 +73,7 @@ export function signTexture(text: string, s: SignStyle = {}): THREE.CanvasTextur
     lines.forEach((l, i) => g.fillText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * px * 1.02 + px * 0.04));
   }
   const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.userData = { shared: true };
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.userData = { shared: true, text };
   textCache.set(key, t);
   return t;
 }

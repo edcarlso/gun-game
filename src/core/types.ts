@@ -244,7 +244,7 @@ export interface FxApi {
   light(p: THREE.Vector3, color: number, intensity: number, distance: number, life: number): void;
   /** Height of what is solid under a point, null when there is nothing or the point is inside something. The world that is on puts it there. */ ground?: (x: number, y: number, z: number) => number | null;
   /** Where a mushroom cloud from there had better stand, if not under it: in the middle of the house that is about to go, not in front of it. */ foot?: (x: number, y: number, z: number) => { x: number; z: number } | null;
-  /** Marks on something that is not there any more. */ wipe(p: THREE.Vector3, r: number): void;
+  /** Marks on something that is not there any more. */ wipe(p: THREE.Vector3, r: number): void; /** Marks on something that moves: `f` gets where each one within `r` is, and which way its two sides go, may change all three, and says if it did. */ carry(p: THREE.Vector3, r: number, f: (p: THREE.Vector3, u: THREE.Vector3, v: THREE.Vector3) => boolean): void;
   update(dt: number, camera: THREE.Camera): void;
   setQuality(q: Quality): void;
   clear(): void;
@@ -435,6 +435,7 @@ export interface DebrisOpts {
   vel?: THREE.Vector3; spin?: THREE.Vector3; mass?: number; life?: number; // life seconds, default 12
   collider?: ColliderSpec; material?: MaterialKind;
   burning?: boolean; trail?: 'smoke' | 'fire';
+  /** Goes through everything for so many seconds: it was screwed to something and starts out inside it. */ slip?: number;
   /** The show depends on it: goes only when there is nothing else left to clear away. At most 6 at once, the oldest becomes ordinary. */ keep?: boolean;
   onUpdate?(o: THREE.Object3D, dt: number): void;
 }
@@ -449,7 +450,7 @@ export interface WorldApi {
   damage(p: Prop, h: Partial<HitInfo> & { damage: number }): void;
   /** Destroy regardless of hp. */
   destroy(p: Prop, h?: Partial<HitInfo>): void;
-  /** Pays for it and counts it now, once, though it stays up for a few more hits. Call it again on each of those with the seconds it took: he gets them back on the clock, and the combo waits. */
+  /** Pays for it and counts it now, once, though it stays up for a few more hits. Call it again on each of those with the seconds it took: he gets them back on the clock, and the combo waits. -1: he gets nothing back, and nobody waits. */
   encore(p: Prop, h?: Partial<HitInfo>, spent?: number): void;
   ignite(p: Prop): void;
   /** Hurts/shoves props in radius, does fx + sound + camera shake. */
@@ -545,10 +546,10 @@ export interface LevelBuilder extends WorldApi {
   /** Which act this is being built for. Act three wants none of act one's or two's set pieces. */ readonly act: Act;
   /** Indestructible scenery with colliders in world space. */
   statics(o: THREE.Object3D, colliders: ColliderSpec[], material?: MaterialKind): void;
-  /** A metal sign of the scenery's own: a thin box where its face is. Nobody walks into it and nothing breaks it, but every bullet gets a note out of it. */
-  chime(c: Extract<ColliderSpec, { k: 'box' }>): void;
+  /** A sign of the scenery's own: a thin box where its face is. Nobody walks into it, every bullet gets a note out of it, and after twenty or thirty of the smallest it comes down (props/sheet.ts). `dull`: it is made of that, does not ring, and lasts a quarter as long. */
+  chime(c: Extract<ColliderSpec, { k: 'box' }>, dull?: 'wood' | 'paper'): void;
   /** Scenery that breaks: `def` has no model, the level draws it. `specs` are its colliders in level space, for whoever goes by the floor plan. Frame.breaks does all this. */
-  stand(def: PropDef, at: V3, ry: number, specs: readonly ColliderSpec[]): Prop;
+  stand(def: PropDef, at: V3, ry: number, specs: readonly ColliderSpec[], /** Its signs, as given to `chime`. */ plates?: readonly ColliderSpec[]): Prop;
   /** Shorthand: solid box, base-centred at p. */
   block(surf: Surf, w: number, h: number, d: number, p: V3, ry?: number, material?: MaterialKind): void;
   ground(size: number, surf: Surf, material?: MaterialKind, draw?: (g: CanvasRenderingContext2D, px: number) => void): void;

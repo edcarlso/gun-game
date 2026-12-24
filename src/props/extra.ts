@@ -26,14 +26,15 @@ export interface Thing {
   /** Only for what obviously would, and small. */ explosive?: PropDef['explosive']; bursts?: PropDef['bursts'];
   /** And then? */ also?(p: Prop, h: HitInfo, w: WorldApi): void;
 }
+const wrecks = new WeakMap<PropDef, Wreck>();
 const BURNS: readonly MaterialKind[] = ['wood', 'fabric', 'paper', 'fir'], Y = new THREE.Vector3(0, 1, 0), _v = v3(), _q = new THREE.Quaternion();
 const NOISE: Partial<Record<MaterialKind, Throw['sound']>> = { wood: 'hit_wood', metal: 'clank' };
 
 export function extra(o: Thing, t: Wreck, size: THREE.Vector3, colliders: ColliderSpec[]): PropDef {
-  const material = o.mat ?? 'wood'; return {
+  const material = o.mat ?? 'wood', def: PropDef = {
     id: 'extra', extra: true, counts: false, fixed: true, name: o.name, value: o.value ?? 3, hp: o.hp ?? 70, material, mass: o.mass ?? 60, shy: o.shy, soft: o.soft, burns: o.burns ?? (!o.shy && BURNS.includes(material)), explosive: o.explosive, sound: o.sound, tied: o.tied,
     get armor() { return o.until?.some((q) => q.alive) ? 1e9 : undefined; }, drawn: { size: [size.x, size.y, size.z], center: [0, size.y / 2, 0] }, colliders, model: () => new THREE.Object3D(), /* on its sign a bullet is a note and nothing else */ onHit: t.plates.length ? (_p, h, w) => { const b = h.source === 'bullet' ? (w as World).bellAt(h.point, h.dir) : undefined; if (b) knell(b, h, w); return !!b; } : undefined, onDestroy: (p, h, w) => fall(p, h, w, o, t),
-  };
+  }; wrecks.set(def, t); return def;
 }
 /** Near enough each other to stay together: starts from the bits furthest apart, big ones first, and everything else goes with the nearest. */
 function piles(bits: Bit[], n: number): Bit[][] {
@@ -60,6 +61,13 @@ function cut(l: Bit[], ry: number, base: THREE.Vector3, w: WorldApi): { o: THREE
 function hide(bits: Bit[]) {
   for (const b of bits) { if (!b.mesh) continue; const a = b.mesh.geometry.attributes.position as THREE.BufferAttribute, x = a.getX(b.start), y = a.getY(b.start), z = a.getZ(b.start); for (let i = b.start; i < b.start + b.count; i++) a.setXYZ(i, x, y, z); a.addUpdateRange(b.start * 3, b.count * 3); a.needsUpdate = true; b.mesh = null; }
 }
+/** Went with a sign. */
+const folded = (b: Bit) => { if (!b.mesh) return true; const a = b.mesh.geometry.attributes.position as THREE.BufferAttribute, x = a.getX(b.start), y = a.getY(b.start), z = a.getZ(b.start); for (let i = b.start + 1; i < b.start + b.count; i++) if (a.getX(i) !== x || a.getY(i) !== y || a.getZ(i) !== z) return false; return true; };
+/** The sign is off it. Is it still something, or does he shoot at nothing where the sign was? `inv` into the sign's space, `solid` along a line in there. */
+export function hollow(p: Prop, inv: THREE.Matrix4, w: number, h: number, back: number, solid: (from: THREE.Vector3, d: THREE.Vector3, len: number) => boolean): boolean {
+  const t = wrecks.get(p.def); if (!t) return false; const left = t.bits.filter((b) => !folded(b)); if (!left.length) return true; const boxes = left.map((b) => { const q = new THREE.Box3(), c = v3(); for (let i = 0; i < 8; i++) q.expandByPoint(c.set(b.mid.x + (i & 1 ? 0.5 : -0.5) * b.size.x, b.mid.y + (i & 2 ? 0.5 : -0.5) * b.size.y, b.mid.z + (i & 4 ? 0.5 : -0.5) * b.size.z).applyQuaternion(p.quat).add(p.pos).applyMatrix4(inv)); return q; });
+  let air = 0; for (const x of [-0.4, -0.15, 0.15, 0.4]) for (const y of [-0.35, 0, 0.35]) { const at = v3(x * w, y * h, 0.5); if (solid(at, v3(0, 0, -1), 1.1 + back) && !boxes.some((q) => q.min.x < at.x && q.max.x > at.x && q.min.y < at.y && q.max.y > at.y && q.max.z > -0.7 - back)) air++; } return air > 5;
+}
 /** What stood on it, and what hung from it, and cannot fall by itself because it was never meant to move. The rest wakes up and falls. */
 function bereft(p: Prop, cols: readonly ColliderSpec[], w: WorldApi): Prop[] {
   const out: Prop[] = [], inv = p.quat.clone().invert(), hx = p.size.x / 2 + 0.15, hz = p.size.z / 2 + 0.15;
@@ -72,12 +80,12 @@ function bereft(p: Prop, cols: readonly ColliderSpec[], w: WorldApi): Prop[] {
   } return out;
 }
 function fall(p: Prop, h: HitInfo, w: WorldApi, o: Thing, t: Wreck): true {
-  const f = along(h), k = Math.min(1.9, blast(h)), ry = 2 * Math.atan2(p.quat.y, p.quat.w), all = [...t.bits].sort((a, b) => b.size.length() - a.size.length()), colors: number[] = [], c = new THREE.Color();
+  const f = along(h), k = Math.min(1.9, blast(h)), ry = 2 * Math.atan2(p.quat.y, p.quat.w), bits = t.bits.filter((b) => !folded(b)), all = [...bits].sort((a, b) => b.size.length() - a.size.length()), colors: number[] = [], c = new THREE.Color();
   for (const b of all.slice(0, 3)) { const a = b.mesh?.geometry.attributes.color as THREE.BufferAttribute | undefined; if (a) colors.push(c.fromBufferAttribute(a, b.start).getHex()); }
   // A few at a time in full, the rest of a big bang in halves: phones.
   const n = allow(w, 'extra', 5, 0.7) ? Math.max(2, Math.min(o.bits ?? 5, Math.round((w as World).maxDebris / 5))) : 2, gone = bereft(p, t.cols, w), dust = o.soft ? 8 : 12; let heard = 0;
   for (const q of o.until ?? []) if (q.alive && !gone.includes(q)) gone.push(q); // something big did not wait
-  for (const l of piles(t.bits, n)) {
+  for (const l of piles(bits, n)) {
     const q: Throw = o.throws?.[l[0]!.tag] ?? {}; if (q.shards) { const b = new THREE.Box3(); for (const x of l) { b.expandByPoint(_v.copy(x.mid).addScaledVector(x.size, 0.5)); b.expandByPoint(_v.copy(x.mid).addScaledVector(x.size, -0.5)); } w.fx.shatter({ center: b.getCenter(v3()).applyAxisAngle(Y, ry).add(p.pos), size: b.getSize(v3()).multiplyScalar(0.8), material: p.def.material, colors: colors.slice(0, 1), count: q.shards, power: k }); continue; }
     const { o: g, mid, size } = cut(l, ry, p.pos, w), out = v3(mid.x, 0, mid.z).applyAxisAngle(Y, ry), far = out.length(); if (far > 0.05) out.divideScalar(far); const long = 1 / clamp(size.length(), 0.7, 1.5), up = q.up ?? rand(0.5, 1.8) + mid.y * 0.5, s = q.spin ?? 2.6 * long; w.scene.add(g);
     w.debris(g, { vel: f.clone().multiplyScalar((q.out ?? rand(1, 2.2)) * k).addScaledVector(out, rand(0.4, 1.1) * k).setY(up * k), spin: v3(f.z * s, rand(-0.6, 0.6) * s, -f.x * s).multiplyScalar(rand(0.7, 1.2) * k), mass: q.mass ?? (o.piece === undefined ? undefined : Math.min(o.piece, Math.max(0.3, size.x * size.y * size.z * 300))), life: q.life ?? rand(6.5, 9), onUpdate: q.sound || heard++ < 2 ? lands(w, q.sound ?? NOISE[p.def.material] ?? 'thud', o.soft ? 0.2 : 0.7) : undefined });
