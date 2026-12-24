@@ -28,6 +28,7 @@ import { buildGun, getPart } from '../guns';
 import { carries, PIE } from '../guns/perks';
 import { createViewModel } from '../hands';
 import { LEVELS } from '../levels';
+import { festoon } from '../levels/festive';
 import { INVASIONS } from '../levels/invasion';
 import { OUTBREAKS } from '../levels/outbreak';
 import { createUi } from '../ui';
@@ -62,6 +63,7 @@ const GUN_CACHE = 8;
 /** Guns that make no sense alone ship bolted to a host. */
 const STOCK_TREES: Partial<Record<string, GunNode>> = { launcher_underbarrel: { part: 'rifle_ar', kids: { under: { part: 'launcher_underbarrel' } } },
   sniper_bolt: { part: 'sniper_bolt', kids: { top: { part: 'scope_sniper' } } }, sniper_50: { part: 'sniper_50', kids: { top: { part: 'scope_huge' } } } };
+/** Degrees a bauble has to be nearer to the crosshair than something that counts before the thumb is helped towards it, and how big one ball counts as. */ const GLITTER = 2, BALL = 1.5;
 const _f = new THREE.Vector3(), _t = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
 /** One speck of every shared surface, loose and instanced. Compiled with each scene so nothing that appears later (wreckage, casings, the next gun) stalls a frame. */
 function probes() {
@@ -73,7 +75,7 @@ function probes() {
 export class Game implements GameApi {
   state: GameState = 'loading'; who = seated(); save: SaveData = loadSave(this.who); input = makeInput(); audio: AudioApi; levels = LEVELS as readonly LevelDef[];
   engine: Engine; fx: FxApi; vm: ViewModelApi; ui: UiApi; smith: GunsmithApi; gunner: Gunner; desktop: DesktopInput;
-  world: World | null = null; player: Player | null = null; proj: Projectiles | null = null; level: LevelDef | null = null; mode: GameMode = 'rampage'; act: Act = 1; /** Set where there are robots, now or later. */ fight: Invasion | null = null; health: Health | null = null; private sky: SkyShift | null = null; private builtAct: Act = 1;
+  world: World | null = null; player: Player | null = null; proj: Projectiles | null = null; level: LevelDef | null = null; mode: GameMode = 'rampage'; act: Act = 1; /** Set where there are robots, now or later. */ fight: Invasion | null = null; health: Health | null = null; private sky: SkyShift | null = null; private builtAct: Act = 1; private builtFestive = true;
   private fightHud: FightHud = { hp: 1, immortal: false, wave: 1, waves: 1, title: '', left: 0, breather: null, boss: null, threats: Array.from({ length: 8 }, () => ({ a: 0, hot: false })), threatN: 0, drop: { what: '', t: 0 }, hits: Array.from({ length: 4 }, () => ({ a: 0, t: 0 })) };
   right: BuiltGun | null = null; left: BuiltGun | null = null; build: GunBuild;
   score = 0; combo = 0; comboT = 0; timeLeft: number | null = null; topCombo = 0; shots = 0; kills = 0; biggest: Results['biggest'] = null;
@@ -149,6 +151,7 @@ export class Game implements GameApi {
   applySettings() {
     const s = this.save.settings; this.audio.setVolume(s.master, s.music); if (s.quality !== 'auto') this.tierCap = null; this.applyQuality(); this.syncBuilds();
     if (this.right && !this.save.builds.includes(this.build)) this.equipBuild(this.save.builds.find((b) => b.id === this.save.equipped)!); // "unlock everything" was switched off
+    if (this.state === 'menu' && this.world && this.builtFestive !== s.festive) this.showcase();
     this.commit();
   }
   private applyQuality() {
@@ -195,7 +198,7 @@ export class Game implements GameApi {
   }
   play(id: LevelId, mode: GameMode, act: Act = 1, over = false) {
     act = actOf(id, act); const inv = this.robots(id, act); if (inv ? mode === 'rampage' : mode === 'invasion') mode = inv ? 'invasion' : 'rampage';
-    this.mode = mode; this.act = act; if (!this.world || !this.fresh || this.level?.id !== id || this.builtAct !== act) this.loadLevel(id, act); this.fresh = false; this.owed = this.bow = 0; this.save.lastLevel = id; this.save.lastAct = act; if (over && mode === 'invasion') this.forget(id, act); const from = this.checkAt(id, mode, act); this.sharp = this.soft = 0; this.enlist(inv, from); this.bar = recordOf(this.save, id, act)?.best ?? 0; this.comboRoom = COMBO_BURST; this.bonusAt.clear(); this.score = this.combo = this.comboT = this.topCombo = this.shots = this.kills = 0; this.score = this.carried = from?.score ?? 0; this.gunner.beats.load(from?.tally); this.uncounted = !!from && !from.tally; this.gongs = []; this.settled = false; this.threeAt = null; this.hinted = false; this.clean = true; this.biggest = null; this.runNews = []; this.advert = null; this.endT = -1; this.timeLeft = mode === 'rampage' ? clockOf(id, act) : null; this.slow.t = 0; this.lastTick = 0;
+    this.mode = mode; this.act = act; if (!this.world || !this.fresh || this.level?.id !== id || this.builtAct !== act || this.builtFestive !== this.save.settings.festive) this.loadLevel(id, act); this.fresh = false; this.owed = this.bow = 0; this.save.lastLevel = id; this.save.lastAct = act; if (over && mode === 'invasion') this.forget(id, act); const from = this.checkAt(id, mode, act); this.sharp = this.soft = 0; this.enlist(inv, from); this.bar = recordOf(this.save, id, act)?.best ?? 0; this.comboRoom = COMBO_BURST; this.bonusAt.clear(); this.score = this.combo = this.comboT = this.topCombo = this.shots = this.kills = 0; this.score = this.carried = from?.score ?? 0; this.gunner.beats.load(from?.tally); this.uncounted = !!from && !from.tally; this.gongs = []; this.settled = false; this.threeAt = null; this.hinted = false; this.clean = true; this.biggest = null; this.runNews = []; this.advert = null; this.endT = -1; this.timeLeft = mode === 'rampage' ? clockOf(id, act) : null; this.slow.t = 0; this.lastTick = 0;
     this.audio.setBoss(false); this.gunner.refill(); this.equipBuild(this.build); this.setState('playing'); this.desktop.lock(); this.prebuild();
     const hello = () => this.ui.announce(this.level!.name, from ? words(act).again : mode === 'rampage' ? `Wreck everything. ${Math.ceil(this.timeLeft!)} seconds.` : inv && !inv.calm ? inv.hello ?? (mode === 'free' ? words(act).helloFree : words(act).hello) : inv ? (act === 3 && inv.hello) || 'Wreck everything. Take your time.' : 'No clock. No rules.', 'star');
     if (this.warming) { this.ui.setState('loading'); this.ui.setLoading(0.8, 'LOADING AMMO'); this.onWarm = () => { if (this.state === 'playing') { this.ui.setState('playing'); hello(); } }; } else hello();
@@ -245,7 +248,7 @@ export class Game implements GameApi {
     void job.catch((e) => console.warn('warm-up', e)).then(() => { if (n !== this.warming) return; this.warming = 0; const f = this.onWarm; this.onWarm = null; f?.(); });
   }
   private loadLevel(id: LevelId, act: Act = 1) {
-    this.unload(); const l = (this.level = LEVELS.find((x) => x.id === id) ?? LEVELS[0]!), inv = this.robots(l.id, act), indoor = l.space === 'indoor', sky = act === 3 && inv ? { ...l.sky, ...overgrownSky(l.sky, indoor), ...inv.sky } : act === 2 && inv && !l.invasion ? { ...l.sky, ...wrongSky(l.sky, indoor), ...inv.sky } : l.sky; this.builtAct = act;
+    this.unload(); const l = (this.level = LEVELS.find((x) => x.id === id) ?? LEVELS[0]!), inv = this.robots(l.id, act), indoor = l.space === 'indoor', sky = act === 3 && inv ? { ...l.sky, ...overgrownSky(l.sky, indoor), ...inv.sky } : act === 2 && inv && !l.invasion ? { ...l.sky, ...wrongSky(l.sky, indoor), ...inv.sky } : l.sky; this.builtAct = act; this.builtFestive = this.save.settings.festive;
     const w = (this.world = new World(this.fx, this.audio, {
       kill: (p, h) => this.onKill(p, h), armor: () => this.ui.hit('armor'), shake: (a) => { if (this.player && this.state === 'playing') this.player.trauma = Math.min(1.6, this.player.trauma + a * 0.75); },
       slowmo: (t, k) => { if (this.slow.t <= 0) this.slow = { t, k }; }, bonus: (p, label, v, quiet) => this.onBonus(p, label, v, false, quiet),
@@ -254,7 +257,7 @@ export class Game implements GameApi {
       hurt: (n, from, knock) => { const p = this.player, h = this.health; if (this.state !== 'playing' || !p || !h || this.endT >= 0) return false; h.guard = carries(this.build.tree, 'apple_pie') ? PIE : 1; if (!h.hurt(n, from)) return false; if (knock) { const x = p.pos.x - from.x, z = p.pos.z - from.z, q = Math.hypot(x, z) || 1; p.nudge((x / q) * knock, (z / q) * knock); } return true; },
       part: (p, z, at) => this.onPart(p, z, at), weak: (p, z, k) => this.onWeak(p, z, k), gone: (p) => this.fight?.gone(p), sky: (d, s) => this.sky?.shift(d, s),
     })); w.bounds = l.bounds; w.climb = l.climb; w.fuse = l.fuse; w.act = act;
-    w.scene.add(this.fxHost); this.engine.applySky(w.scene, sky, indoor); this.sky = new SkyShift(w.scene, sky); this.audio.setSpace(l.space); l.build(w); if (act !== 1 && inv) inv.extras?.(w); if (act === 3) w.spores.soil.set(inv?.soil ?? (indoor ? 0xa89c8a : 0x6b4b31)); w.settle();
+    w.scene.add(this.fxHost); this.engine.applySky(w.scene, sky, indoor); this.sky = new SkyShift(w.scene, sky); this.audio.setSpace(l.space); l.build(w); if (act !== 1 && inv) inv.extras?.(w); if (this.builtFestive) festoon(w, l); if (act === 3) w.spores.soil.set(inv?.soil ?? (indoor ? 0xa89c8a : 0x6b4b31)); w.settle();
     this.player = new Player(w, l); w.playerPos.copy(this.player.pos); this.proj = new Projectiles(w, (k) => { this.mark(k); }, this.gunner.beats);
     this.player.onStep = () => this.audio.play('footstep', { gain: 0.25 }); this.player.onLand = () => this.audio.play('land', { gain: 0.4 });
     w.maxDebris = MAX_DEBRIS[this.engine.quality]; w.crowd = BOTS[this.engine.quality][0]; this.fresh = true;
@@ -304,12 +307,15 @@ export class Game implements GameApi {
   }
   private onKill(p: PropImpl, h: HitInfo) {
     if (this.state !== 'playing' || h.damage >= 1e9 && h.source === 'impact' || h.foe && (!p.bot || h.source === 'script')) return; // robots pay for their own mess, and nobody pays for a robot that blew itself up
-    this.owedAt = this.time; const T = this.gunner.beats, style = !!h.weak || !!h.air, stuck = !style && !!this.fight && !this.early && this.combo >= PLAIN; if (h.weak) T.soft++; if (h.air) T.air++; if (stuck && !this.hinted) { this.hinted = true; this.ui.announce('AIM FOR x4', undefined, 'style'); }
+    if (p.def.festive) { this.treat(p); return; } this.owedAt = this.time; const T = this.gunner.beats, style = !!h.weak || !!h.air, stuck = !style && !!this.fight && !this.early && this.combo >= PLAIN; if (h.weak) T.soft++; if (h.air) T.air++; if (stuck && !this.hinted) { this.hinted = true; this.ui.announce('AIM FOR x4', undefined, 'style'); }
     if (!stuck && (this.comboRoom >= 1 || !this.combo)) { this.combo++; this.comboRoom = Math.max(0, this.comboRoom - 1); } this.comboT = 1; this.topCombo = Math.max(this.topCombo, this.combo); T.combo = Math.max(T.combo, this.combo); this.kills++; this.save.destroyed++;
     const mult = Math.min(5, 1 + Math.floor(this.combo / 5)), v = this.pay(p.def.value + (mult - 1) * Math.min(p.def.value, COMBO_CAP), !!p.bot); this.award(v); if (!this.biggest || p.def.value > this.biggest.value) this.biggest = { name: p.def.name, value: p.def.value };
     if (this.combo % 5 === 0 && this.combo !== this.lastChime) { this.lastChime = this.combo; this.audio.play('combo_up', { gain: 0.6, pitch: 0.8 + Math.min(1, this.combo / 60) }); } const s = this.screen(p.center); if (s) this.ui.pop(s.x, s.y, `$${v.toLocaleString('en-US')}`, p.def.value >= 1000 ? 3 : p.def.value >= 200 ? 2 : p.def.value >= 40 ? 1 : 0);
     if (h.air) this.onBonus(p.center, 'SKEET', clamp(p.def.value * SKEET, SKEET_MIN, SKEET_MAX), !!p.bot);
   }
+  /** Put holiday stuff where there is none yet. For the tests and dev pages. */ dress(f: Parameters<typeof festoon>[2]) { if (this.world && this.level) festoon(this.world, this.level, f); }
+  /** Holiday stuff: the plain price, and nothing that a medal or a multiplier could tell apart from a day in June. */
+  private treat(p: PropImpl) { if (!(p.def.value > 0)) return; const v = this.pay(p.def.value), s = this.screen(p.center); this.award(v); this.save.destroyed++; if (s) this.ui.pop(s.x, s.y, `$${v.toLocaleString('en-US')}`, p.def.value >= 40 ? 1 : 0); }
   /** Things pay what the place pays. In acts two and three robots, and anything to do with them, pay better. */
   private pay(v: number, bots = false) { const id = this.level!.id; return Math.max(1, Math.round(v * (!bots || this.act === 1 ? LEVEL_PAY[id] : this.act === 3 ? OUTBREAK_PAY(id) : INVASION_PAY(id)))); }
   private lastChime = 0;
@@ -338,16 +344,16 @@ export class Game implements GameApi {
     else if (a === 'flourish') { if (!this.vm.busy && !this.gunner.reloading) this.ui.announce(this.vm.flourish(), undefined, 'style'); } else if (a === 'firegroup') this.ui.announce({ all: 'ALL GUNS', main: 'MAIN GUN ONLY', mounted: 'MOUNTED GUNS ONLY' }[this.gunner.cycleGroup()], undefined, 'style');
   }
   /** Which bit of it to lean towards: the middle, or its open soft spot once he is aiming nearer to that. The thumb still has to go and find it. */
-  private focus(p: PropImpl, from: THREE.Vector3, f: THREE.Vector3, out: THREE.Vector3) { out.copy(p.center); let k = _u.copy(out).sub(from).normalize().dot(f); for (const z of p.zones) if (z.def.weak && z.alive && !z.shut && z.cols[0]) { const t = z.cols[0].col.translation(), q = _u.set(t.x, t.y, t.z).sub(from).normalize().dot(f); if (q > k) { k = q; out.set(t.x, t.y, t.z); } } return out; }
+  private focus(p: PropImpl, from: THREE.Vector3, f: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 | null { if (p.def.aim) return p.def.aim(p, from, f, out) ? out : null; out.copy(p.center); let k = _u.copy(out).sub(from).normalize().dot(f); for (const z of p.zones) if (z.def.weak && z.alive && !z.shut && z.cols[0]) { const t = z.cols[0].col.translation(), q = _u.set(t.x, t.y, t.z).sub(from).normalize().dot(f); if (q > k) { k = q; out.set(t.x, t.y, t.z); } } return out; }
   /** Nearest visible target to the crosshair within a cone. `a` is degrees off, less the target's own apparent size. */
-  private assist(maxDeg: number): { d: THREE.Vector3; a: number; far: number } | null {
+  private assist(maxDeg: number): { d: THREE.Vector3; a: number; far: number; p: PropImpl } | null {
     const w = this.world!, cam = this.engine.camera, f = cam.getWorldDirection(_f), top: { p: PropImpl; a: number }[] = [];
     for (const p of w.props.values()) {
-      if (!p.alive || p.def.counts === false || (p.paid && w.time - (p.state.hit ?? 0) > WINDOW)) continue; /* what has been paid for only while it is being played */ this.focus(p, cam.position, f, _t).sub(cam.position); const dist = _t.length(); if (dist > 60 || dist < 0.05) continue;
-      const a = Math.acos(clamp(f.dot(_t) / dist, -1, 1)) * 57.3 - Math.min(3, (p.size.length() * 14) / dist) - (p.bot && !(p.bot.d.still && p.state.open) ? 2.5 : 0); if (a >= maxDeg) continue; // robots before crockery and empty pods
+      if (!p.alive || (p.def.counts === false && !(p.def.festive && p.def.value > 0)) || (p.paid && w.time - (p.state.hit ?? 0) > WINDOW)) continue; /* what has been paid for only while it is being played */ if (!this.focus(p, cam.position, f, _t)) continue; _t.sub(cam.position); const dist = _t.length(); if (dist > 60 || dist < 0.05) continue;
+      const a = Math.acos(clamp(f.dot(_t) / dist, -1, 1)) * 57.3 - (p.def.aim ? BALL : Math.min(3, (p.size.length() * 14) / dist)) - (p.bot && !(p.bot.d.still && p.state.open) ? 2.5 : 0) + (p.def.festive ? GLITTER : 0); if (a >= maxDeg) continue; // robots before crockery and empty pods, and what counts before what merely glitters
       let k = top.length; while (k > 0 && top[k - 1]!.a > a) k--; if (k < 3) { top.splice(k, 0, { p, a }); top.length = Math.min(3, top.length); }
     }
-    for (const c of top) { const d = this.focus(c.p, cam.position, f, new THREE.Vector3()).sub(cam.position).normalize(), h = w.raycast(cam.position, d, 60); if (h?.surf.kind === 'prop' && h.surf.prop === c.p) return { d, a: c.a, far: h.dist }; }
+    for (const c of top) { const d = this.focus(c.p, cam.position, f, new THREE.Vector3())!.sub(cam.position).normalize(), h = w.raycast(cam.position, d, 60); if (h?.surf.kind === 'prop' && h.surf.prop === c.p) return { d, a: c.a, far: h.dist, p: c.p }; }
     return null;
   }
 
@@ -377,7 +383,7 @@ export class Game implements GameApi {
     }
     const g = this.right!, opt = g.optics[0]; const aiming = i.aim && !this.gunner.reloading, want = aiming ? (this.vm.peek ? Math.max(1.6, opt?.zoom ?? 1) : opt?.zoom ?? 1) : 1; this.zoom = damp(this.zoom, want, 16 / this.load.aim, real); e.zoom = this.zoom; e.applyFov();
     p.pace = this.load.pace; this.gunner.heft = 1 + (this.load.kick - 1) * (i.touch ? THUMB : 1); p.update(dt, i, this.vm.aim01, e.camera, s.shake); w.playerPos.copy(p.pos); w.playerYaw = p.yaw; w.playerEye.copy(p.eye); w.playerVel.copy(p.vel); e.follow(p.pos, p.yaw); const cd = e.camera.getWorldDirection(_w); this.audio.setListener(p.eye, cd);
-    const cr = w.raycast(p.eye, cd, 80), onT = cr?.surf.kind === 'prop' && (cr.surf.prop.def.counts !== false || !!cr.surf.prop.bot); this.onTarget = onT; this.gunner.magnet = !onT && near && near.a < 2.2 ? near.d : null;
+    const cr = w.raycast(p.eye, cd, 80), onT = cr?.surf.kind === 'prop' && (cr.surf.prop.def.counts !== false || !!cr.surf.prop.bot || (!!cr.surf.prop.def.festive && cr.surf.prop.def.value > 0)); this.onTarget = onT; this.gunner.magnet = near && near.a < 2.2 && (!onT || (near.p.def.aim && cr!.surf.kind === 'prop' && cr!.surf.prop === near.p)) /* on the tree is not on the ball */ ? near.d : null;
     const wet = altOf(g.weapons.map((mw) => mw.def)) === 'wet', short = g.weapons[0]!.stats.projectile === 'flame' && (onT ? cr!.dist : near?.far ?? 0) > SQUIRT, auto = i.touch && s.autoFire && !this.died && !(wet && i.alt) /* he is laying it out, not lighting it */ && !short && (onT || !!this.gunner.magnet), fire = i.fire || auto;
     this.vm.update({ dt, time: this.time, aim: aiming, sprint: i.sprint && i.moveY > 0.3 && !fire, grounded: p.grounded, firing: fire, speed01: p.speed01, lookDX: lx, lookDY: ly, velY: p.vel.y, aspect: e.w / e.h }); e.vmScene.updateMatrixWorld();
     { const b = this.gunner.beats, f = this.fight; b.rule = !f ? 'all' : f.phase === 'fight' ? 'foes' : 'off'; b.auto = auto && !i.fire; }

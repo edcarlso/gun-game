@@ -17,7 +17,8 @@ export class Beats implements Tally {
   }
   hit(b: Beat | null) { if (!b || b.good) return; b.good = true; this.good++; if (b.void) { b.void = false; this.beats++; } }
   /** It got to `p`. `bit`: it did something to it. Anything that fights back only has to be touched: plate says no a lot, and that was still a hit. */
-  touch(b: Beat | null, p: Prop, bit: boolean) { if (!b || b.good) return; if (p.def.bot) this.hit(b); else if (this.rule === 'all') { if (bit && p.def.counts !== false) this.hit(b); } else if (b.auto && !b.void) { b.void = true; this.beats--; } }
+  touch(b: Beat | null, p: Prop, bit: boolean) { if (!b || b.good) return; if (p.def.festive && this.rule === 'all') { this.skip(b); return; } if (p.def.bot) this.hit(b); else if (this.rule === 'all') { if (bit && p.def.counts !== false) this.hit(b); } else if (b.auto) this.skip(b); }
+  /** Neither a hit nor a miss, unless something else comes of it. */ private skip(b: Beat) { if (!b.void) { b.void = true; this.beats--; } }
   save(): Tally { const { beats, good, soft, air, hurt, combo, fired, fewest } = this; return { beats, good, soft, air, hurt, combo, fired: [...fired], fewest }; }
   /** Go on from there, or from nothing. */
   load(t?: Tally | null) { this.beat = null; Object.assign(this, { beats: 0, good: 0, soft: 0, air: 0, hurt: 0, combo: 0, fewest: 0, ...t, fired: [...(t?.fired ?? [])] }); }

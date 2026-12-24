@@ -16,7 +16,7 @@ export type V3 = readonly [number, number, number];
 /** What a thing is made of: picks impact sound, impact particles, debris style. */
 export type MaterialKind =
   | 'metal' | 'glass' | 'ceramic' | 'wood' | 'concrete' | 'paper' | 'plastic' | 'rubber' | 'candy' | 'fruit' | 'dirt'
-  | 'fabric' | 'electronics' | 'cake' | 'gold' | 'water' | 'fungus';
+  | 'fabric' | 'electronics' | 'cake' | 'gold' | 'water' | 'fungus' | 'fir' /* needles: a bullet goes on through */;
 
 // ───────────────────────── Guns ─────────────────────────
 export type SocketType = 'rail' | 'muzzle' | 'mag' | 'stock';
@@ -205,10 +205,10 @@ export interface ViewModelApi {
 }
 
 // ───────────────────────── FX ─────────────────────────
-export type ExplosionStyle = 'fuel' | 'propane' | 'he' | 'electric' | 'confetti' | 'firework' | 'toxic' | 'water' | 'nuke' | 'small' | 'candy' | 'rocket' /* somebody else's, near you: all bang, and the smoke is gone before the next one */ | 'spore' /* a puffball going off: wet pop, dust ring, no fire */;
+export type ExplosionStyle = 'fuel' | 'propane' | 'he' | 'electric' | 'confetti' | 'firework' | 'toxic' | 'water' | 'nuke' | 'small' | 'candy' | 'rocket' /* somebody else's, near you: all bang, and the smoke is gone before the next one */ | 'spore' /* a puffball going off: wet pop, dust ring, no fire */ | 'powder' /* a snowman: big, soft, white, and gone */;
 export type BurstKind =
   | 'sparks' | 'confetti' | 'candy' | 'feathers' | 'coins' | 'cash' | 'bubbles' | 'water' | 'foam' | 'popcorn' | 'gumballs' | 'juice' | 'paint'
-  | 'cake' | 'paper' | 'dust' | 'steam' | 'embers' | 'toast' | 'soda' | 'spores' /* glowing dust that hangs about */ | 'goo' /* wet, violet and ochre */ | 'soil' /* clods coming up out of the ground */;
+  | 'cake' | 'paper' | 'dust' | 'steam' | 'embers' | 'toast' | 'soda' | 'spores' /* glowing dust that hangs about */ | 'goo' /* wet, violet and ochre */ | 'soil' /* clods coming up out of the ground */ | 'snow' /* powder and lumps */ | 'needles' /* off a fir */;
 export interface FxHandle { stop(): void; move?(p: THREE.Vector3): void }
 /** `r` metres, on fire or only wet, and how much time it has left: 1 fresh, 0 gone. */
 export interface PuddleFx { set(r: number, lit: boolean, left: number): void; stop(): void }
@@ -265,6 +265,8 @@ export type SfxName =
   | 'fun_talk' /* wet gurgle: "there he is" */ | 'fun_hurt' | 'fun_die' /* deflating */ | 'fun_step' /* squelch */ | 'fun_swipe' /* wet whoosh, telegraph for a slap */ | 'fun_rise' /* ground cracking under something that is coming up, 1.5 s */ | 'fun_out' /* it is out: earth and a pop */ | 'fun_sink' | 'fun_swell' /* about to burst, 1 s, rising */ | 'fun_burst' | 'fun_spit' /* lobbed something */ | 'fun_splat' /* it landed */ | 'fun_heal' /* mycelium pumping */ | 'fun_roar' /* boss */ | 'fun_leap' /* wound up and gone: a wet spring */ | 'fun_rumble' /* the boss is about to do something, 2 s, rising */ | 'fun_bulb' /* the big glowing bulb gives out: pop, then a long wheeze */ | 'weak_hit' /* bullet in the soft spot */ | 'weak_kill' /* and that was that */
   // flamethrower
   | 'flame_start' /* igniter tick, fwoomp */ | 'flame_stop' /* gulp, drip */ | 'fuel_catch' /* something wet goes up: soft deep whump, pitch by size */ | 'tank_off' /* thread, gas sigh */ | 'short_out' /* a robot too hot to think */
+  // the festive season
+  | 'hit_fir' | 'break_fir' | 'bauble' /* one glass ball: pitch by size */ | 'bulb_out' /* a fairy light, for good */ | 'fir_blaze' /* a dry tree catches */ | 'fir_crackle' | 'gift_bang' | 'snow_puff' | 'sleigh_bells' | 'sproing'
   // gun foley
   | 'mag_out' | 'mag_in' | 'mag_drop' | 'slide_back' | 'slide_release' | 'bolt_open' | 'bolt_close' | 'bolt22_open' | 'bolt22_close' | 'pump' | 'shell_in' | 'cylinder_open' | 'cylinder_close' | 'cylinder_spin' | 'break_open' | 'break_close' | 'lever_cock' | 'belt_rattle' | 'cover_open' | 'cover_slam' | 'rocket_in' | 'charge_up' | 'dry_fire' | 'whoosh' | 'slap' | 'casing' | 'toast_pop' | 'twirl' | 'servo'
   // ui
@@ -391,6 +393,8 @@ export interface PropDef {
   sound?: SfxName;               // destruction sound; default break_<material>
   /** Counts toward the level's destruction %. Default true. Set false for structure. */
   counts?: boolean;
+  /** Holiday stuff, always with `counts: false`: pays its plain value and can be aimed at like anything else, but no percentage, combo or medal ever hears of it. */ festive?: boolean;
+  /** Where the thumb is helped to, if not the middle: written into `out`. Asked every frame, `f` is where he looks. False: leave it alone. */ aim?(p: Prop, from: THREE.Vector3, f: THREE.Vector3, out: THREE.Vector3): boolean;
   onSpawn?(p: Prop, w: WorldApi): void;
   /** Return true to skip default damage handling. */
   onHit?(p: Prop, h: HitInfo, w: WorldApi): boolean | void;
@@ -589,7 +593,7 @@ export type GameState = 'loading' | 'menu' | 'playing' | 'paused' | 'results' | 
 export type GameMode = 'rampage' /* 90 s score attack */ | 'free' /* no clock, no dying: for the tests and dev pages, there is no button for it */ | 'invasion' /* waves of robots, no clock, you can die */;
 export type FireGroup = 'all' | 'main' | 'mounted';
 
-export interface Settings { master: number; music: number; sens: number; invertY: boolean; quality: Quality | 'auto'; aimAssist: boolean; autoFire: boolean; leftHanded: boolean; shake: number; unlockAll: boolean }
+export interface Settings { master: number; music: number; sens: number; invertY: boolean; quality: Quality | 'auto'; aimAssist: boolean; autoFire: boolean; leftHanded: boolean; shake: number; unlockAll: boolean; /** Holiday stuff. Goes by the next time a place is loaded. */ festive: boolean }
 /** Where to go on from in a long invasion: `wave` counts from 0, with what the run had earned and scrapped by then. */
 export interface Checkpoint { level: LevelId; wave: number; score: number; kills: number; /** How he had done so far. Older ones have none: no medals that run. */ tally?: Tally }
 export interface LevelRecord { stars: number; best: number; bestPct: number; /** Every wave beaten. */ cleared?: boolean; /** By key, never by number, so thresholds can move. */ medals?: MedalKey[] }

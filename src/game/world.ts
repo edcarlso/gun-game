@@ -337,7 +337,7 @@ export class World implements LevelBuilder {
   }
   /** `hops`: fuel did it, that many things away. */
   ignite(prop: Prop, hops = this.hop) {
-    const p = prop as PropImpl; if (!p.alive || p.burning) return; if (hops !== undefined) { let n = 0; for (const q of this.burningSet) if (q.hops !== undefined) n++; if (hops > HOPS || n >= LIT) return; }
+    const p = prop as PropImpl; if (!p.alive || p.burning) return; if (hops !== undefined) { let n = 0; for (const q of this.burningSet) if (q.hops !== undefined) n++; if (hops > HOPS || n >= LIT) return; } if (p.def.festive) hops = Math.max(hops ?? 0, 1); /* a Christmas tree lights its neighbours and theirs, not the level */
     p.burning = true; p.hops = hops; p.spreadT = rand(0.4, 1.2); this.burningSet.add(p);
     if (this.burningSet.size <= 14) p.fire = this.fx.fire(p.center, clamp(Math.max(p.size.x, p.size.y, p.size.z) * 0.6, 0.25, 2.5)); this._fuel?.caught(p);
   }
