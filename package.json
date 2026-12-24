@@ -1,6 +1,6 @@
 {
   "name": "gun-game",
-  "version": "2.9.0",
+  "version": "2.9.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "test": "node tests/smoke.mjs && node tests/robots.mjs && node tests/fungus.mjs && node tests/flame.mjs && node tests/skill.mjs && node tests/medals.mjs && node tests/places.mjs && node tests/rack.mjs && node tests/steel.mjs && node tests/signs.mjs && node tests/shop.mjs && node tests/saves.mjs && node tests/news.mjs"
+    "test": "node tests/smoke.mjs && node tests/robots.mjs && node tests/fungus.mjs && node tests/flame.mjs && node tests/skill.mjs && node tests/medals.mjs && node tests/places.mjs && node tests/rack.mjs && node tests/steel.mjs && node tests/signs.mjs && node tests/reload.mjs && node tests/shop.mjs && node tests/saves.mjs && node tests/news.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

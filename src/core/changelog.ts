@@ -1,6 +1,9 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.9.1', title: 'THE NUKE COMES BACK', items: [
+    ['The nuke', 'Reloads every time now, within about five seconds, whatever it is bolted to and whatever else you are shooting. So does everything else with one or two shots in it.'],
+  ] },
   { v: '2.9', title: 'READ THE SIGNS', items: [
     ['Metal signs', 'Road signs, shop signs, billboards, warning notices. Shoot one the way you would shoot a steel target.'],
     ['Steel targets', 'Two more things to find out by shooting quickly.'],

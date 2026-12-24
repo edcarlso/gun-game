@@ -47,7 +47,7 @@ export class ViewModel implements ViewModelApi {
   // ── guns ──
   private assign(s: Side, g: BuiltGun | null) {
     if (s.gun === g) return; if (s.gun && s.gun.root.parent === this.object) s.gun.root.removeFromParent();
-    s.gun = g; s.info = null; if (g) { g.root.position.set(0, 0, 0); g.root.quaternion.identity(); g.root.scale.setScalar(1); this.object.add(g.root); s.info = new GunInfo(g); }
+    s.gun = g; s.info = null; if (g) { g.root.position.set(0, 0, 0); g.root.quaternion.identity(); g.root.scale.setScalar(1); this.object.add(g.root); g.weapons.forEach((w, i) => g.setAmmo(i, w.stats.magSize)); /* measured with its round in: an empty launcher hides it, and then no reload would know what to put where. Gunner sets the real count right after */ s.info = new GunInfo(g); }
   }
   equip(right: BuiltGun, left: BuiltGun | null, stance: StanceId) {
     this.drop_(); this.resetObject(); this.assign(this.sides.right, right); this.assign(this.sides.left, left); this.stance = this.legal(stance, left); this.layout(); this.aimT = 0;
