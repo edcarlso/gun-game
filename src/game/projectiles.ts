@@ -5,7 +5,7 @@ import { rand } from '../core/math';
 import type { World } from './world';
 import type { Beat, Beats } from './tally';
 
-interface P { k: ProjectileKind; o: THREE.Object3D | null; p: THREE.Vector3; v: THREE.Vector3; life: number; s: WeaponStats['splash']; dmg: number; mine: boolean; loop: LoopHandle | null; trail: number; spin: number; beat: Beat | null; aim?: HitInfo['aim'] }
+interface P { k: ProjectileKind; o: THREE.Object3D | null; p: THREE.Vector3; v: THREE.Vector3; life: number; s: WeaponStats['splash']; dmg: number; mine: boolean; loop: LoopHandle | null; trail: number; spin: number; beat: Beat | null; aim?: HitInfo['aim']; build?: string }
 const G: Partial<Record<ProjectileKind, number>> = { grenade: 9, tank: 12, firework: 1.5, nuke: 0.7 };
 const LIFE: Partial<Record<ProjectileKind, number>> = { grenade: 2.2, firework: 1.6, rocket: 6, nuke: 7 };
 /** Share of the blast that finishes plated things. A direct hit always does, unless it came off a belt and missed the soft spot: then all of it counts as far off. */
@@ -35,16 +35,16 @@ const _d = new THREE.Vector3(), _t = new THREE.Vector3(), Z = new THREE.Vector3(
 /** Everything that flies slower than a bullet. */
 export class Projectiles {
   private list: P[] = [];
-  constructor(private w: World, private onHit: (kill: boolean) => void, private beats?: Beats) {}
+  constructor(private w: World, private onHit: (kill: boolean) => void, private beats?: Beats, /** Id of the build in his hands. */ private held?: () => string) {}
   /** `mine` = the player fired it, so hits light up the crosshair. */
   add(k: ProjectileKind, p: THREE.Vector3, v: THREE.Vector3, s?: WeaponStats['splash'], dmg = 50, mine = false, beat: Beat | null = null, aim?: HitInfo['aim']) {
     if (this.list.length > 160) this.kill(this.list[0]!);
     const o = mesh(k); if (o) this.w.scene.add(o);
-    this.list.push({ k, o, p: p.clone(), v: v.clone(), life: (LIFE[k] ?? 5) * (k === 'firework' ? rand(0.75, 1.15) : 1), s: s ?? DEFAULTS[k], dmg, mine, loop: k === 'rocket' || k === 'nuke' ? this.w.audio.loop('rocket_fly', { pos: p, gain: 0.6 }) : null, trail: 0, spin: rand(4, 14), beat, aim });
+    this.list.push({ k, o, p: p.clone(), v: v.clone(), life: (LIFE[k] ?? 5) * (k === 'firework' ? rand(0.75, 1.15) : 1), s: s ?? DEFAULTS[k], dmg, mine, loop: k === 'rocket' || k === 'nuke' ? this.w.audio.loop('rocket_fly', { pos: p, gain: 0.6 }) : null, trail: 0, spin: rand(4, 14), beat, aim, build: mine ? this.held?.() : undefined });
     if (k === 'firework') this.w.audio.play('firework_whistle', { pos: p, gain: 0.5, pitch: rand(0.85, 1.25) });
   }
   private kill(x: P) { const i = this.list.indexOf(x); if (i >= 0) this.list.splice(i, 1); x.o?.removeFromParent(); x.loop?.stop(); }
-  private boom(x: P, weak = false) { this.kill(x); if (x.k === 'tank') this.w.fuel.spill(x.p, DREGS, true); if (x.s) { if (x.beat && !x.beat.good) for (const q of this.w.near(x.p, x.s.radius)) this.beats?.touch(x.beat, q, true); this.w.explode(x.p, x.mine ? { ...x.s, gun: true, core: x.k === 'nuke' ? CORE_NUKE : x.aim && !weak ? -1 : CORE } : x.s); } }
+  private boom(x: P, weak = false) { this.kill(x); if (x.k === 'tank') this.w.fuel.spill(x.p, DREGS, true); if (x.s) { if (x.beat && !x.beat.good) for (const q of this.w.near(x.p, x.s.radius)) this.beats?.touch(x.beat, q, true); this.w.explode(x.p, x.mine ? { ...x.s, gun: true, build: x.build, core: x.k === 'nuke' ? CORE_NUKE : x.aim && !weak ? -1 : CORE } : x.s); } }
   update(dt: number) {
     const fx = this.w.fx;
     for (const x of [...this.list]) {
@@ -55,7 +55,7 @@ export class Projectiles {
       const h = dist > 1e-5 ? this.w.raycast(x.p, _d, dist + 0.03) : null;
       if (h) {
         const prop = h.surf.kind === 'prop' ? h.surf.prop : null, part = h.surf.kind === 'prop' ? h.surf.part : undefined;
-        if (x.k === 'rocket' || x.k === 'nuke' || x.k === 'firework' || (x.k === 'grenade' && prop)) { x.p.copy(h.point).addScaledVector(h.normal, 0.05); if (prop) { const air = x.mine && this.w.airborne(prop), bit = this.w.damage(prop, { damage: x.dmg, point: h.point, normal: h.normal, dir: _d.clone(), source: 'bullet', impulse: 0, part, air, shell: true, aim: x.aim }); this.beats?.touch(x.beat, prop, bit); if (x.mine && bit) this.onHit(!prop.alive); } this.boom(x, !!prop && !!part && !!prop.def.parts?.some((z) => z.weak && z.name === part)); continue; }
+        if (x.k === 'rocket' || x.k === 'nuke' || x.k === 'firework' || (x.k === 'grenade' && prop)) { x.p.copy(h.point).addScaledVector(h.normal, 0.05); if (prop) { const air = x.mine && this.w.airborne(prop), bit = this.w.damage(prop, { damage: x.dmg, point: h.point, normal: h.normal, dir: _d.clone(), source: 'bullet', impulse: 0, part, air, shell: true, aim: x.aim, build: x.build }); this.beats?.touch(x.beat, prop, bit); if (x.mine && bit) this.onHit(!prop.alive); } this.boom(x, !!prop && !!part && !!prop.def.parts?.some((z) => z.weak && z.name === part)); continue; }
         if (x.k === 'tank') { x.p.copy(h.point).addScaledVector(h.normal, 0.05); this.boom(x); continue; }
         // grenade bounce off scenery
         x.p.copy(h.point).addScaledVector(h.normal, 0.05); const vn = x.v.dot(h.normal);

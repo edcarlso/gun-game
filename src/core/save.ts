@@ -1,4 +1,5 @@
 import { ACT_ONE, ACT_THREE, ACT_TWO, LADDER_V1, LADDER_V2, LEVEL_IDS, PRICES, type LevelId, type PartId } from './catalog';
+import { soundRuined } from './board';
 import { soundMedals, soundTally } from './medals';
 import { AKIMBO, countParts, openAdded, openInvasion, openLevels, openOutbreak } from './shop';
 import { badKey, saveKey, FIRST } from './profiles';
@@ -32,25 +33,27 @@ function repair(s: SaveData) {
   s.invasion = section(s.invasion, ACT_TWO); s.outbreak = section(s.outbreak, ACT_THREE);
   for (const all of [s.levels, s.invasion.levels, s.outbreak.levels]) for (const id of Object.keys(all) as LevelId[]) { const r = all[id]; if (!r || typeof r !== 'object' || !LEVEL_IDS.includes(id)) { delete all[id]; continue; } if ('medals' in r) { const m = soundMedals(r.medals); if (m) r.medals = m; else delete r.medals; } }
 }
+/** What is in there, put right. Null if it makes no sense at all, and it may throw. Writes nothing. */
+function sound(raw: string): SaveData | null {
+  const d = JSON.parse(raw) as SaveData;
+  if (d && d.v === 1 && Array.isArray(d.builds) && d.builds.length) {
+    const f = freshSave(), s: SaveData = { ...f, ...d, settings: { ...f.settings, ...d.settings } };
+    // A stored null or a wrong type must never win over a default: one bad field could stop the game from starting.
+    const st = s.settings as unknown as Record<string, unknown>, fs = f.settings as unknown as Record<string, unknown>; for (const k of Object.keys(fs)) if (typeof st[k] !== typeof fs[k] || (typeof st[k] === 'number' && !Number.isFinite(st[k]))) st[k] = fs[k];
+    if (!['auto', 'low', 'medium', 'high'].includes(s.settings.quality)) s.settings.quality = 'auto';
+    if (!s.levels || typeof s.levels !== 'object' || Array.isArray(s.levels)) s.levels = {}; if (!Array.isArray(s.seen)) s.seen = []; if (s.recent && !Array.isArray(s.recent)) delete s.recent;
+    for (const k of ['career', 'cash', 'shots', 'destroyed', 'biggestCombo'] as const) if (!Number.isFinite(s[k]) || s[k] < 0) s[k] = 0;
+    const t = soundRuined(s.ruined); if (t) s.ruined = t; else delete s.ruined;
+    if (d.ladder !== 3) toShop(s, d.ladder === 2 ? LADDER_V2 : LADDER_V1);
+    repair(s); openAdded(s); openLevels(s); openInvasion(s); openOutbreak(s);
+    return s;
+  }
+  return null;
+}
 /** Everything one player has. */
 export function loadSave(who = FIRST): SaveData {
   const raw = get(saveKey(who)); known.set(saveKey(who), [raw, null]);
-  try {
-    if (raw) {
-      const d = JSON.parse(raw) as SaveData;
-      if (d && d.v === 1 && Array.isArray(d.builds) && d.builds.length) {
-        const f = freshSave(), s: SaveData = { ...f, ...d, settings: { ...f.settings, ...d.settings } };
-        // A stored null or a wrong type must never win over a default: one bad field could stop the game from starting.
-        const st = s.settings as unknown as Record<string, unknown>, fs = f.settings as unknown as Record<string, unknown>; for (const k of Object.keys(fs)) if (typeof st[k] !== typeof fs[k] || (typeof st[k] === 'number' && !Number.isFinite(st[k]))) st[k] = fs[k];
-        if (!['auto', 'low', 'medium', 'high'].includes(s.settings.quality)) s.settings.quality = 'auto';
-        if (!s.levels || typeof s.levels !== 'object' || Array.isArray(s.levels)) s.levels = {}; if (!Array.isArray(s.seen)) s.seen = []; if (s.recent && !Array.isArray(s.recent)) delete s.recent;
-        for (const k of ['career', 'cash', 'shots', 'destroyed', 'biggestCombo'] as const) if (!Number.isFinite(s[k]) || s[k] < 0) s[k] = 0;
-        if (d.ladder !== 3) toShop(s, d.ladder === 2 ? LADDER_V2 : LADDER_V1);
-        repair(s); openAdded(s); openLevels(s); openInvasion(s); openOutbreak(s);
-        return s;
-      }
-    }
-  } catch { /* corrupt: start fresh */ }
+  try { const s = raw && sound(raw); if (s) return s; } catch { /* corrupt: start fresh */ }
   if (raw) set(badKey(who), raw); // kept, not used: the next commit writes over it
   return freshSave();
 }
@@ -64,5 +67,5 @@ export function writeSave(s: SaveData, who = FIRST, sure = false) {
   const k = saveKey(who), raw = JSON.stringify(s), now = get(k); if (!sure && idle(k, raw, now)) { known.set(k, [known.get(k)?.[0] ?? null, raw]); return; }
   known.set(k, [raw, (raw === now && !stuck(k)) || set(k, raw) ? raw : '' /* refused: say it again next time */]);
 }
-/** What the card of somebody who is not playing says about them. */
-export function peekSave(who: string): { career: number; cash: number } { const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0); try { const d = JSON.parse(get(saveKey(who)) ?? '') as Partial<SaveData>; return { career: n(d.career), cash: n(d.cash) }; } catch { return { career: 0, cash: 0 }; } }
+/** What the list of players goes by for somebody who is not playing: what they would find, without touching it. Nothing readable: a beginner. */
+export function peekSave(who: string): SaveData { try { return sound(get(saveKey(who)) ?? 'null') ?? freshSave(); } catch { return freshSave(); } }

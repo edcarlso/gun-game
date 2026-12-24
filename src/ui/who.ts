@@ -1,11 +1,13 @@
+import { favourite, whereabouts } from '../core/board';
 import { rankAt, RANKS } from '../core/catalog';
-import { addPlayer, anyFace, editPlayer, FACES, LONGEST, letters, MOST, playerOf, players, removePlayer, seated, sillyName, type FaceId, type Player } from '../core/profiles';
+import { addPlayer, anyFace, editPlayer, FACES, LONGEST, letters, MOST, playerOf, players, removePlayer, saveKey, seated, sillyName, type FaceId, type Player } from '../core/profiles';
 import { peekSave } from '../core/save';
 import { forgetful } from '../core/store';
-import type { GameApi } from '../core/types';
+import type { GameApi, SaveData } from '../core/types';
 import { attrs, btn, h, isCoarse, money, page, type Nav, type Screen } from './dom';
 import { face } from './faces';
 import { icon } from './icons';
+import { gunImg } from './thumbs';
 import './who.css';
 
 /** A name, with room above and below for letters that need more of it than ours. */
@@ -15,7 +17,17 @@ export function whoChip(game: GameApi, nav: Nav) {
   const slot = h('span', 'pl-slot'), name = h('b', 'pl-n'), rank = h('small', 'cr-rank'), cash = h('b', 'cr-cash'), el = h('button', 'btn pl-chip', slot, h('span', 'pl-t', name, h('span', 'pl-r', cash, rank)), icon('swap')); el.type = 'button'; el.onclick = () => { game.audio.play('ui_click'); nav.go('who'); };
   return { el, sync() { const p = playerOf(game.who); slot.replaceChildren(face(p.icon)); say(name, p.name); rank.textContent = game.rank().name; cash.textContent = money(game.save.cash); el.setAttribute('aria-label', `${p.name}, ${rank.textContent}. Change player`); } };
 }
-/** WHO IS SHOOTING? A card each, the one who played last first. Behind the pencil: name, icon, and the way out. */
+/** For whoever is ahead. From the burger place. */
+const crown = () => { const e = h('span', 'pl-crown'); e.innerHTML = '<svg viewBox="0 0 40 30" aria-hidden="true" stroke="#1b0f0a" stroke-width="2.6" stroke-linejoin="round"><path d="M3 27L1 8l9 7L15 3l5 9 6-10 4 12 9-7-2 20Q20 23 3 27Z" fill="#ffd21f"/><path d="M5 26.500l-.6-5Q20 17 36.600 21l-.6 5.500Q20 22.500 5 26.500Z" fill="#e5172f" stroke-width="1.6"/></svg>'; return e; };
+/** Smaller until it fits, all of them at once: reading and writing in turns costs a layout each. */
+function squeeze(all: readonly HTMLElement[]) {
+  for (const e of all) { e.style.fontSize = ''; e.classList.remove('pl-cut'); } let l = [...all];
+  for (let i = 0; i < 18 && l.length; i++) { const px = (l = l.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2)).map((e) => parseFloat(getComputedStyle(e).fontSize)); l.forEach((e, k) => { if (px[k]! > 10) e.style.fontSize = `${Math.max(10, px[k]! * 0.92)}px`; else e.classList.add('pl-cut'); }); }
+}
+const ruins = (n: number) => { const e = h('span', 'pl-c', h('b'), h('small', '', ' ruined')); e.dataset.n = String(Math.floor(n)); tell(e, false); return e; };
+/** The number in full, or 12.3M and not a word where there is no room for more. */
+function tell(e: HTMLElement, short: boolean) { const n = +e.dataset.n!; e.classList.toggle('bare', short); e.firstElementChild!.textContent = short && n >= 1e6 ? `${(Math.floor(n / 1e5) / 10).toFixed(1)}M` : n.toLocaleString('en-US'); }
+/** WHO IS SHOOTING? A scoreboard: whoever has earned most is on top, whoever played last is lit. Behind the pencil: name, icon, and the way out. */
 export function whoScreen(game: GameApi, nav: Nav): Screen & { /** Somebody is in the middle of typing a name. */ readonly busy: boolean } {
   let at: 'list' | 'edit' | 'sure' = 'list', who: Player | null = null, pick: FaceId = 'hotdog', dflt = '';
   const back = () => { if (at === 'sure') { turn('edit'); return true; } if (at === 'edit') { list(true); return true; } return false; };
@@ -25,18 +37,31 @@ export function whoScreen(game: GameApi, nav: Nav): Screen & { /** Somebody is i
   const doom = h('h3', 'pl-doom'), no = btn('KEEP THEM', 'slab', () => turn('edit'), { sfx: 'ui_back' }), yes = btn('DELETE', 'danger-hot', () => remove(), { sfx: 'break_glass', icon: 'bin' }), sure = h('div', 'pl-sure', doom, h('p', '', 'Every gun, every star, every dollar. There is no undo, and no funeral.'), h('div', 'rs-b', no, yes));
   const edit = h('div', 'pl-edit', h('div', 'pl-row', me, name, dice), wall, foot), p = page('who', '', { ...nav, back: () => { if (!back()) nav.back(); } }, cards, note, edit, sure), title = p.head.querySelector('.pg-title')!;
 
-  const card = (x: Player) => {
-    const on = x.id === game.who, s = on ? game.save : peekSave(x.id), b = h('button', `pl ${on ? 'on' : ''}`, face(x.icon), h('span', 'pl-t', say(h('b', 'pl-n'), x.name), h('small', '', RANKS[rankAt(s.career)]![1]), h('small', 'pl-c', money(s.cash)))); b.type = 'button'; if (on) b.dataset.auto = '1';
+  /** `n`: his place, 0 if there is nobody to be ahead of. */
+  const card = (x: Player, s: SaveData, n: number) => {
+    const on = x.id === game.who, gun = favourite(s), b = h('button', `pl ${on ? 'on' : ''} ${n && n < 4 ? `pl-${n}` : ''}`, n > 0 && h('span', 'pl-no', String(n)), h('span', 'pl-face', face(x.icon), n === 1 && crown()), h('span', 'pl-t', say(h('b', 'pl-n'), x.name), h('small', 'pl-k', RANKS[rankAt(s.career)]![1])),
+      h('span', 'pl-g', gunImg(gun), say(h('small'), gun.name)), h('span', 'pl-z', h('small', 'pl-at', whereabouts(s, game.save, (id) => game.displayName(id))), ruins(s.destroyed))); b.type = 'button'; if (on) b.dataset.auto = '1';
     b.onclick = () => { game.audio.play('ui_click'); if (game.become(x.id)) nav.back(); else list(); };
     const e = h('button', 'pl-e', icon('pen')); e.type = 'button'; e.setAttribute('aria-label', `Edit ${x.name}`); e.onclick = () => { game.audio.play('ui_click'); open(x); }; const w = h('div', 'pl-w', b, e); w.dataset.id = x.id; return w;
   };
   /** `from`: back from the editor, so the keyboard goes on where it left. */
   function list(from = false) {
-    leave(); at = 'list'; const all = players(), first = all.filter((x) => x.id === game.who), rest = all.filter((x) => x.id !== game.who); title.textContent = 'WHO IS SHOOTING?';
-    const add = h('button', 'pl pl-add', h('span', 'face', icon('plus')), h('span', 'pl-t', h('b', 'pl-n', 'SOMEBODY NEW'))); add.type = 'button'; add.onclick = () => { game.audio.play('ui_click'); open(null); };
-    cards.replaceChildren(...[...first, ...rest].map(card), ...(all.length < MOST ? [h('div', 'pl-w', add)] : [])); note.hidden = !forgetful(); show();
-    if (from && !isCoarse()) (cards.querySelector<HTMLElement>(who ? `[data-id=${who.id}] .pl-e` : '.pl-add') ?? cards.querySelector<HTMLElement>('[data-auto]'))?.focus();
+    leave(); at = 'list'; const all = players().map((x) => ({ x, s: x.id === game.who ? game.save : peekSave(x.id) })).sort((a, b) => b.s.career - a.s.career); title.textContent = 'WHO IS SHOOTING?';
+    const add = h('button', 'pl pl-add', h('span', 'pl-face', h('span', 'face', icon('plus'))), h('span', 'pl-t', h('b', 'pl-n', 'SOMEBODY NEW'))); add.type = 'button'; add.onclick = () => { game.audio.play('ui_click'); open(null); };
+    cards.replaceChildren(...all.map(({ x, s }, i) => card(x, s, all.length > 1 ? i + 1 : 0)), ...(all.length < MOST ? [h('div', 'pl-w', add)] : [])); cards.classList.toggle('pl-alone', all.length < 2); note.hidden = !forgetful(); show(); lay();
+    cards.querySelector('.pl.on')?.scrollIntoView({ block: 'nearest' }); if (from && !isCoarse()) (cards.querySelector<HTMLElement>(who ? `[data-id=${who.id}] .pl-e` : '.pl-add') ?? cards.querySelector<HTMLElement>('[data-auto]'))?.focus();
   }
+  /** Rows as high as there is room for, within reason, and everything in them to that measure. */
+  function lay() {
+    const W = p.scroll.clientWidth, H = p.scroll.clientHeight; if (at !== 'list' || !W || !H) return; const n = cards.children.length, wide = W >= 560 && (n < 5 || H > 480), cols = !wide && W >= 560 ? 2 : 1, rows = Math.ceil(n / cols), gap = wide && H > 480 ? 8 : 5, css = getComputedStyle(p.scroll);
+    const each = Math.floor((H - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - (note.hidden ? 0 : note.offsetHeight) - gap * (rows - 1)) / rows), tall = cols === 1 && !wide && each >= 112, high = Math.max(wide ? 54 : 60, Math.min(tall || wide ? 120 : 84, each));
+    cards.classList.toggle('pl-wide', wide); cards.classList.toggle('pl-tall', tall); cards.style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`; cards.style.gap = `${gap}px`; cards.style.setProperty('--h', `${high}px`); cards.style.setProperty('--u', `${Math.min(high, tall ? 84 : 1e4, (W - gap * (cols - 1)) / cols / (wide ? 9 : tall ? 4.1 : 4.9)).toFixed(1)}px`);
+    for (const c of cards.querySelectorAll<HTMLElement>('.pl-c')) tell(c, false); squeeze([...cards.querySelectorAll<HTMLElement>('.pl-n,.pl-k,.pl-g small,.pl-at')]);
+    const tight = [...cards.querySelectorAll<HTMLElement>('.pl-at.pl-cut')]; if (!tight.length || wide) return; for (const e of tight) tell(e.nextElementSibling as HTMLElement, true); squeeze(tight); // a long place and a long number: the number gives
+  }
+  new ResizeObserver(lay).observe(p.scroll);
+  // Somebody else is playing in another tab. What the one here did there is for Game to hear.
+  addEventListener('storage', (e) => { if (at !== 'list' || !e.key || !p.el.offsetParent || !players().some((x) => x.id !== game.who && saveKey(x.id) === e.key)) return; const f = document.activeElement, id = f?.closest<HTMLElement>('.pl-w')?.dataset.id, pen = f?.matches('.pl-e'), add = f?.matches('.pl-add'), y = p.scroll.scrollTop; list(); p.scroll.scrollTop = y; if (id || add) cards.querySelector<HTMLElement>(add ? '.pl-add' : `[data-id=${id}] ${pen ? '.pl-e' : '.pl'}`)?.focus(); });
   const show = () => { cards.hidden = at !== 'list'; edit.hidden = at !== 'edit'; sure.hidden = at !== 'sure'; if (at !== 'list') note.hidden = true; p.scroll.scrollTop = 0; };
   function turn(to: 'edit' | 'sure') { at = to; doom.textContent = `DELETE ${who?.name ?? ''}?`; show(); if (p.el.dataset.kb) (to === 'sure' ? no : away).focus(); }
   function open(x: Player | null) {

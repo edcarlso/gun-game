@@ -305,6 +305,7 @@ export interface HitInfo {
   /** A robot did this, not the player: breaking crockery this way pays nothing. Killing a robot always pays. */
   foe?: boolean;
   /** A blast out of the player's own gun. */ gun?: boolean;
+  /** Build id, if it came out of something that flies: he may be holding another one by the time it lands. */ build?: string;
   /** It was up in the air already when the shot came, and not because of him. Asked before the shot shoves it, see World.airborne. */ air?: boolean;
   /** Where the crosshair was when something that sprays fired this. A round that finds a plated thing's soft spot by luck counts as a hit on the plate. Left out: every hit counts for what it hit. `hose`: a minigun or worse, which also has to stay on it for a moment. */ aim?: { from: THREE.Vector3; dir: THREE.Vector3; hose?: boolean };
   /** One ordinary gun, one round per pull or small ones only: plate has no quarrel with it. Set by Gunner. */ plain?: boolean;
@@ -517,7 +518,7 @@ export interface BlastOpts {
   /** A robot's explosion: this much damage to the player at the centre, less further out. Leave it out for everything else: the player's own bangs never hurt him. */
   hurt?: number;
   /** Not damaged by it (the boss that fired). */ by?: Prop;
-  /** Out of the player's own gun, not off the scenery. */ gun?: boolean;
+  /** Out of the player's own gun, not off the scenery. */ gun?: boolean; /** As in HitInfo. A barrel it sets off passes it on. */ build?: string;
   /** Share of the radius inside which it does its worst to anything plated. Further out it hurts, tears limbs off and staggers, but does not finish what was healthy. 0: plate ignores it. Left out (barrels, cars, everything in the level): no difference. */ core?: number;
 }
 
@@ -600,7 +601,7 @@ export interface Tally { beats: number; good: number; soft: number; air: number;
 export interface MedalLine { key: MedalKey; text: string; now: string; state: 'open' | 'won' /* before this run */ | 'new' | 'lost' /* for this run */; pay: number }
 export interface SaveData {
   v: 1; ladder?: 2 | 3 /* 3 = guns are bought, see core/shop.ts */; career: number /* earned in all */; cash: number /* left to spend */; owned: Partial<Record<PartId, number>> /* copies */; opened: LevelId[]; shots: number; destroyed: number;
-  builds: GunBuild[]; shelved?: GunBuild[] /* builds from "unlock everything" that need parts you have not bought */; equipped: string; settings: Settings;
+  builds: GunBuild[]; shelved?: GunBuild[] /* builds from "unlock everything" that need parts you have not bought */; equipped: string; /** Things ruined by build id, at most KEPT of them: core/board.ts. Older saves have none. */ ruined?: Record<string, number>; settings: Settings;
   levels: Partial<Record<LevelId, LevelRecord>>; /** Act two. Downtown counts as act one. */ invasion: { opened: LevelId[]; levels: Partial<Record<LevelId, LevelRecord>>; /** The interlude has been shown. */ met?: boolean; /** The aliens have turned up downtown. Until then no menu says so. */ seen?: boolean; check?: Checkpoint };
   /** Act three, same idea. `met`: its letter has been read. `seen`: something has come out of the ground. */ outbreak: SaveData['invasion']; seen: string[]; biggestCombo: number; recent?: string[] /* build ids, latest in hand first */; lastLevel?: LevelId; lastAct?: Act;
 }
