@@ -120,7 +120,7 @@ export class Sculpt {
     if (t?.p) m.position.set(...t.p as [number, number, number]);
     if (t?.r) m.rotation.set(...t.r as [number, number, number]);
     if (t?.s) typeof t.s === 'number' ? m.scale.setScalar(t.s) : m.scale.set(...t.s as [number, number, number]);
-    if (style.dull) m.userData.dull = style.dull; if (style.paint) m.userData.paint = true; this.extras.push(m);
+    if (style.dull) m.userData.dull = style.dull; if (style.paint) m.userData.paint = true; if (style.bg === 'transparent') m.userData.bare = true; this.extras.push(m);
     return this;
   }
   /** Attach an already-built child object (kept separate, animatable). */

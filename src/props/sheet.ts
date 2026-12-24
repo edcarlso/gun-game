@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import type { HitInfo, Prop } from '../core/types';
 import type { World } from '../game/world';
-import { clamp, rand } from '../core/math';
+import { clamp, lerp, rand } from '../core/math';
 import { lands } from './landmarks';
+import { FUSED } from './smash/fuse';
+import { whiteUv } from './smash/atlas';
 import { dim } from './steel';
 
 /**
@@ -17,12 +19,14 @@ export const toll = (area: number, dull = false) => { const n = clamp(20 + 2.94 
 /** How far gone it is when it folds, and when the bolt goes. */ export const BENT = 0.34, LOOSE = 0.67;
 /** Round the face, and behind it: a frame, a board, a row of bulbs. */ const EDGE = 0.24, DEEP = 0.34, FRONT = 0.24;
 /** How far down it swings at most. */ const DROOP = 0.62;
+/** Burning: a strip of black every so many metres, how uneven its edge is, as a share of the height, how wide the part that glows, metres, and how dark all the rest gets. */ const STRIP = 0.14, RAGGED = 0.3, HOT = 0.035, SOOT = 0.1;
 
 export interface SheetSpec {
   /** Its middle, x to the right, y up, z towards whoever reads it: in the level, or in the model if it is on a `prop`. */ at: THREE.Matrix4; w: number; h: number; takes: number;
-  prop?: Prop; /** What it is made of, if it does not ring. */ dull?: 'wood' | 'paper'; /** The bolt that holds: the left one is -1. Left out, the one further from where he hit it. */ pin?: 1 | -1; /** Something is in the way right under it: how far it may hang down, radians. */ sag?: number; /** A box rather than a sheet: twists as a whole. */ stiff?: boolean;
+  prop?: Prop; /** What it is made of, if it does not ring. */ dull?: 'wood' | 'paper'; /** Letters with nothing behind them: neon. Breaks like the rest of them, but does not burn. */ bare?: boolean; /** The bolt that holds: the left one is -1. Left out, the one further from where he hit it. */ pin?: 1 | -1; /** Something is in the way right under it: how far it may hang down, radians. */ sag?: number; /** A box rather than a sheet: twists as a whole. */ stiff?: boolean;
 }
-/** Some corners of one mesh. */ interface Part { m: THREE.Mesh; ids: number[]; /** By threes. */ tris: number[]; at: Float32Array; n: Float32Array; to: THREE.Matrix4; runs: [number, number][] }
+/** Some corners of one mesh. */ interface Part { m: THREE.Mesh; ids: number[]; /** By threes. */ tris: number[]; at: Float32Array; n: Float32Array; to: THREE.Matrix4; runs: [number, number][]; /** A mesh that fire put there. */ own?: boolean }
+/** The black on one side of it: `edge` is how late each strip is. */ interface Char { part: Part; x: number; w: number; lo: number; hi: number; edge: number[] }
 const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _n = new THREE.Vector3(), _m = new THREE.Matrix4(), _r = new THREE.Matrix3();
 
 export class Sheet {
@@ -40,13 +44,18 @@ export class Sheet {
   askew(mid: THREE.Vector3, o: THREE.Object3D) { if (this.stage < 2 || !this.a) return; const m = this.place(new THREE.Matrix4()), inv = m.clone().invert(), l = mid.clone().applyMatrix4(inv), { w, h } = this.o, x = (this.pin * w) / 2; if (Math.abs(l.x) > w / 2 + 0.1 || Math.abs(l.y) > h / 2 + 0.1 || l.z > 0.4 || l.z < -this.back - 0.4) return; const s = o.scale.clone(); m.multiply(_m.makeTranslation(x, h / 2, 0)).multiply(_m.makeRotationZ(this.pin * this.a)).multiply(_m.makeTranslation(-x, -h / 2, 0)).multiply(inv).multiply(_m.compose(o.position, o.quaternion, _q.setScalar(1))).decompose(o.position, o.quaternion, _q); o.scale.copy(s); o.updateMatrixWorld(true); }
   /** Where its middle is, and how far round it has gone: for whoever keeps a collider there. While it swings too: he shoots at what he sees. */ get hang() { const a = this.stage === 2 ? this.pin * this.a : 0, [x, y] = this.turn(0, 0, a); return { x, y, a }; }
 
+  /** The same for one point of it, from its own space into the level. */
+  at(x: number, y: number, z: number, out: THREE.Vector3) { const [X, Y] = this.turn(x, y, this.stage === 2 ? this.pin * this.a : 0); return out.set(X, Y, z).applyMatrix4(this.place(_m)); }
+  /** Metres from it, as it hung when it was whole. */
+  gap(p: THREE.Vector3) { const { x, y, z } = _p.copy(p).applyMatrix4(this.place(_m).invert()); return Math.hypot(Math.max(0, Math.abs(x) - this.o.w / 2), Math.max(0, Math.abs(y) - this.o.h / 2), Math.max(0, z, -this.back - z)); }
+
   /** A hit. True: that was the last one, and somebody had better call `fall`. */
-  take(h: Pick<HitInfo, 'point' | 'damage' | 'dir'>): boolean {
+  take(h: Pick<HitInfo, 'point' | 'damage' | 'dir'> & Partial<Pick<HitInfo, 'source'>>): boolean {
     if (this.gone) return false; const { w, h: high, takes, dull } = this.o; this.worn += h.damage; const l = _p.copy(h.point).applyMatrix4(this.place(_m).invert()), was = this.stage; this.side += clamp(l.x / (w / 2), -1, 1) * h.damage; const k = this.worn / takes; if (k >= 1 - 1e-6) return true; if (k < BENT) return false;
     if (!was) { const right = this.side >= 0; this.corner = this.back ? (right ? [1, -1] : [-1, 1]) : right ? [1, 1] : [-1, -1]; this.pin = this.o.pin ?? (right ? -1 : 1); this.stage = 1; this.w.over(this); if (!dull) this.w.audio.play('clank', { pos: h.point, gain: 0.5, pitch: 0.8 }); }
     // Away from whoever stands behind it; a sign on a wall has nobody there, and a wall.
     this.b = (this.back && !this.o.prop /* those have their posts there */ ? -1 : 1) * Math.min(w, high) * (dull ? 0.08 : 0.16 + 0.24 * clamp((k - BENT) / (LOOSE - BENT)));
-    if (k >= LOOSE && this.stage < 2) this.loosen(); else if (this.stage === 2) this.v += clamp(((this.pin * l.x) / w - 0.5) * h.damage * 0.03 / (w + 0.5), -0.9, 0.9); // a round on the far end shakes it
+    if (k >= LOOSE && this.stage < 2) this.loosen(); else if (this.stage === 2 && h.source !== 'fire') this.v += clamp(((this.pin * l.x) / w - 0.5) * h.damage * 0.03 / (w + 0.5), -0.9, 0.9); // a round on the far end shakes it
     this.pose(this.a, this.b); if (this.stage === 2) this.w.loose.add(this); return false;
   }
   /** There goes a bolt. */
@@ -83,31 +92,60 @@ export class Sheet {
   }
   /** In front, or as big as a frame. Small things behind it are the wall's. */
   private mine(b: THREE.Box3) { const { w, h } = this.o; return b.max.z > -0.12 || (!!this.back && b.min.z < -this.back + 0.02) || b.max.x - b.min.x > w * 0.5 || b.max.y - b.min.y > h * 0.5; }
-  private lit() { return this.grab().some(({ m, ids }) => { const x = m.material as THREE.MeshBasicMaterial, s = m.geometry.attributes.surf; return (x.isMeshBasicMaterial && !!x.userData.sign) || (!!s && ids.some((i) => s.getZ(i) > 0.5)); }); }
+  private lit() { return this.grab().some(({ m, ids, own }) => { if (own) return false; const x = m.material as THREE.MeshBasicMaterial, s = m.geometry.attributes.surf; return (x.isMeshBasicMaterial && !!x.userData.sign) || (!!s && ids.some((i) => s.getZ(i) > 0.5)); }); }
   /** The lights in it go. A lit face has a mesh of its own as a rule, and then that takes the other material; where it shares one, it goes dark when it comes down. */
   private out(at: THREE.Vector3) {
     const { w } = this; w.fx.burst(at, 'sparks', 26, 1.5); w.fx.light(at, 0x9fd8ff, 9, 8, 0.14); w.audio.play('zap', { pos: at, gain: 0.7 });
-    for (const { m, ids } of this.grab()) { const g = m.geometry, s = g.attributes.surf as THREE.BufferAttribute | undefined, c = g.attributes.color as THREE.BufferAttribute | undefined; if (!s) { if (ids.length === g.attributes.position!.count) dim(m); continue; } let any = false; for (const i of ids) if (s.getZ(i) > 0.5) { s.setZ(i, 0); c?.setXYZ(i, c.getX(i) * 0.3, c.getY(i) * 0.3, c.getZ(i) * 0.3); any = true; } if (any) { s.needsUpdate = true; if (c) c.needsUpdate = true; } }
+    for (const { m, ids, own } of this.grab()) { if (own) continue; const g = m.geometry, s = g.attributes.surf as THREE.BufferAttribute | undefined, c = g.attributes.color as THREE.BufferAttribute | undefined; if (!s) { if (ids.length === g.attributes.position!.count) dim(m); continue; } let any = false; for (const i of ids) if (s.getZ(i) > 0.5) { s.setZ(i, 0); c?.setXYZ(i, c.getX(i) * 0.3, c.getY(i) * 0.3, c.getZ(i) * 0.3); any = true; } if (any) { s.needsUpdate = true; if (c) c.needsUpdate = true; } }
   }
 
   // ── where they go ──
   /** How much of the fold is here: all of it in the corner that goes, none in the others. The crease is the one its two triangles have anyway. */
   private fold(x: number, y: number) { const u = (2 * x) / this.o.w, v = (2 * y) / this.o.h, [cx, cy] = this.corner; return this.o.stiff ? (1 + u * cx) / 2 : cx === cy ? Math.max(0, Math.min(1 + u * cx, 1 + v * cy)) / 2 : Math.max(0, (u - v) * cx) / 2; }
+  /** One mesh of it, hanging `a` and folded by `b`. */
+  private bend({ m, ids, at, n, to, runs }: Part, a: number, b: number) {
+    const t = this.pin * a, c = Math.cos(t), s = Math.sin(t), { w, h } = this.o, e = 0.01;
+    const P = m.geometry.attributes.position as THREE.BufferAttribute, N = m.geometry.attributes.normal as THREE.BufferAttribute | undefined, up = this.o.prop && (m.material as THREE.Material).userData.sign ? Math.abs(b) * 0.14 : 0; /* print on a box that folds along a slightly different line */ _r.getNormalMatrix(to);
+    if (!a && !b && !up) { ids.forEach((v, i) => { _p.fromArray(at, i * 3).applyMatrix4(to); P.setXYZ(v, _p.x, _p.y, _p.z); }); for (const [from, till] of runs) P.addUpdateRange(from * 3, (till - from) * 3); P.needsUpdate = true; return; } // flat: only fire asks for that
+    ids.forEach((v, i) => {
+      const x = at[i * 3]!, y = at[i * 3 + 1]!, f = this.fold(x, y), [X, Y] = this.turn(x, y, t); _p.set(X, Y, at[i * 3 + 2]! + f * b + (a ? 0.012 : 0) + up * Math.sign(n[i * 3 + 2]!)).applyMatrix4(to); P.setXYZ(v, _p.x, _p.y, _p.z); if (!N) return;
+      const ex = x > 0 ? -e * w : e * w, ey = y > 0 ? -e * h : e * h, nz = n[i * 3 + 2]!, nx = n[i * 3]! - ((this.fold(x + ex, y) - f) / ex) * b * nz, ny = n[i * 3 + 1]! - ((this.fold(x, y + ey) - f) / ey) * b * nz; _n.set(c * nx - s * ny, s * nx + c * ny, nz).applyMatrix3(_r).normalize(); N.setXYZ(v, _n.x, _n.y, _n.z);
+    });
+    for (const q of N ? [P, N] : [P]) { for (const [from, till] of runs) q.addUpdateRange(from * 3, (till - from) * 3); q.needsUpdate = true; }
+  }
   private pose(a: number, b: number) {
-    const t = this.pin * a, c = Math.cos(t), s = Math.sin(t), { w, h } = this.o, e = 0.01, old = this.last;
-    for (const { m, ids, at, n, to, runs } of this.grab()) {
-      const P = m.geometry.attributes.position as THREE.BufferAttribute, N = m.geometry.attributes.normal as THREE.BufferAttribute | undefined, up = this.o.prop && (m.material as THREE.Material).userData.sign ? Math.abs(b) * 0.14 : 0; /* print on a box that folds along a slightly different line */ _r.getNormalMatrix(to);
-      ids.forEach((v, i) => {
-        const x = at[i * 3]!, y = at[i * 3 + 1]!, f = this.fold(x, y), [X, Y] = this.turn(x, y, t); _p.set(X, Y, at[i * 3 + 2]! + f * b + (a ? 0.012 : 0) + up * Math.sign(n[i * 3 + 2]!)).applyMatrix4(to); P.setXYZ(v, _p.x, _p.y, _p.z); if (!N) return;
-        const ex = x > 0 ? -e * w : e * w, ey = y > 0 ? -e * h : e * h, nz = n[i * 3 + 2]!, nx = n[i * 3]! - ((this.fold(x + ex, y) - f) / ex) * b * nz, ny = n[i * 3 + 1]! - ((this.fold(x, y + ey) - f) / ey) * b * nz; _n.set(c * nx - s * ny, s * nx + c * ny, nz).applyMatrix3(_r).normalize(); N.setXYZ(v, _n.x, _n.y, _n.z);
-      });
-      for (const q of N ? [P, N] : [P]) { for (const [from, till] of runs) q.addUpdateRange(from * 3, (till - from) * 3); q.needsUpdate = true; }
-    }
+    const t = this.pin * a, { w, h } = this.o, old = this.last; for (const q of this.grab()) this.bend(q, a, b);
     // The holes he made go along.
     const m = this.place(new THREE.Matrix4()), inv = m.clone().invert(), k = m.getMaxScaleOnAxis(), to = t - old.t, C = Math.cos(to), S = Math.sin(to), way = (d: THREE.Vector3) => { d.transformDirection(inv); d.set(C * d.x - S * d.y, S * d.x + C * d.y, d.z).transformDirection(m); };
     this.w.fx.carry(_q.setFromMatrixPosition(m).clone(), Math.hypot(w, h) * k, (p, u, v) => { p.applyMatrix4(inv); let [x, y] = this.turn(p.x, p.y, -old.t); const f = this.fold(x, y), z = p.z - f * old.b; if (Math.abs(x) > w / 2 + 0.05 || Math.abs(y) > h / 2 + 0.05 || z > 0.09 || z < -this.back - 0.09) return false; [x, y] = this.turn(x, y, t); p.set(x, y, z + f * b).applyMatrix4(m); way(u); way(v); return true; }); this.last = { t, b };
   }
   private last = { t: 0, b: 0 };
+
+  // ── on fire ──
+  private char: Char[] | null = null; private tint: { c: THREE.BufferAttribute; q: Part; was: Float32Array; k: Float32Array }[] = [];
+  /** Fire has been here. */ get black() { return !!this.char; }
+  /** Burnt so far, 0..1: black climbs over the face from below behind an edge that glows, and what it is mounted on gets darker. The black is a mesh of its own, one for both sides and only for as long as it burns: the face is shared with whoever says the same. */
+  scorch(u: number) {
+    if (this.gone) return; const cs = (this.char ??= this.blacken());
+    for (const { part, x, w, lo, hi, edge } of cs) {
+      const n = edge.length, { at } = part; edge.forEach((late, i) => { const f = lerp(lo, hi, clamp(u * (1 + RAGGED) - RAGGED * late)), g = f > lo && f < hi ? Math.min(hi, f + HOT) : f, X = x + (i / (n - 1)) * w; [lo, clamp((X * this.o.h) / this.o.w, lo, f) /* the crease, or the face looks out in front of it */, f, f, g].forEach((y, j) => { const o = (i * 5 + j) * 3; at[o] = X; at[o + 1] = y; }); }); this.bend(part, this.stage === 2 ? this.a : 0, this.b);
+    }
+    for (const { c, q, was, k } of this.tint) { q.ids.forEach((v, i) => { const s = lerp(1, SOOT, clamp(u * 1.5 - k[i]! * 0.5)); c.setXYZ(v, was[i * 3]! * s, was[i * 3 + 1]! * s, was[i * 3 + 2]! * s); }); for (const [from, till] of q.runs) c.addUpdateRange(from * c.itemSize, (till - from) * c.itemSize); c.needsUpdate = true; }
+  }
+  private blacken(): Char[] {
+    const parts = this.grab(), out: Char[] = [], { w } = this, m = this.place(new THREE.Matrix4()), to = m.clone(), faces = parts.filter((q) => (q.m.material as THREE.Material).userData.sign), uv = whiteUv();
+    for (const q of parts) { const c = q.m.geometry.attributes.color as THREE.BufferAttribute | undefined; if (!c) continue; const was = new Float32Array(q.ids.length * 3), k = new Float32Array(q.ids.length); q.ids.forEach((v, i) => { was.set([c.getX(v), c.getY(v), c.getZ(v)], i * 3); k[i] = clamp(q.at[i * 3 + 1]! / this.o.h + 0.5); }); this.tint.push({ c, q, was, k }); }
+    for (const side of [1, -1]) {
+      const b = new THREE.Box3(); for (const q of faces) q.ids.forEach((_, i) => { if (q.n[i * 3 + 2]! * side > 0.5) b.expandByPoint(_p.fromArray(q.at, i * 3)); }); if (b.isEmpty()) continue;
+      const wide = b.max.x - b.min.x, n = clamp(Math.round(wide / STRIP), 5, 48) + 1, N = n * 5, at = new Float32Array(N * 3), nor = new Float32Array(N * 3), col = new Float32Array(N * 3), surf = new Uint8Array(N * 4), st = new Float32Array(N * 2), tris: number[] = [], z = (side > 0 ? b.max.z : b.min.z) + side * 0.015, p1 = rand(9), p2 = rand(9);
+      for (let i = 0; i < n; i++) { const k = rand(0.6, 1.5); for (let j = 0; j < 5; j++) { const o = i * 5 + j; at[o * 3 + 2] = z; nor[o * 3 + 2] = side; if (j < 3) col.set([0.02 * k, 0.015 * k, 0.012 * k], o * 3); else col.set(j === 3 ? [1, 0.42, 0.06] : [0.5, 0.06, 0], o * 3); surf[o * 4] = 245; surf[o * 4 + 2] = j < 3 ? 0 : 255; st.set(uv, o * 2); } if (i) for (const j of [0, 1, 3]) { const a = i * 5 - 5 + j, c = i * 5 + j; tris.push(...(side > 0 ? [a, c, c + 1, a, c + 1, a + 1] : [a, c + 1, c, a, a + 1, c + 1])); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor.slice(), 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('surf', new THREE.BufferAttribute(surf, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(st, 2)); g.setIndex(tris); const o = new THREE.Mesh(w.own(g), FUSED); o.receiveShadow = true; o.frustumCulled = false; /* it grows */ w.scene.add(o);
+      const part: Part = { m: o, ids: Array.from({ length: N }, (_, i) => i), tris, at, n: nor, to, runs: [[0, N]], own: true }; parts.push(part);
+      out.push({ part, x: b.min.x, w: wide, lo: b.min.y, hi: b.max.y, edge: Array.from({ length: n }, (_, i) => { const x = (i / n) * wide; return clamp(0.5 + 0.28 * Math.sin(x * 3.1 + p1) + 0.2 * Math.sin(x * 7.7 + p2) + rand(-0.16, 0.16)); }) });
+    }
+    return out;
+  }
+  /** What fire put there goes with it, whoever took it away. */ sweep() { for (const q of this.parts ?? []) if (q.own) q.m.removeFromParent(); this.char = null; this.tint = []; }
 
   /** Down it comes, as it is: cut out of where it was drawn. `h` is what did it. */
   fall(h: Pick<HitInfo, 'dir' | 'source'>) {
@@ -124,7 +162,7 @@ export class Sheet {
     if (lit) { w.fx.burst(p, 'sparks', 34, 1.8); w.fx.light(p, 0x9fd8ff, 10, 9, 0.15); w.audio.play('zap', { pos: p, gain: 0.8 }); }
     // The note first. Then the noise of somebody dropping a tray.
     if (o.dull) { w.audio.play(`break_${o.dull}`, { pos: p, gain: clamp(0.5 + size * 0.2, 0.5, 1) }); w.fx.burst(p, 'dust', 10, 1); } else { w.audio.play('gong_tin', { pos: p, gain: clamp(0.7 + size * 0.15, 0.7, 1.2), pitch: clamp(1.5 - size * 0.16, 0.7, 1.45), delay: 0.1 }); w.audio.play('break_metal', { pos: p, gain: 0.7, pitch: clamp(1.3 - size * 0.12, 0.7, 1.25), delay: 0.14 }); w.fx.burst(p, 'sparks', 26, 1.6); w.fx.burst(p, 'dust', 10, 1.2); }
-    w.fx.wipe(p, Math.hypot(o.w, o.h) * 0.5 * at.getMaxScaleOnAxis());
+    this.sweep(); w.fx.wipe(p, Math.hypot(o.w, o.h) * 0.5 * at.getMaxScaleOnAxis());
   }
 }
 /** In whose space: `ry` is the way it faces. */

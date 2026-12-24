@@ -1,4 +1,6 @@
-import type { Prop, Tally } from '../core/types';
+import type { Prop, PropDef, Tally } from '../core/types';
+
+/** What a sign on the wall counts as: a hit. */ export const SCENERY = { alive: true, def: { extra: true, counts: false } as PropDef };
 
 /** A quarter of a second of shooting, whatever was firing. One hit makes it a good one. */
 export interface Beat { good: boolean; t: number; /** The phone pulled the trigger by itself. */ auto: boolean; /** Not counted after all. */ void: boolean }

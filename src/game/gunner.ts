@@ -1,20 +1,19 @@
 import { knell } from '../props/steel';
 import * as THREE from 'three';
 import type { Engine } from '../core/engine';
-import type { AltKind, AudioApi, BuiltGun, FireGroup, FxApi, HitInfo, LoopHandle, MountedWeapon, PropDef, ViewModelApi } from '../core/types';
+import type { AltKind, AudioApi, BuiltGun, FireGroup, FxApi, HitInfo, LoopHandle, MountedWeapon, ViewModelApi } from '../core/types';
 import { altOf, JET } from '../core/jet';
 import { clamp, damp, DEG, rand } from '../core/math';
 import { carries, GLORY } from '../guns/perks';
 import type { Debris, PropImpl, RayHit, World } from './world';
 import type { Player } from './player';
 import type { Projectiles } from './projectiles';
-import { Beats, type Beat } from './tally';
+import { Beats, SCENERY, type Beat } from './tally';
 
 /** How far the small shot carries, and where its rays write. */
 const DUST = 14, /** What it does to what grows. */ HUSK = { damage: 0 }, SPECK: RayHit = { point: new THREE.Vector3(), normal: new THREE.Vector3(), dist: 0, surf: null!, body: null };
 
 /** A sign, for the books: a round on one is a hit like on any other scenery that breaks. */
-const SCENERY = { alive: true, def: { extra: true, counts: false } as PropDef };
 interface Slot { hand: 'right' | 'left'; gun: BuiltGun; i: number; mw: MountedWeapon; ammo: number; cd: number; spin: number; burst: number; dry: number; key: string; under: boolean; /** Seconds it has been empty. */ out: number; /** Old Glory is on it. */ usa: boolean; /** Flamethrower only. Rounds owed for globs that cost more than one, how far it is held above the crosshair, and whether it is running. */ owed: number; rise: number; on: '' | 'lit' | 'wet' }
 /** One glob: on fire or not, how many plain ones it stands for, how late in this frame it leaves, how many degrees off the crosshair this nozzle points. */
 interface Squirt { lit: boolean; load: number; wait: number; fan: number; noz: number }
@@ -212,7 +211,7 @@ export class Gunner {
         const p = h.surf.prop, air = w.airborne(p), give = aim?.hose && p.bot?.d.plate ? p.bot : null, shove = (k: number) => w.push(p, _b.copy(d).multiplyScalar(Math.min(st.impulse, p.mass * 7) * k), h.point); if (give) give.give = 1; else shove(1);
         const bit = w.damage(p, { damage: dmg, point: h.point, normal: h.normal, dir: d.clone(), source: 'bullet', impulse: st.impulse, incendiary: st.incendiary, part: h.surf.part, air, aim, plain: this.plain && !s.under }); if (give) shove(give.give); this.beats.touch(beat, p, bit); if (bit) this.shotHit = Math.max(this.shotHit, p.alive ? 1 : 2); skip.add(p);
         const soft = m === 'glass' || m === 'paper' || m === 'fir' || p.def.hp <= 2; if (!soft && pierce-- <= 0) break; if (!soft) dmg *= 0.8;
-      } else { if (h.surf.kind === 'static' && h.surf.of) w.damage(h.surf.of, { damage: dmg, point: h.point, normal: h.normal, dir: d.clone(), source: 'bullet' }); const bell = h.surf.kind === 'static' ? h.surf.bell ?? w.bellAt(h.point, d) : undefined; if (bell) { const last = knell(bell, { point: h.point, normal: h.normal, dir: d.clone(), damage: dmg, source: 'bullet' }, w); this.beats.touch(beat, SCENERY, true); this.shotHit = Math.max(this.shotHit, last ? 2 : 1); break; } if (m === 'fungus') past = 0.9; if (Math.random() < 0.12 && m !== 'dirt' && m !== 'fungus') this.audio.play('ricochet', { pos: h.point, gain: 0.35, pitch: rand(0.8, 1.3) }); break; }
+      } else { if (h.surf.kind === 'static' && h.surf.of) w.damage(h.surf.of, { damage: dmg, point: h.point, normal: h.normal, dir: d.clone(), source: 'bullet' }); const bell = h.surf.kind === 'static' ? h.surf.bell ?? w.bellAt(h.point, d) : undefined; if (bell) { const last = knell(bell, { point: h.point, normal: h.normal, dir: d.clone(), damage: dmg, source: 'bullet' }, w); if (st.incendiary) w.tinder.kindle(bell, h.point); this.beats.touch(beat, SCENERY, true); this.shotHit = Math.max(this.shotHit, last ? 2 : 1); break; } if (m === 'fungus') past = 0.9; if (Math.random() < 0.12 && m !== 'dirt' && m !== 'fungus') this.audio.play('ricochet', { pos: h.point, gain: 0.35, pitch: rand(0.8, 1.3) }); break; }
       left -= h.dist; o.copy(h.point).addScaledVector(d, 0.01); end = null; if (left <= 0) break;
     }
     const to = end ?? o.clone().addScaledVector(d, Math.min(left, 120));

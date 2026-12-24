@@ -3,7 +3,7 @@ import type { FxHandle, HitInfo, PuddleFx, Quality } from '../core/types';
 import { clamp, damp, rand } from '../core/math';
 import { GLOBS, JET, PUDDLES, TORCHES } from '../core/jet';
 import { isFungus } from '../core/catalog';
-import type { Beat, Beats } from './tally';
+import { SCENERY, type Beat, type Beats } from './tally';
 import { rise, type Slope } from './nav';
 import { GROUP, type PropImpl, type RayHit, type World } from './world';
 
@@ -59,12 +59,12 @@ export class Fuel {
   }
   /** A bullet went by, from `o` along `d` for `len`: lights whatever is wet close to its path. */
   shoot(o: THREE.Vector3, d: THREE.Vector3, len: number) {
-    if (!this.wet) return; const off = (c: THREE.Vector3) => { const t = clamp(_a.copy(c).sub(o).dot(d), 0, len); return _a.copy(o).addScaledVector(d, t).distanceTo(c); };
+    if (!this.wet) return; this.w.tinder.shoot(o, d, len); const off = (c: THREE.Vector3) => { const t = clamp(_a.copy(c).sub(o).dot(d), 0, len); return _a.copy(o).addScaledVector(d, t).distanceTo(c); };
     for (const c of this.coats) if (c.p && !c.lit && c.fuel > 0 && !c.pend && off(c.p.center) < half(c.p) + 0.3) this.fuse(c, 0); for (const q of this.pools) if (q.on && !q.lit && !q.pend && off(q.p) < q.r + 0.3) this.fuse(q, 0);
   }
   /** Fire of any kind here: everything wet within `r` metres catches, nearest first. */
   light(at: THREE.Vector3, r: number) {
-    if (!this.wet) return; for (const c of this.coats) if (c.p && !c.lit && c.fuel > 0 && !c.pend) { const d = Math.max(0, c.p.center.distanceTo(at) - half(c.p)); if (d <= r) this.fuse(c, d); } for (const q of this.pools) if (q.on && !q.lit && !q.pend) { const d = Math.max(0, q.p.distanceTo(at) - q.r); if (d <= r) this.fuse(q, d); }
+    if (!this.wet) return; this.w.tinder.light(at, r); for (const c of this.coats) if (c.p && !c.lit && c.fuel > 0 && !c.pend) { const d = Math.max(0, c.p.center.distanceTo(at) - half(c.p)); if (d <= r) this.fuse(c, d); } for (const q of this.pools) if (q.on && !q.lit && !q.pend) { const d = Math.max(0, q.p.distanceTo(at) - q.r); if (d <= r) this.fuse(q, d); }
   }
   /** It gets there in its own time. */
   private fuse(x: Smear | Pool, d: number) { const gen = x.gen; x.pend = true; this.w.after(d / FRONT, () => { if (x.gen !== gen || !x.pend) return; x.pend = false; if (!x.lit) 'vol' in x ? this.flare(x) : this.flash(x); }); }
@@ -76,7 +76,7 @@ export class Fuel {
 
   // ── arriving ──
   private land(g: Glob, h: RayHit, d: THREE.Vector3) {
-    const w = this.w; w.fx.splat(h.point, h.normal, g.lit); if (g.lit) this.light(h.point, REACH); if (h.surf.kind === 'static') { if (h.normal.y > FLAT) this.pour(h.point, g.load, g.lit, g.beat, h.normal); return; } if (h.surf.kind !== 'prop') return;
+    const w = this.w; w.fx.splat(h.point, h.normal, g.lit); if (g.lit) this.light(h.point, REACH); if (h.surf.kind === 'static') { const b = h.surf.bell ?? w.bellAt(h.point, d); if (b && w.tinder.touch(b, h.point, g.lit, g.lit ? g.load / JET.rate : SOAK * g.load)) { if (g.lit) this.mark(false); else this.wet = true; this.beats?.touch(g.beat, SCENERY, true); } if (h.normal.y > FLAT) this.pour(h.point, g.load, g.lit, g.beat, h.normal); return; } if (h.surf.kind !== 'prop') return;
     const p = h.surf.prop, z = h.surf.part ? p.parts[h.surf.part] : undefined, door = !!z?.alive && z.def.mult === 0, lord = !!p.bot?.d.boss && isFungus(p.def.id); let bit = true;
     if (g.lit) {
       const dmg = lord ? Math.min(g.dmg, this.rent) : g.dmg, air = w.airborne(p); if (lord) this.rent -= dmg;
@@ -117,7 +117,7 @@ export class Fuel {
 
   // ── every frame ──
   update(dt: number) {
-    if (!(dt > 0)) return; this.rent = RENT; this.fly(dt); this.wet = false; this.stuck(dt); this.floor(dt); const w = this.w;
+    if (!(dt > 0)) return; this.rent = RENT; this.fly(dt); this.wet = false; this.stuck(dt); this.floor(dt); const w = this.w; if (w.tinder.wet) this.wet = true;
     if (this.wet && (this.look -= dt) <= 0) { this.look = 0.2; for (const c of this.coats) if (c.p && c.lit) this.light(c.p.center, half(c.p) + REACH); for (const q of this.pools) if (q.on && q.lit) this.light(q.p, q.r + REACH); for (const p of w.alight) this.light(p.center, half(p) + REACH); }
     if (this.batch.n && w.time - this.batch.t > BATCH_TIME) { if (this.batch.n >= BATCH) w.bonus(this.batch.at, 'BATCH JOB', BATCH_PAY * this.batch.n); this.batch.n = 0; }
   }
@@ -150,7 +150,7 @@ export class Fuel {
   }
   private floor(dt: number) {
     const w = this.w; let lit = false; for (const q of this.pools) { if (!q.on) continue; if ((q.t -= dt) <= 0) { this.mop(q); continue; } if (q.lit) lit = true; else this.wet = true; q.r = damp(q.r, SMALL + (BIG - SMALL) * clamp(q.vol / FILL), 8, dt); q.fx?.set(q.r, q.lit, q.t / q.max); }
-    if (!lit) { this.stood = 0; return; } this.wade(dt); if ((this.step -= dt) > 0) return; this.step = Math.max(0, this.step + STEP); for (const q of this.pools) if (q.on && q.lit) w.blaze(q.p, q.r, STEP);
+    if (!lit) { this.stood = 0; return; } this.wade(dt); if ((this.step -= dt) > 0) return; this.step = Math.max(0, this.step + STEP); for (const q of this.pools) if (q.on && q.lit) { w.blaze(q.p, q.r, STEP); w.tinder.pool(q.p, q.r, STEP); }
     for (const p of w.props.values()) {
       if (!p.alive || (p.bot && (p.bot.sink > 0.5 || (p.bot.d.boss && isFungus(p.def.id))))) continue; const q = this.under(p); if (!q) continue;
       const bit = this.sear(p, SCALD * STEP); if (p.bot || (bit && this.beats?.rule === 'all')) for (let i = 0; i < q.beats.length; i++) { this.beats?.touch(q.beats[i]!, p, bit); q.beats[i] = null; } if (p.alive) this.stick(p, WADE * STEP, true, STEP);
