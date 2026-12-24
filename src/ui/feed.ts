@@ -1,9 +1,8 @@
 import { words } from '../core/words';
-import { PRICES, type News, type WeaponId } from '../core/catalog';
+import type { News } from '../core/catalog';
 import type { GameApi, MedalLine } from '../core/types';
 import { icon } from './icons';
 import { calm, h, money } from './dom';
-import { gunImg, peek, stockBuild } from './thumbs';
 
 type Kind = 'combo' | 'style' | 'warn' | 'star' | 'end';
 type Item = { t: 'say'; title: string; sub?: string; kind: Kind } | { t: 'got'; n: News };
@@ -12,7 +11,7 @@ const POOL = 14, POP_MS = [620, 760, 950, 1300], ROWS = 5;
 const SIZE = [[18, 24, 34, 56], [15, 19, 25, 36]] as const;
 const cash = (n: number) => '$' + n.toLocaleString('en-US'), sum = (s: string) => +s.replace(/[^\d.]/g, '') || 0;
 
-/** Things that appear, shout and leave: money pops, bonus list, banners, unlock toasts. */
+/** Things that appear, shout and leave: money pops, bonus list, banners, new places. */
 export function createFeed(game: GameApi) {
   const pops = Array.from({ length: POOL }, () => {
     const e = h('span', 'pop'), t = document.createTextNode(''); e.append(t); e.style.opacity = '0'; let look = -1;
@@ -71,9 +70,8 @@ export function createFeed(game: GameApi) {
     busy = 1; let ms = 1700;
     if (it.t === 'say') { big.className = `banner b-${it.kind}`; big.replaceChildren(h('b', it.title.length > 15 ? 'long' : '', it.title), ...(it.sub ? [h('span', '', it.sub)] : [])); if (q.length) ms = 1000; }
     else {
-      const n = it.n, gun = n.type === 'weapon', pic = h('span', 'un-pic'); big.className = `banner b-got g-${n.type} ${n.act === 3 ? 'fun' : ''}`; ms = gun ? 2400 : 2900; if (q.length > 1) ms *= 0.6;
-      if (gun && peek(stockBuild(n.id as WeaponId))) pic.append(gunImg(stockBuild(n.id as WeaponId))); else pic.append(icon(gun ? 'gun' : 'map'));
-      big.replaceChildren(pic, h('span', 'un-t', h('small', '', gun ? 'YOU CAN AFFORD' : n.act && n.act > 1 ? words(n.act).act : 'NEW LEVEL'), h('b', '', game.displayName(n.id)), h('span', '', gun ? `${money(PRICES[n.id as WeaponId])} in the gun shop` : n.act && n.act > 1 ? words(n.act).news : 'Now accepting visitors')));
+      const n = it.n, pic = h('span', 'un-pic', icon('map')); big.className = `banner b-got ${n.act === 3 ? 'fun' : ''}`; ms = 2900; if (q.length > 1) ms *= 0.6;
+      big.replaceChildren(pic, h('span', 'un-t', h('small', '', n.act && n.act > 1 ? words(n.act).act : 'NEW LEVEL'), h('b', '', game.displayName(n.id)), h('span', '', n.act && n.act > 1 ? words(n.act).news : 'Now accepting visitors')));
     }
     big.hidden = false; slam(big, 1.9); t1 = window.setTimeout(() => { busy = 0; pump(); }, ms);
   }

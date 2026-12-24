@@ -12,10 +12,22 @@ import './who.css';
 
 /** A name, with room above and below for letters that need more of it than ours. */
 const say = (e: HTMLElement, name: string) => { e.textContent = name; e.classList.toggle('pl-x', /[^\0-\u024f\u2000-\u206f]/.test(name)); return e; };
-/** Home: who is playing, and what they have made of themselves. The way in to everything below. */
-export function whoChip(game: GameApi, nav: Nav) {
-  const slot = h('span', 'pl-slot'), name = h('b', 'pl-n'), rank = h('small', 'cr-rank'), cash = h('b', 'cr-cash'), el = h('button', 'btn pl-chip', slot, h('span', 'pl-t', name, h('span', 'pl-r', cash, rank)), icon('swap')); el.type = 'button'; el.onclick = () => { game.audio.play('ui_click'); nav.go('who'); };
-  return { el, sync() { const p = playerOf(game.who); slot.replaceChildren(face(p.icon)); say(name, p.name); rank.textContent = game.rank().name; cash.textContent = money(game.save.cash); el.setAttribute('aria-label', `${p.name}, ${rank.textContent}. Change player`); } };
+/** As many as the front page has room for. */ const ROOM = 3;
+/** More of them than that, and somebody has to ask who is there. */ export const crowded = () => players().length > ROOM;
+/** Home: everybody, if there are not too many. Tap one and it is theirs; tap yourself for the scoreboard and the pencils. With a crowd: whoever is playing, the best of the rest, and a way to the others. */
+export function whoList(game: GameApi, nav: Nav, /** Somebody else is playing: everything on the page is about them. */ changed: () => void) {
+  const go = () => { game.audio.play('ui_click'); nav.go('who'); }, el = attrs(h('div', 'pl-home'), { role: 'group', 'aria-label': 'Players' });
+  const row = (x: Player, s: SaveData) => {
+    const on = x.id === game.who, rank = RANKS[rankAt(s.career)]![1], b = h('button', `btn pl-chip ${on ? 'on' : 'pl-not'}`, h('span', 'pl-slot', face(x.icon)), h('span', 'pl-t', say(h('b', 'pl-n'), x.name), h('span', 'pl-r', h('b', 'cr-cash', money(s.cash)), h('small', 'cr-rank', rank)))); b.type = 'button'; b.dataset.id = x.id;
+    b.setAttribute('aria-label', `${x.name}, ${rank}. ${on ? 'Playing now. Scores and names' : 'Play as them'}`); if (on) b.setAttribute('aria-current', 'true'); b.onclick = on ? go : () => { game.audio.play('ui_click'); const kb = b.matches(':focus-visible'); if (game.become(x.id)) changed(); else sync(); if (kb) el.querySelector<HTMLElement>('.on')?.focus(); }; return b;
+  };
+  function sync() {
+    const all = players().map((x) => ({ x, s: x.id === game.who ? game.save : peekSave(x.id) })), top = [...all].sort((a, b) => +(b.x.id === game.who) - +(a.x.id === game.who) || b.s.career - a.s.career).slice(0, ROOM), left = all.length - top.length;
+    const more = h('button', 'btn pl-more', icon(left ? 'swap' : 'plus'), h('span', '', left ? `MORE (${left})` : 'ADD OR EDIT')); more.type = 'button'; more.onclick = go;
+    el.replaceChildren(...all.filter((a) => top.includes(a)).map(({ x, s }) => row(x, s)), more); el.dataset.n = String(top.length);
+  }
+  addEventListener('storage', (e) => { if (e.key?.startsWith('gun-game') && el.offsetParent && !el.contains(document.activeElement)) sync(); }); // somebody at it in another tab
+  return { el, sync };
 }
 /** For whoever is ahead. From the burger place. */
 const crown = () => { const e = h('span', 'pl-crown'); e.innerHTML = '<svg viewBox="0 0 40 30" aria-hidden="true" stroke="#1b0f0a" stroke-width="2.6" stroke-linejoin="round"><path d="M3 27L1 8l9 7L15 3l5 9 6-10 4 12 9-7-2 20Q20 23 3 27Z" fill="#ffd21f"/><path d="M5 26.500l-.6-5Q20 17 36.600 21l-.6 5.500Q20 22.500 5 26.500Z" fill="#e5172f" stroke-width="1.6"/></svg>'; return e; };

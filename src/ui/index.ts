@@ -12,10 +12,9 @@ import { settingsScreen } from './settings';
 import { createSoundChip } from './sound';
 import { createRack } from './rack';
 import { holdThumbs, warmOwned, warmUpcoming } from './thumbs';
-import { players } from '../core/profiles';
 import { createTouch } from './touch';
 import { createWhatsNew } from './whatsnew';
-import { whoScreen } from './who';
+import { crowded, whoScreen } from './who';
 import './base.css';
 import './screens.css';
 import './hud.css';
@@ -50,7 +49,7 @@ export function createUi(root: HTMLElement, game: GameApi): UiApi {
       return;
     }
     touch.reset(); if (s !== 'paused') feed.clear(); const base = BASE[s]; if (!base) return;
-    stack.push(base); const extra = s === 'menu' ? (wanted ?? (was === 'gunsmith' && cameFrom === 'guns' ? 'guns' : !asked && players().length > 1 ? 'who' : null)) : null; wanted = null; if (s === 'menu') asked = true; if (extra === 'who' && !isCoarse()) keys = true; /* Enter is enough */ if (extra) stack.push(extra); open(stack[stack.length - 1]!, extra ? wantedArg : data); wantedArg = undefined; if (s !== 'paused') { warmOwned(game.save.builds); warmUpcoming(game.save); }
+    stack.push(base); const extra = s === 'menu' ? (wanted ?? (was === 'gunsmith' && cameFrom === 'guns' ? 'guns' : !asked && crowded() ? 'who' : null)) : null; wanted = null; if (s === 'menu') asked = true; if (extra === 'who' && !isCoarse()) keys = true; /* Enter is enough */ if (extra) stack.push(extra); open(stack[stack.length - 1]!, extra ? wantedArg : data); wantedArg = undefined; if (s !== 'paused') { warmOwned(game.save.builds); warmUpcoming(game.save); }
   }
 
   // The second half of a double tap is for the button that was there, not for the one that has just turned up under it.
