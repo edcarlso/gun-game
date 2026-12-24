@@ -21,14 +21,14 @@ const ROWS = {
   mars: { was: [166, 166, 'fn5qvi'], least: 20, moves: 'xeno_shell' },
 };
 const only = process.argv.slice(2), ids = Object.keys(ROWS).filter((id) => !only.length || only.includes(id)), js = (x) => JSON.stringify(x), errors = [];
-const srv = await serve(), b = await browser(), watchdog = setTimeout(() => { console.log('FAIL took longer than 480 s'); process.exit(1); }, 480000);
+const srv = await serve(), b = await browser(), watchdog = setTimeout(() => { console.log('FAIL took longer than 600 s'); process.exit(1); }, 600000);
 const p = await (await b.newContext({ viewport: { width: 667, height: 375 } })).newPage(); p.on('pageerror', (e) => errors.push(e.stack || e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 // A page that plays one place after the other and never draws takes gigabytes after a while, whatever is played. So every few places a new one.
 let turn = 0; const fresh = async () => { if (turn++ % 3) return; await p.goto(srv.url); await p.waitForFunction('window.__gg', null, { timeout: 60000 }); await p.evaluate(() => {
   const g = __gg; g.engine.renderer.setAnimationLoop(null); Object.assign(g.save.settings, { quality: 'low', unlockAll: true, autoFire: false, festive: false }); g.applySettings(); window.V = g.player.pos.constructor;
   window.run = (s, f) => { for (let k = 0; k < Math.round(s * 60) && g.state === 'playing'; k++) { g.step(1 / 60, false); if (f?.()) return true; } return false; };
   /** The same dice every time. */ window.load = (id, act = 1) => { const R = Math.random; let s = 7; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; g.fresh = false; g.play(id, 'free', act); Math.random = R; };
-  window.all = () => [...g.world.props.values()]; window.extras = () => all().filter((q) => q.def.extra); window.rest = () => all().filter((q) => !q.def.extra && !q.bot);
+  window.all = () => [...g.world.props.values()]; window.extras = () => all().filter((q) => q.def.extra); window.rest = () => all().filter((q) => !q.def.extra && !q.bot && !q.state.block /* tests/buildings.mjs */);
   window.where = (q) => `${q.def.id}:${q.variant}:${q.pos.toArray().map((v) => v.toFixed(3))}`; window.print = () => { let h = 2166136261; for (const c of rest().map(where).join()) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(36); };
   window.look = (at) => { const d = at.clone().sub(g.player.eye).normalize(); g.player.yaw = Math.atan2(-d.x, -d.z) - g.player.recoilYaw.value; g.player.pitch = Math.asin(d.y) - g.player.recoilPitch.value; g.player.trauma = 0; };
   window.stand = (x, z, y = 0) => { const q = g.player, h = q.body.translation().y - q.pos.y; q.body.setTranslation({ x, y: y + h, z }, true); q.vel.set(0, 0, 0); run(0.05); };
@@ -188,5 +188,16 @@ if (ids.includes('fireworks_factory')) {
     out.bang = []; for (const n of ['Assembly Line', 'Forklift, Certified', 'Dimmer', 'Noble Gas', 'Contained Incident', 'Maypole']) { load('fireworks_factory'); run(0.2); for (const q of of(n)) if (q.alive) gone(q); run(1.5); out.bang.push(__gg.world.destroyed); } return out;
   });
   console.log('     the factory:', js(y)); ok('the upper container does not stay up there', y.boxes === 3, js(y)); ok('no pole, no lights', y.lights === 0, js(y)); ok('no plank, no launch', y.rockets[0] >= 4 && y.rockets[1] === 0, js(y)); ok('wreckage is not a match', y.bang.every((n) => n <= 12), js(y));
+}
+// Act three grows on all of this. Nothing of it may hang in the air when what it grew on is gone, and what grew somewhere else stays.
+turn = 0; for (const id of ids) { if (id === 'mars') continue; // which never gets that far
+  await fresh();
+  const y = await p.evaluate((id) => {
+    load(id, 3); run(0.3); /* at home they wait for a while */ if (id === 'backyard') { __gg.health.hp = 1e9; run(60, () => __gg.world.shrooms.all.length > 20); run(3); } const w = __gg.world, dirs = []; for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) dirs.push(new V(x, y, z).normalize());
+    const held = (s) => { const o = new V(s.x, s.root + (s.root > s.lo ? -0.05 : 0.05), s.z); return dirs.some((d) => { const h = w.raycast(o, d, s.r + 0.4); return h && h.surf.kind !== 'debris'; }); };
+    const all = w.shrooms.all.filter((s) => s.on && !s.follow), good = all.filter(held), book = extras(), beside = all.length; for (const q of book) if (q.alive) w.destroy(q, { source: 'bullet', dir: new V(1, 0, 0) }); run(3);
+    const air = good.filter((s) => s.on && Math.abs(s.root) > 0.1 /* on the ground is on something */ && !held(s)); return { n: beside, held: good.length, went: all.filter((s) => !s.on).length, air: air.length, where: air.slice(0, 6).map((s) => [s.x, s.root, s.z, s.r].map((v) => +v.toFixed(2)).join()) };
+  }, id);
+  console.log(`     ${id}, act three:`, js(y)); ok(`${id}: no mushroom hangs where something was`, y.n > 20 && !y.air && y.went < y.n * 0.7, js(y));
 }
 ok('no errors', !errors.length, errors.slice(0, 3).join('\n')); clearTimeout(watchdog); await b.close(); await srv.stop(); finish();

@@ -27,18 +27,34 @@ export class Nav {
   private src = -1; private age = 9; private dirty = true; private wideFor = -1; private squeezeFor = -1; private flood = 0; private sweep = 0;
   /** Which way the last shape rastered leans, null when level; and the cells whose floor does. Only kept where the level has a `climb`. */ private lean: { x: number; z: number } | null = null; private slopes = new Map<number, { x: number; z: number }>();
 
+  private readonly low: number; private readonly most: number; private readonly top: Float32Array | null;
   constructor(min: V3, max: V3, statics: readonly ColliderSpec[], props: Iterable<PropImpl>, private climb?: LevelDef['climb']) {
     this.x0 = min[0]; this.z0 = min[2]; const nx = (this.nx = Math.max(4, Math.min(260, Math.ceil((max[0] - min[0]) / S)))), nz = (this.nz = Math.max(4, Math.min(260, Math.ceil((max[2] - min[2]) / S)))), n = nx * nz;
     this.floor = new Float32Array(n).fill(min[1]); this.solid = new Uint8Array(n); this.heavy = new Uint8Array(n); this.small = new Uint16Array(n).fill(FAR); this.wide = new Uint16Array(n).fill(FAR); this.squeeze = new Uint16Array(n).fill(FAR); this.queue = new Int32Array(n);
-    const top = typeof climb === 'function' ? Float32Array.from({ length: n }, (_, i) => min[1] + climb(this.x(i), this.z(i))) : null, most = min[1] + (typeof climb === 'number' ? climb : TOP); if (top) for (let i = 0; i < n; i++) if (top[i] === -Infinity) this.solid[i] = 7;
-    for (const c of statics) this.raster(c, O, I, 1, 0, (i, _y0, y1) => { if (y1 <= (top ? top[i]! : most) && y1 > this.floor[i]!) { this.floor[i] = y1; if (climb !== undefined) this.lean ? this.slopes.set(i, this.lean) : this.slopes.delete(i); } });
-    for (const c of statics) this.raster(c, O, I, 1, WIDE, (i, y0, y1, d) => { const f = this.floor[i]!; if (y1 > f + STEP && y0 < f + HEAD) this.solid[i]! |= d < NEAR ? 3 : 2; });
-    for (let i = 0; i < n; i++) { const x = (i % nx) + 0.5, z = Math.floor(i / nx) + 0.5, e = Math.min(x, z, nx - x, nz - z) * S; if (e < WIDE) this.solid[i]! |= e < NEAR ? 3 : 2; }
+    this.low = min[1]; this.top = typeof climb === 'function' ? Float32Array.from({ length: n }, (_, i) => min[1] + climb(this.x(i), this.z(i))) : null; this.most = min[1] + (typeof climb === 'number' ? climb : TOP); this.survey(statics, [0, nx - 1, 0, nz - 1]);
     for (const p of props) this.add(p);
+  }
+  /** Floor and walls, for these cells: i0, i1, j0, j1. */
+  private survey(statics: readonly ColliderSpec[], box: readonly [number, number, number, number]) {
+    const { nx, nz, top, most, climb } = this, all = (f: (i: number) => void) => { for (let j = box[2]; j <= box[3]; j++) for (let i = box[0]; i <= box[1]; i++) f(j * nx + i); }; if (top) all((i) => { if (top[i] === -Infinity) this.solid[i] = 7; });
+    for (const c of statics) this.raster(c, O, I, 1, 0, (i, _y0, y1) => { if (y1 <= (top ? top[i]! : most) && y1 > this.floor[i]!) { this.floor[i] = y1; if (climb !== undefined) this.lean ? this.slopes.set(i, this.lean) : this.slopes.delete(i); } }, box);
+    for (const c of statics) this.raster(c, O, I, 1, WIDE, (i, y0, y1, d) => { const f = this.floor[i]!; if (y1 > f + STEP && y0 < f + HEAD) this.solid[i]! |= d < NEAR ? 3 : 2; }, box);
+    all((i) => { const x = (i % nx) + 0.5, z = Math.floor(i / nx) + 0.5, e = Math.min(x, z, nx - x, nz - z) * S; if (e < WIDE) this.solid[i]! |= e < NEAR ? 3 : 2; });
+  }
+  /** Something of the scenery is gone after all: look again at where it stood. `statics` is what is left. */
+  reopen(c: ColliderSpec, statics: readonly ColliderSpec[]) {
+    const [x, , z] = c.p ?? [0, 0, 0], r = (c.k === 'box' ? Math.hypot(c.half[0], c.half[2]) : c.r) + WIDE + S, box = [Math.max(0, Math.floor((x - r - this.x0) / S)), Math.min(this.nx - 1, Math.floor((x + r - this.x0) / S)), Math.max(0, Math.floor((z - r - this.z0) / S)), Math.min(this.nz - 1, Math.floor((z + r - this.z0) / S))] as const;
+    for (let j = box[2]; j <= box[3]; j++) for (let i = box[0]; i <= box[1]; i++) { const k = j * this.nx + i; this.floor[k] = this.low; this.solid[k] = 0; this.slopes.delete(k); } this.survey(statics, box); this.dirty = true;
+  }
+  /** A whole piece of the map is not what it was: everything inside `b` again, and what stands there with it. Well clear of the edges. */
+  redo(b: THREE.Box3, statics: readonly ColliderSpec[]) {
+    const at = (v: number, o: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor((v - o) / S))), box = [at(b.min.x, this.x0, this.nx), at(b.max.x, this.x0, this.nx), at(b.min.z, this.z0, this.nz), at(b.max.z, this.z0, this.nz)] as const, only = new Set<number>(), near: PropImpl[] = [];
+    for (let j = box[2]; j <= box[3]; j++) for (let i = box[0]; i <= box[1]; i++) { const k = j * this.nx + i; only.add(k); this.floor[k] = this.low; this.solid[k] = 0; this.slopes.delete(k); }
+    for (const [p, m] of [...this.marks]) if (m.cells.some((i) => only.has(i))) { this.drop(p); near.push(p); } this.survey(statics, box); for (const p of near) this.add(p); this.dirty = true;
   }
   // ── shapes to cells ──
   /** Calls back for every cell whose centre is within `pad` of the shape seen from above, with the shape's height span there and the distance. */
-  private raster(c: ColliderSpec, at: THREE.Vector3, turn: THREE.Quaternion, s: number, pad: number, f: (i: number, y0: number, y1: number, d: number) => void) {
+  private raster(c: ColliderSpec, at: THREE.Vector3, turn: THREE.Quaternion, s: number, pad: number, f: (i: number, y0: number, y1: number, d: number) => void, /** Only these cells. */ box: readonly [number, number, number, number] = [0, this.nx - 1, 0, this.nz - 1]) {
     _c.set(...((c.p ?? [0, 0, 0]) as [number, number, number])).multiplyScalar(s).applyQuaternion(turn).add(at); let round = 0, hy = 0; _q.copy(turn);
     if (c.k === 'box') { _h.set(c.half[0] * s, c.half[1] * s, c.half[2] * s); if (c.rx || c.ry || c.rz) _q.multiply(_q2.setFromEuler(_e.set(c.rx ?? 0, c.ry ?? 0, c.rz ?? 0))); }
     else if (c.k === 'ball') { round = c.r * s; hy = round; } else if (!c.axis || c.axis === 'y') { round = c.r * s; hy = (c.h / 2) * s; } else _h.set((c.axis === 'x' ? c.h / 2 : c.r) * s, c.r * s, (c.axis === 'z' ? c.h / 2 : c.r) * s);
@@ -49,7 +65,7 @@ export class Nav {
       ex = ax('x'); ez = ax('z'); hy = ax('y'); if (Math.abs(_u.y) < 0.7) { _q.identity(); _u.set(0, 1, 0); _h.set(ex, hy, ez); } else tilt = Math.abs(_u.y) < 0.999; if (_u.y < 0) _u.negate();
     }
     this.lean = tilt ? { x: -_u.x / _u.y, z: -_u.z / _u.y } : null;
-    const i0 = Math.max(0, Math.floor((_c.x - ex - pad - this.x0) / S)), i1 = Math.min(this.nx - 1, Math.floor((_c.x + ex + pad - this.x0) / S)), j0 = Math.max(0, Math.floor((_c.z - ez - pad - this.z0) / S)), j1 = Math.min(this.nz - 1, Math.floor((_c.z + ez + pad - this.z0) / S)); if (i1 < i0 || j1 < j0) return;
+    const i0 = Math.max(box[0], Math.floor((_c.x - ex - pad - this.x0) / S)), i1 = Math.min(box[1], Math.floor((_c.x + ex + pad - this.x0) / S)), j0 = Math.max(box[2], Math.floor((_c.z - ez - pad - this.z0) / S)), j1 = Math.min(box[3], Math.floor((_c.z + ez + pad - this.z0) / S)); if (i1 < i0 || j1 < j0) return;
     _q.invert(); const px = _c.x + _u.x * _h.y, py = _c.y + _u.y * _h.y, pz = _c.z + _u.z * _h.y;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const x = this.x0 + (i + 0.5) * S, z = this.z0 + (j + 0.5) * S; let y0 = _c.y - hy, y1 = _c.y + hy, d: number;

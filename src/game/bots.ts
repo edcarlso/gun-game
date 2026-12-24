@@ -28,7 +28,7 @@ export class Mech {
   list: PropImpl[] = []; private batches = new Map<string, Batch>(); private grid: Nav | null = null; private tick = 0;
   /** How many may attack at once. */ tokens = { shoot: 2, melee: 3 }; /** Act two: what they are up to together. */ squad: Squad | null = null; /** The run is over: everybody stands where he is. */ truce = false;
   constructor(private w: World) {}
-  get nav() { return (this.grid ??= new Nav(this.w.bounds.min, this.w.bounds.max, this.w.solids.filter((c) => !this.w.lent.has(c)), this.w.props.values(), this.w.climb)); }
+  get nav() { return (this.grid ??= new Nav(this.w.bounds.min, this.w.bounds.max, this.w.plan, this.w.props.values(), this.w.climb)); }
   get mapped() { return !!this.grid; }
 
   // ── drawing ──

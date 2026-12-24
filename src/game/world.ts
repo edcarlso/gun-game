@@ -12,6 +12,7 @@ import { bell, type Bell } from '../props/steel';
 import { Bot, Mech } from './bots';
 import { Hostile } from './hostile';
 import { type Coat, Fuel } from './fuel';
+import { type Prune, Shrooms } from './shrooms';
 import { Spores } from './spores';
 import { isHeavy, type Slope } from './nav';
 import { Squad } from './squad';
@@ -28,7 +29,8 @@ const HOLD = 0.13, LAPSE = 0.12, HOSED = 0.3;
 const HOPS = 2, LIT = 12, /** What grows burns better. After plate, or plate would eat it. */ DRY_ROT = 1.6;
 /** His own far-off blasts take this much of a healthy plated thing at most, and as much again every so many seconds. What is soft has been let off already (muffle), so there one shell is always one shell, and only a stream of them runs dry. */
 const FAR = 0.65, FAR_REFILL = 1, SHELL = 84;
-export type Surface = { kind: 'prop'; prop: PropImpl; part?: string } | { kind: 'debris'; d: Debris } | { kind: 'static'; material: MaterialKind; /** A sign that plays. */ bell?: Bell };
+/** Metres from a wall that a nuke may be and still have hit the house: props/city-fall.ts. */ export const BESIDE = 4.5;
+export type Surface = { kind: 'prop'; prop: PropImpl; part?: string } | { kind: 'debris'; d: Debris } | { kind: 'static'; material: MaterialKind; /** A sign that plays. */ bell?: Bell; spec?: ColliderSpec; /** Scenery, but not for ever: hits on it are hits on this. */ of?: PropImpl };
 export interface RayHit { point: THREE.Vector3; normal: THREE.Vector3; dist: number; surf: Surface; body: Body | null }
 interface Model { proto: THREE.Object3D; size: THREE.Vector3; center: THREE.Vector3; colliders: ColliderSpec[] }
 export interface Debris { o: THREE.Object3D; body: Body; life: number; max: number; opts: DebrisOpts; fire: FxHandle | null; trailT: number; base: THREE.Vector3; offset: THREE.Vector3; gone?: boolean; keep: boolean }
@@ -74,7 +76,7 @@ function model(def: PropDef, variant: number): Model {
 export class PropImpl implements Prop {
   alive = true; burning = false; state: Record<string, any> = {}; object: THREE.Object3D | null = null;
   pos = new THREE.Vector3(); quat = new THREE.Quaternion(); center = new THREE.Vector3(); size = new THREE.Vector3();
-  body!: Body; scale = 1; lively = false; slot = -1; pool: Pool | null = null; fire: FxHandle | null = null; counted = false; /** Counted and paid already, by `encore`. */ paid = false; localCenter = new THREE.Vector3(); spreadT = 0; pv = new THREE.Vector3(); /** Until when a fall is a robot's fault, not the player's. */ mess = 0; /** When he last hit it, and whether it was in the air just before. */ hitAt = -9; up = false; bot: Bot | null = null; /** What the flamethrower left on it: Fuel's. */ coat: Coat | null = null; /** Lit by fuel, and how many things away from it. Other fire has none. */ hops?: number; zones: Zone[] = []; solids: ColliderSpec[] = []; parts: Record<string, Zone> = {};
+  /** Too big to be a ball. */ hull?: THREE.Box3; body!: Body; scale = 1; lively = false; slot = -1; pool: Pool | null = null; fire: FxHandle | null = null; counted = false; /** Counted and paid already, by `encore`. */ paid = false; localCenter = new THREE.Vector3(); spreadT = 0; pv = new THREE.Vector3(); /** Until when a fall is a robot's fault, not the player's. */ mess = 0; /** When he last hit it, and whether it was in the air just before. */ hitAt = -9; up = false; bot: Bot | null = null; /** What the flamethrower left on it: Fuel's. */ coat: Coat | null = null; /** Lit by fuel, and how many things away from it. Other fire has none. */ hops?: number; zones: Zone[] = []; solids: ColliderSpec[] = []; parts: Record<string, Zone> = {};
   constructor(readonly uid: number, readonly def: PropDef, readonly variant: number, public hp: number) {}
   get mass() { return this.def.mass * this.scale ** 3; }
   /** Metres below where it says it is: things that come out of the floor. */ get under() { return this.bot ? this.bot.sink * (this.size.y + 0.25) : 0; }
@@ -91,9 +93,9 @@ const _m2 = new THREE.Matrix4();
 
 export interface WorldHooks {
   /** A hit on something that has been paid for and still stands, and the seconds it took. */ encore?(spent: number): void;
-  kill(p: PropImpl, h: HitInfo): void; armor(p: PropImpl): void; shake(a: number): void; slowmo(s: number, k: number): void;
+  kill(p: PropImpl, h: HitInfo): void; /** A mushroom of the scenery, for the book and nothing else. `build`: if not what he is holding. */ weed?(build?: string): void; armor(p: PropImpl): void; shake(a: number): void; slowmo(s: number, k: number): void;
   bonus(p: THREE.Vector3, label: string, v: number, quiet?: boolean): void; launch(k: ProjectileKind, p: THREE.Vector3, v: THREE.Vector3, s?: WeaponStats['splash']): void;
-  /** Only where there are robots. */ hurt?(amount: number, from: THREE.Vector3, knock: number): boolean; part?(p: PropImpl, z: PartZone, /** Where, if that is not where the prop is. */ at?: THREE.Vector3): void; /** A bullet in an open soft spot; `kill` once more when that finished it. */ weak?(p: PropImpl, z: PartZone, kill: boolean): void; gone?(p: PropImpl): void; sky?(d: Partial<SkyDef>, seconds: number): void;
+  /** Only where there are robots. */ hurt?(amount: number, from: THREE.Vector3, knock: number): boolean; part?(p: PropImpl, z: PartZone, /** Where, if that is not where the prop is. */ at?: THREE.Vector3): void; /** A bullet in an open soft spot; `kill` once more when that finished it. */ weak?(p: PropImpl, z: PartZone, kill: boolean): void; gone?(p: PropImpl): void; shove?(x: number, z: number, to?: THREE.Vector3): void; sky?(d: Partial<SkyDef>, seconds: number): void;
 }
 
 /** One loaded level: scene graph, rigid bodies, props, debris and destruction rules. */
@@ -101,7 +103,7 @@ export class World implements LevelBuilder {
   scene = new THREE.Scene(); time = 0; playerPos = new THREE.Vector3(); playerEye = new THREE.Vector3(0, 1.66, 0); playerVel = new THREE.Vector3(); playerYaw = 0;
   /** How far a point is from the middle of his view, seen from above, radians. */ offView(x: number, z: number) { const a = Math.atan2(this.playerPos.x - x, this.playerPos.z - z) - this.playerYaw; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); }
   /** Set before build. */ act: Act = 1; climb: LevelDef['climb'];
-  /** Where the player may go; set before build. */ bounds: { min: V3; max: V3 } = { min: [-40, 0, -40], max: [40, 20, 40] }; readonly solids: ColliderSpec[] = []; private _mech: Mech | null = null; private _foe: Hostile | null = null; private _spores: Spores | null = null; private _fuel: Fuel | null = null;
+  /** Where the player may go; set before build. */ bounds: { min: V3; max: V3 } = { min: [-40, 0, -40], max: [40, 20, 40] }; readonly solids: ColliderSpec[] = []; private _mech: Mech | null = null; private _foe: Hostile | null = null; private _spores: Spores | null = null; private _shrooms: Shrooms | null = null; private _fuel: Fuel | null = null;
   phys = new RAPIER.World({ x: 0, y: -12, z: 0 });
   /** LevelDef.fuse. */ fuse?: number;
   props = new Map<number, PropImpl>(); total = 0; destroyed = 0; ready = false;
@@ -113,7 +115,9 @@ export class World implements LevelBuilder {
   maxDebris = 40; crowd = 8;
   private owned: ({ dispose(): void } | { stop(): void })[] = []; private roots: THREE.Object3D[] = [];
 
-  constructor(readonly fx: FxApi, readonly audio: AudioApi, private hooks: WorldHooks) {}
+  constructor(readonly fx: FxApi, readonly audio: AudioApi, private hooks: WorldHooks) { fx.ground = (x, y, z) => this.under(x, y, z); fx.foot = (x, y, z) => { for (const p of this.claims) if (p.alive && p.hull!.distanceToPoint(_v.set(x, y, z)) < BESIDE) return p.pos; return null; }; }
+  /** The ground there: fx.ground. What can be brought down does not count, it will be gone when it matters. */
+  private under(x: number, y: number, z: number) { Object.assign(this.ray.origin, { x, y, z }); Object.assign(this.ray.dir, { x: 0, y: -1, z: 0 }); const h = this.phys.castRay(this.ray, 120, true, undefined, seek(GROUP.STATIC), undefined, undefined, (c) => { const s = this.surf.get(c.handle); return s?.kind === 'static' && !s.of; }); return h && h.timeOfImpact > 1e-3 ? y - h.timeOfImpact : null; }
 
   // ── building ──
   private colliderDesc(c: ColliderSpec, s = 1): RAPIER.ColliderDesc {
@@ -130,11 +134,31 @@ export class World implements LevelBuilder {
   }
   statics(o: THREE.Object3D, colliders: ColliderSpec[], material: MaterialKind = 'concrete') {
     this.scene.add(o); this.roots.push(o);
-    for (const c of colliders) { this.solids.push(c); if (this.lent.has(c)) continue; const col = this.phys.createCollider(this.colliderDesc(c).setFriction(0.8).setCollisionGroups(member(GROUP.STATIC)), this.anchor); this.surf.set(col.handle, { kind: 'static', material }); }
+    for (const c of colliders) { this.solids.push(c); if (this.lent.has(c)) continue; const col = this.phys.createCollider(this.colliderDesc(c).setFriction(0.8).setCollisionGroups(member(GROUP.STATIC)), this.anchor); this.walls.set(c, col); this.surf.set(col.handle, { kind: 'static', material, spec: c }); }
   }
   /** Belong to scenery that breaks: on the floor plan with the rest, but the collider is the prop's. */ readonly lent = new Set<ColliderSpec>(); private late: PropImpl[] = [];
   /** Not in `props` before settle(): whoever dresses the place after it is built must find the same room as if this were still plain scenery. */
   stand(def: PropDef, at: V3, ry: number, specs: readonly ColliderSpec[]) { for (const c of specs) this.lent.add(c); return this.raise(def, at, { ry, variant: 0 }); }
+  /** What robots walk on and round. Scenery that breaks has its own say there. */ get plan() { return this.solids.filter((c) => !this.lent.has(c)); }
+  /** Which collider is whose. */ private readonly walls = new Map<ColliderSpec, RAPIER.Collider>();
+  /** This piece of scenery is a stem: sounds like one, and may go. */ soften(c: ColliderSpec) { const h = this.walls.get(c); if (h) this.surf.set(h.handle, { ...(this.surf.get(h.handle) as Surface & { kind: 'static' }), material: 'fungus' }); }
+  /** A stem goes. Whoever leant on it, walked round it or hid behind it finds out. */
+  uproot(c: ColliderSpec) {
+    const h = this.walls.get(c), i = this.solids.indexOf(c); if (i >= 0) this.solids.splice(i, 1); if (!h) return; this.walls.delete(c); this.surf.delete(h.handle); this.phys.removeCollider(h, false); if (this._mech?.mapped) this._mech.nav.reopen(c, this.plan);
+    const [x, y, z] = c.p ?? [0, 0, 0], r = c.k === 'cyl' ? Math.max(c.r, c.h / 2) : 1; for (const q of this.props.values()) if (!q.def.fixed && !q.bot && Math.hypot(q.center.x - x, q.center.y - y, q.center.z - z) < r + 0.6 + q.size.length() / 2) q.body.wakeUp();
+  }
+  /** Everything solid that stands inside `box` belongs to `p` from now on, and `p` is as big as `box`: props/city-fall.ts. It stays scenery for whoever walks or looks. */
+  private claims: PropImpl[] = []; claim(p: PropImpl, box: THREE.Box3) { p.hull = box; this.claims.push(p); const all = box.clone().expandByScalar(1.3); for (const s of this.surf.values()) if (s.kind === 'static' && s.spec && all.containsPoint(_v.set(...((s.spec.p ?? [0, -9, 0]) as [number, number, number]))) && (s.spec.k !== 'box' || Math.max(s.spec.half[0], s.spec.half[2]) < 7)) s.of = p; }
+  /** Takes what is left of that away again, from `y` up. */
+  raze(p: PropImpl, y: number) {
+    for (const [h, s] of [...this.surf]) if (s.kind === 'static' && s.of === p && s.spec!.p![1] >= y) { this.surf.delete(h); this.walls.delete(s.spec!); const c = this.phys.getCollider(h), i = this.solids.indexOf(s.spec!); if (c) this.phys.removeCollider(c, true); if (i >= 0) this.solids.splice(i, 1); }
+    const b = p.hull!, on = (q: { x: number; y: number; z: number }) => q.x > b.min.x - 1.5 && q.x < b.max.x + 1.5 && q.z > b.min.z - 1.5 && q.z < b.max.z + 1.5; for (const q of this.props.values()) if (!q.def.fixed && !q.bot && on(q.pos)) q.body.wakeUp(); for (const d of this.debrisList) if (on(d.body.translation())) d.body.wakeUp();
+  }
+  /** What grows on it goes with it. */ bury(over: (x: number, z: number) => boolean, build?: string, foe?: boolean) { this._shrooms?.bury(over, { damage: 0, build, foe }); }
+  /** Scenery that is gone, and what act three had grown on it. */ readonly bared: PropImpl[] = []; bare(p: PropImpl, h: Partial<HitInfo>) { this.bared.push(p); this._shrooms?.shed(p, { damage: 1e6, fire: h.source === 'fire', build: h.build, foe: !!h.foe || this.theirs }, h.dir); }
+  /** The floor plan of one corner, once more. */ replan(b: THREE.Box3) { if (this._mech?.mapped) this._mech.nav.redo(b, this.plan); }
+  /** Out of the way, please: a push, or a place to stand. */ shove(x: number, z: number, to?: THREE.Vector3) { this.hooks.shove?.(x, z, to); }
+  /** Ways in that are not there any more, and what to use instead. */ detour?: (p: V3) => { p: V3; how?: 'pod' } | null;
   /** Signs that are scenery, and each side they can be shot from. */ readonly bells: Bell[] = []; readonly faces: { bell: Bell; at: THREE.Vector3; n: THREE.Vector3; w: number; h: number; of: ColliderSpec; col: RAPIER.Collider }[] = [];
   chime(c: Extract<ColliderSpec, { k: 'box' }>) {
     const at = new THREE.Vector3(...((c.p ?? [0, 0, 0]) as [number, number, number])), a = c.ry ?? 0, n = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), back = this.faces.find((q) => q.at.distanceTo(at) < 0.4 && q.n.dot(n) < -0.9), b = back?.bell ?? bell(at, 4 * c.half[0] * c.half[1]); /* the other side of the same one */ if (!back) this.bells.push(b);
@@ -232,7 +256,7 @@ export class World implements LevelBuilder {
   }
 
   // ── robots ──
-  get mech() { return (this._mech ??= new Mech(this)); } private get foe() { return (this._foe ??= new Hostile(this)); } get spores() { return (this._spores ??= new Spores(this)); } get fuel() { return (this._fuel ??= new Fuel(this)); }
+  get mech() { return (this._mech ??= new Mech(this)); } private get foe() { return (this._foe ??= new Hostile(this)); } get spores() { return (this._spores ??= new Spores(this)); } /** Only act three has any: Growth asks first. */ get shrooms() { return (this._shrooms ??= new Shrooms(this, (build) => this.hooks.weed?.(build))); } get fuel() { return (this._fuel ??= new Fuel(this)); }
   /** Get models, draw batches and the floor plan ready while the level is loading. */
   arm(ids: Iterable<PropId>, tokens: number) { const all = [...ids]; if (all.some(isFungus)) void this.spores; for (const id of new Set<PropId>([...all, 'bot_rocket', 'bot_pod'])) { const d = getProp(id); if (d.bot) for (let v = 0; v < (d.variants ?? 1); v++) this.mech.prime(id, v, model(d, v).proto); } this.mech.tokens.shoot = tokens; void this.foe; void this.mech.nav; if (this.mech.squad) for (const id of Squad.needs) model(getProp(id), 0); }
   get bots(): readonly PropImpl[] { return this._mech?.list ?? []; }
@@ -251,6 +275,8 @@ export class World implements LevelBuilder {
   burrow: WorldApi['burrow'] = (p, to, o) => this.mech.burrow(p as PropImpl, to, o);
   /** The path of a bullet, for whatever is soft and in the air. */ shoot(o: THREE.Vector3, d: THREE.Vector3, len: number) { this._fuel?.shoot(o, d, len); return this.swat(o, d, len); }
   /** The same for what is no spark. */ swat(o: THREE.Vector3, d: THREE.Vector3, len: number) { return this._spores?.shoot(o, d, len) ?? false; }
+  /** The path of something of his, for what grows and stops nothing. True if there was any: no hit, and no miss either. */ prune(o: THREE.Vector3, d: THREE.Vector3, len: number, by: Prune) { return this._shrooms?.prune(o, d, len, by) ?? false; }
+  /** Fire here for `dt` seconds, as far as what grows is concerned. */ blaze(p: THREE.Vector3, r: number, dt: number) { this._shrooms?.blaze(p, r, dt); }
   /** Something hot landed here: fuel nobody has lit yet takes that as an invitation. */ spark(at: THREE.Vector3, r: number) { this._fuel?.light(at, r); }
   /** Props on fire. */ get alight(): ReadonlySet<PropImpl> { return this.burningSet; }
   /** Did he just burn himself? */ get stoodIn() { return !!this._fuel && this.time - this._fuel.stung < 0.05; }
@@ -274,7 +300,7 @@ export class World implements LevelBuilder {
     for (const p of this.props.values()) if (p.alive && this.distTo(p, c) <= r) out.push(p);
     return out;
   }
-  private distTo(p: PropImpl, c: THREE.Vector3) { return Math.max(0, p.center.distanceTo(c) - Math.min(p.size.length() * 0.5, Math.max(p.size.x, p.size.y, p.size.z) * 0.5)); }
+  private distTo(p: PropImpl, c: THREE.Vector3) { return p.hull ? p.hull.distanceToPoint(c) : Math.max(0, p.center.distanceTo(c) - Math.min(p.size.length() * 0.5, Math.max(p.size.x, p.size.y, p.size.z) * 0.5)); }
   raycast(o: THREE.Vector3, d: THREE.Vector3, max: number, skip?: Set<PropImpl | Debris>, groups?: number, /** Written into and handed back, for whoever asks forty times a second and has no time for debris. Robots cannot be felt through `groups`. */ out?: RayHit): RayHit | null {
     Object.assign(this.ray.origin, { x: o.x, y: o.y, z: o.z }); Object.assign(this.ray.dir, { x: d.x, y: d.y, z: d.z });
     const h = this.phys.castRayAndGetNormal(this.ray, max, true, undefined, groups && seek(groups), undefined, undefined, (c) => {
@@ -362,6 +388,7 @@ export class World implements LevelBuilder {
     if (p.counted && !p.paid) this.destroyed++;
     if (h.foe && !p.bot) this.blame(p);
     if (!p.paid) this.hooks.kill(p, h); if (h.weak && h.part && p.parts[h.part]) this.hooks.weak?.(p, p.parts[h.part]!.def, true);
+    if (d.fixed && !d.bot && !p.hull) this.bare(p, h);
     if (!d.onDestroy?.(p, h, this)) {
       if (d.explosive) this.explode(p.center, h.build ? { ...d.explosive, build: h.build } : d.explosive);
       const sm = clamp(Math.cbrt(p.size.x * p.size.y * p.size.z), 0.05, 2);
@@ -384,7 +411,8 @@ export class World implements LevelBuilder {
     const r = Math.max(p.size.x, p.size.y, p.size.z) * 0.5 + 0.6;
     for (const q of this.props.values()) if (!q.def.fixed && q.center.distanceToSquared(p.center) < (r + q.size.y) ** 2) q.body.wakeUp();
   }
-  explode(at: THREE.Vector3, o: BlastOpts) {
+  /** True if it got a mushroom of the scenery. */
+  explode(at: THREE.Vector3, o: BlastOpts): boolean {
     const p = at.clone(), near = o.hurt ? clamp(p.distanceTo(this.playerEye) / 5, 0.3, 1) : 1; this.fx.explosion(p, o.style, o.radius * near); /* theirs go off in his face, where full size is a white screen */
     const big = o.style === 'nuke' ? 'boom_nuke' : o.radius > 9 ? 'boom_huge' : o.radius > 4 ? 'boom_big' : 'boom_small';
     this.audio.play(big, { pos: p, pitch: rand(0.9, 1.12), gain: 1 });
@@ -414,6 +442,7 @@ export class World implements LevelBuilder {
       const t = d.body.translation(), dir = _v.set(t.x - p.x, t.y - p.y + 0.8, t.z - p.z), l = dir.length();
       if (l < o.radius) { dir.multiplyScalar((o.force * 0.8 * (1 - l / o.radius) * d.body.mass()) / Math.max(l, 0.3)); d.body.applyImpulse(dir, true); }
     }
+    return this._shrooms?.blast(p, o.radius, o.damage, { build: o.build, foe: !!o.hurt || this.theirs }) ?? false;
   }
   push(prop: Prop, i: THREE.Vector3, at?: THREE.Vector3) {
     const p = prop as PropImpl; if (!p.alive || p.def.fixed) return; if (p.bot) { this.mech.toss(p, _v.copy(i).multiplyScalar((at ? 8 : 1.4) / p.mass)); return; }
@@ -455,7 +484,7 @@ export class World implements LevelBuilder {
     if (this.timers.length) { const due = this.timers.filter((t) => t.t <= this.time); if (due.length) { this.timers = this.timers.filter((t) => t.t > this.time); for (const t of due) t.fn(); } }
     for (const f of this.ticks) f(dt, this.time);
     for (const p of [...this.updaters]) if (p.alive) p.def.onUpdate!(p, dt, this);
-    this._mech?.update(dt); this._foe?.update(dt); this._spores?.update(dt); this._fuel?.update(dt);
+    this._mech?.update(dt); this._foe?.update(dt); this._spores?.update(dt); this._fuel?.update(dt); this._shrooms?.update(dt);
 
     const awake: PropImpl[] = [];
     for (const p of this.props.values()) if (!p.def.fixed && !p.bot && !p.body.isSleeping()) { const v = p.body.linvel(); p.pv.set(v.x, v.y, v.z); awake.push(p); }
@@ -472,7 +501,7 @@ export class World implements LevelBuilder {
 
     for (const p of [...this.burningSet]) {
       p.fire?.move?.(p.center); p.spreadT -= dt;
-      if (p.spreadT <= 0) { p.spreadT = rand(0.5, 1.3); if (!p.def.extra) /* a chair is no fuse */ for (const q of this.near(p.center, 1.2 + p.size.length() * 0.35)) if (q !== p && q.def.burns && !q.def.extra && !q.burning && Math.random() < 0.6) this.ignite(q, p.hops === undefined ? undefined : p.hops + 1); }
+      if (p.spreadT <= 0) { p.spreadT = rand(0.5, 1.3); this.blaze(p.center, 0.5 + p.size.length() * 0.35, 0.9); if (!p.def.extra) /* a chair is no fuse */ for (const q of this.near(p.center, 1.2 + p.size.length() * 0.35)) if (q !== p && q.def.burns && !q.def.extra && !q.burning && Math.random() < 0.6) this.ignite(q, p.hops === undefined ? undefined : p.hops + 1); }
       p.hp -= p.def.hp * 0.17 * dt; if (p.hp <= 0) this.destroy(p, { source: 'fire' });
     }
     const hot = this.burningSet.size || this._fuel?.lit; if (hot && !this.fireLoop) this.fireLoop = this.audio.loop('fire', { gain: 0.5 });
@@ -494,9 +523,9 @@ export class World implements LevelBuilder {
     for (const p of this.pools.values()) if (p.dirty) { p.dirty = false; for (const m of p.meshes) m.instanceMatrix.needsUpdate = true; }
   }
   dispose() {
-    this.fireLoop?.stop(); this._fuel?.clear(); this.ceasefire(); this._mech = null; this._foe = null; this._spores = this._fuel = null; for (const p of this.props.values()) p.fire?.stop(); for (const d of this.debrisList) d.fire?.stop();
+    this.fireLoop?.stop(); this._fuel?.clear(); this.ceasefire(); this._mech = null; this._foe = null; this._shrooms?.dispose(); this._spores = this._fuel = this._shrooms = null; for (const p of this.props.values()) p.fire?.stop(); for (const d of this.debrisList) d.fire?.stop();
     this.timers = []; this.props.clear(); this.debrisList = []; for (const p of this.pools.values()) p.meshes.forEach((m) => m.dispose());
     for (const o of this.owned) 'stop' in o ? o.stop() : o.dispose(); for (const o of this.roots) freeTree(o);
-    this.owned = []; this.roots = []; this.pools.clear(); this.ticks = []; this.updaters.clear(); this.haunted.clear(); this.burningSet.clear(); this.surf.clear(); this.scene.clear(); this.phys.free();
+    this.fx.ground = this.fx.foot = undefined; this.owned = []; this.roots = []; this.bared.length = 0; this.pools.clear(); this.ticks = []; this.updaters.clear(); this.haunted.clear(); this.burningSet.clear(); this.surf.clear(); this.scene.clear(); this.phys.free();
   }
 }

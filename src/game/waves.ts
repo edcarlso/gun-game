@@ -66,7 +66,8 @@ export class Invasion {
   }
 
   // ── getting here ──
-  private point(at?: number, big = false): Arrival {
+  private point(at?: number, big = false): Arrival { const a = this.pick(at, big), o = this.w.detour?.(a.p); return o ? { ...a, ...o } : a; }
+  private pick(at?: number, big = false): Arrival {
     // The place it was told to, unless he is standing in it. A landlord does not care who is standing in it: he has a ring and 2.6 seconds to leave.
     const own = at === undefined ? undefined : this.points[at]; if (own && (big || Math.hypot(own.p[0] - this.w.playerPos.x, own.p[2] - this.w.playerPos.z) > 6)) return own; if (this.points.length) {
       // Not on top of him, not twice running, and whatever grows has to be able to get off it: the middle of the roundabout is for the landlord.

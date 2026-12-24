@@ -11,7 +11,7 @@ import type { Projectiles } from './projectiles';
 import { Beats, type Beat } from './tally';
 
 /** How far the small shot carries, and where its rays write. */
-const DUST = 14, SPECK: RayHit = { point: new THREE.Vector3(), normal: new THREE.Vector3(), dist: 0, surf: null!, body: null };
+const DUST = 14, /** What it does to what grows. */ HUSK = { damage: 0 }, SPECK: RayHit = { point: new THREE.Vector3(), normal: new THREE.Vector3(), dist: 0, surf: null!, body: null };
 
 interface Slot { hand: 'right' | 'left'; gun: BuiltGun; i: number; mw: MountedWeapon; ammo: number; cd: number; spin: number; burst: number; dry: number; key: string; under: boolean; /** Seconds it has been empty. */ out: number; /** Old Glory is on it. */ usa: boolean; /** Flamethrower only. Rounds owed for globs that cost more than one, how far it is held above the crosshair, and whether it is running. */ owed: number; rise: number; on: '' | 'lit' | 'wet' }
 /** One glob: on fire or not, how many plain ones it stands for, how late in this frame it leaves, how many degrees off the crosshair this nozzle points. */
@@ -185,7 +185,7 @@ export class Gunner {
   private dust(cam: THREE.Camera, spread: number, s: Slot, w: World, beat: Beat | null, aim: HitInfo['aim']) {
     const st = s.mw.stats, o = this.e.camera.position, n = Math.max(16, Math.round(Math.min(120, 1100 * spread) /* wider ring, more of it */ / this.slots.filter((x) => x.mw.stats.pellets > 1 && x.ammo >= 0).length)), pat = rand(Math.PI * 2);
     for (let k = 0; k < n; k++) {
-      const d = this.spreadDir(cam, spread, k, n, pat), h = w.raycast(o, d, Math.min(st.range, DUST), undefined, undefined, SPECK); if (!h || h.surf.kind !== 'prop') continue; const p = h.surf.prop; if (p.def.hp > 5 || p.def.bot || p.def.material === 'metal') continue;
+      const d = this.spreadDir(cam, spread, k, n, pat), h = w.raycast(o, d, Math.min(st.range, DUST), undefined, undefined, SPECK); if (w.prune(o, d, h?.dist ?? Math.min(st.range, DUST), HUSK)) this.beats.graze(beat); if (!h || h.surf.kind !== 'prop') continue; const p = h.surf.prop; if (p.def.hp > 5 || p.def.bot || p.def.material === 'metal') continue;
       if (w.damage(p, { damage: p.def.hp + 1, point: h.point.clone(), normal: h.normal.clone(), dir: d, source: 'bullet', impulse: st.impulse * 0.5, incendiary: st.incendiary, part: h.surf.part, air: w.airborne(p), aim, plain: this.plain && !s.under })) { this.beats.touch(beat, p, true); this.shotHit = Math.max(this.shotHit, p.alive ? 1 : 2); }
     }
   }
@@ -199,7 +199,7 @@ export class Gunner {
   magnet: THREE.Vector3 | null = null;
 
   private hitscan(from: THREE.Vector3, d: THREE.Vector3, s: Slot, w: World, n: number, beat: Beat | null, aim: HitInfo['aim']) {
-    const st = s.mw.stats, o = this.e.camera.position.clone(), skip = new Set<PropImpl | Debris>(); let left = st.range, pierce = st.pierce ?? 0, end: THREE.Vector3 | null = null, dmg = st.damage;
+    const st = s.mw.stats, o = this.e.camera.position.clone(), skip = new Set<PropImpl | Debris>(); let left = st.range, pierce = st.pierce ?? 0, end: THREE.Vector3 | null = null, dmg = st.damage, past = 0.1;
     if (w.shoot(o, d, w.raycast(o, d, left)?.dist ?? left)) { this.shotHit = Math.max(this.shotHit, 1); this.beats.hit(beat); } // spat at you, and now not
     for (let k = 0; k < 24; k++) {
       const h: RayHit | null = w.raycast(o, d, left, skip); if (!h) break; end = h.point;
@@ -210,11 +210,12 @@ export class Gunner {
         const p = h.surf.prop, air = w.airborne(p), give = aim?.hose && p.bot?.d.plate ? p.bot : null, shove = (k: number) => w.push(p, _b.copy(d).multiplyScalar(Math.min(st.impulse, p.mass * 7) * k), h.point); if (give) give.give = 1; else shove(1);
         const bit = w.damage(p, { damage: dmg, point: h.point, normal: h.normal, dir: d.clone(), source: 'bullet', impulse: st.impulse, incendiary: st.incendiary, part: h.surf.part, air, aim, plain: this.plain && !s.under }); if (give) shove(give.give); this.beats.touch(beat, p, bit); if (bit) this.shotHit = Math.max(this.shotHit, p.alive ? 1 : 2); skip.add(p);
         const soft = m === 'glass' || m === 'paper' || m === 'fir' || p.def.hp <= 2; if (!soft && pierce-- <= 0) break; if (!soft) dmg *= 0.8;
-      } else { const bell = h.surf.kind === 'static' ? h.surf.bell ?? w.bellAt(h.point, d) : undefined; if (bell) { knell(bell, h, w); break; } if (Math.random() < 0.12 && m !== 'dirt') this.audio.play('ricochet', { pos: h.point, gain: 0.35, pitch: rand(0.8, 1.3) }); break; }
+      } else { if (h.surf.kind === 'static' && h.surf.of) w.damage(h.surf.of, { damage: dmg, point: h.point, normal: h.normal, dir: d.clone(), source: 'bullet' }); const bell = h.surf.kind === 'static' ? h.surf.bell ?? w.bellAt(h.point, d) : undefined; if (bell) { knell(bell, h, w); break; } if (m === 'fungus') past = 0.9; if (Math.random() < 0.12 && m !== 'dirt' && m !== 'fungus') this.audio.play('ricochet', { pos: h.point, gain: 0.35, pitch: rand(0.8, 1.3) }); break; }
       left -= h.dist; o.copy(h.point).addScaledVector(d, 0.01); end = null; if (left <= 0) break;
     }
     const to = end ?? o.clone().addScaledVector(d, Math.min(left, 120));
     if (st.pellets < 2 || Math.random() < 0.5) this.fx.tracer(from, to, s.usa ? GLORY[(this.stripe + n) % 3]! : st.tracer, clamp(st.damage / 60, s.usa ? 1.1 : 0.5, 2.5), s.usa);
+    /* a hair further than it got: shelves sit in the wall, and small ones in the foot of a giant */ _m.copy(this.e.camera.position); if (w.prune(_m, d, end ? end.distanceTo(_m) + past : st.range, { damage: st.damage, fire: st.incendiary })) this.beats.graze(beat);
     if (st.splash && st.projectile === 'bullet' && end) w.explode(end, { ...st.splash, gun: true, core: 0 });
   }
   stopLoops() { this.spinLoop?.stop(); this.flameLoop?.stop(); this.brrtLoop?.stop(); this.wetLoop?.stop(); this.spinLoop = this.flameLoop = this.brrtLoop = this.wetLoop = null; for (const s of this.slots) s.on = ''; }

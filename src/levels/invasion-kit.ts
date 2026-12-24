@@ -38,7 +38,7 @@ export const STICK: Thing = { name: 'Diplomatic Note', mat: 'metal', hp: 40, val
 
 /** Alien dressing on top of somebody else's level: everything that keeps still ends up in two meshes. Call done() last. */
 export class Site {
-  readonly rng: () => number; private geos: { low: THREE.BufferGeometry[]; high: THREE.BufferGeometry[] } = { low: [], high: [] }; private rest = new THREE.Group(); private cols: ColliderSpec[] = []; private now: { geos: THREE.BufferGeometry[]; rest: THREE.Mesh[]; cols: ColliderSpec[]; plates: ColliderSpec[] } | null = null; private things: { o: Thing; geos: THREE.BufferGeometry[]; rest: THREE.Mesh[]; cols: ColliderSpec[]; plates: ColliderSpec[] }[] = []; private doors: { x: number; z: number; r: number; f: (p: Prop) => void }[] = [];
+  readonly rng: () => number; protected geos: { low: THREE.BufferGeometry[]; high: THREE.BufferGeometry[] } = { low: [], high: [] }; /** What they ended up in. */ protected meshes: { low?: THREE.Mesh; high?: THREE.Mesh } = {}; protected rest = new THREE.Group(); private cols: ColliderSpec[] = []; private now: { geos: THREE.BufferGeometry[]; rest: THREE.Mesh[]; cols: ColliderSpec[]; plates: ColliderSpec[] } | null = null; private things: { o: Thing; geos: THREE.BufferGeometry[]; rest: THREE.Mesh[]; cols: ColliderSpec[]; plates: ColliderSpec[] }[] = []; private doors: { x: number; z: number; r: number; f: (p: Prop) => void }[] = [];
   constructor(readonly b: LevelBuilder, seed = 9) { this.rng = makeRng(seed); }
   r(a: number, b: number) { return a + (b - a) * this.rng(); }
   /** `low` casts a shadow, `high` (roofs, sky) does not. */
@@ -106,7 +106,7 @@ export class Site {
   /** Their light in our lamps: nothing new to light, so nothing it costs. */
   lamps(k = 0.6, power = 1, color = GREEN) { for (const o of this.b.scene.children) { const l = o as THREE.PointLight; if (!l.isPointLight) continue; l.color.lerp(color, k); l.intensity *= power; const base = l.intensity, ph = l.position.x + l.position.z; this.b.tick((_dt, t) => { const w = Math.sin(t * 1.7 + ph); l.intensity = base * (0.9 + 0.1 * w - (Math.sin(t * 23 + ph) > 0.7 && Math.sin(t * 0.61 + ph) > 0.93 ? 0.45 : 0)); }); } return this; }
   done() {
-    const own = this.stand(), drawn: Record<string, THREE.Mesh> = {}; for (const [k, list] of Object.entries(this.geos)) if (list.length) { const m = drawn[k] = new THREE.Mesh(list.length > 1 ? mergeGeometries(list)! : list[0]!, FUSED); m.castShadow = k === 'low'; m.receiveShadow = k === 'low'; this.rest.add(m); } for (const f of own) f(drawn.low ?? null, drawn.high ?? null); this.b.statics(this.rest, this.cols, 'metal');
+    const own = this.stand(); for (const k of ['low', 'high'] as const) { const list = this.geos[k]; if (!list.length) continue; const m = (this.meshes[k] = new THREE.Mesh(list.length > 1 ? mergeGeometries(list)! : list[0]!, FUSED)); m.castShadow = k === 'low'; m.receiveShadow = k === 'low'; this.rest.add(m); } for (const f of own) f(this.meshes.low ?? null, this.meshes.high ?? null); this.b.statics(this.rest, this.cols, 'metal');
     if (this.doors.length) this.b.tick(() => { for (const p of this.b.bots) { const s = p.state; if (s.came || p.bot!.age > 0.3 || p.def.bot!.still) continue; s.came = true; for (const d of this.doors) if (Math.hypot(p.pos.x - d.x, p.pos.z - d.z) < d.r) { d.f(p); break; } } });
   }
 }

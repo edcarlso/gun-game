@@ -126,7 +126,7 @@ export class Fuel {
     for (const g of this.globs) {
       if (!g.on) continue; if (g.on === 2) { if ((g.t -= dt) <= 0) g.on = 0; continue; } const s = dt - g.wait; g.wait = 0; if (s <= 0) continue;
       g.t += s; g.v.y -= JET.gravity * s; g.v.multiplyScalar(1 - JET.drag * s); const len = Math.min(g.v.length() * s, JET.reach - g.out); _d.copy(g.v).normalize(); const h = w.raycast(g.p, _d, len + 0.02, undefined, undefined, this.hit);
-      if (g.lit && w.swat(g.p, _d, h ? h.dist : len)) this.beats?.hit(g.beat);
+      if (g.lit && w.swat(g.p, _d, h ? h.dist : len)) this.beats?.hit(g.beat); if (g.lit && w.prune(g.p, _d, h ? h.dist + 0.06 : len, { damage: g.dmg, fire: true })) this.beats?.graze(g.beat);
       if (h) { g.p.copy(h.point); g.out += h.dist; g.on = 2; g.t = (1.6 * g.load) / JET.rate; this.land(g, h, _d); } else { g.p.addScaledVector(_d, len); g.out += len; if (g.t >= JET.life || g.out >= JET.reach - 0.01 || !Number.isFinite(g.p.x + g.p.y + g.p.z)) g.on = 0; }
     }
     for (const g of this.globs) { const b = g.last; if (g.on !== 1) continue; if (b?.on && b.noz === g.noz && b.seq === g.seq - 1 && b.p.distanceTo(g.p) < JET.gap * Math.max(1, g.load)) w.fx.rope(g.p, b.p, b.out, b.lit, g.load); const n = this.nozzles[g.noz % NOZZLES]!; if (n.last === g && w.time - n.at < dt * 1.5 && n.p.distanceTo(g.p) < JET.gap * Math.max(1, g.load)) w.fx.rope(n.p, g.p, g.out, g.lit, g.load); }
@@ -150,7 +150,7 @@ export class Fuel {
   }
   private floor(dt: number) {
     const w = this.w; let lit = false; for (const q of this.pools) { if (!q.on) continue; if ((q.t -= dt) <= 0) { this.mop(q); continue; } if (q.lit) lit = true; else this.wet = true; q.r = damp(q.r, SMALL + (BIG - SMALL) * clamp(q.vol / FILL), 8, dt); q.fx?.set(q.r, q.lit, q.t / q.max); }
-    if (!lit) { this.stood = 0; return; } this.wade(dt); if ((this.step -= dt) > 0) return; this.step = Math.max(0, this.step + STEP);
+    if (!lit) { this.stood = 0; return; } this.wade(dt); if ((this.step -= dt) > 0) return; this.step = Math.max(0, this.step + STEP); for (const q of this.pools) if (q.on && q.lit) w.blaze(q.p, q.r, STEP);
     for (const p of w.props.values()) {
       if (!p.alive || (p.bot && (p.bot.sink > 0.5 || (p.bot.d.boss && isFungus(p.def.id))))) continue; const q = this.under(p); if (!q) continue;
       const bit = this.sear(p, SCALD * STEP); if (p.bot || (bit && this.beats?.rule === 'all')) for (let i = 0; i < q.beats.length; i++) { this.beats?.touch(q.beats[i]!, p, bit); q.beats[i] = null; } if (p.alive) this.stick(p, WADE * STEP, true, STEP);

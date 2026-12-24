@@ -242,6 +242,9 @@ export interface FxApi {
   laser(slot: number, from: THREE.Vector3, to: THREE.Vector3, color: number, on: boolean): void;
   /** Scene light flash (pooled). */
   light(p: THREE.Vector3, color: number, intensity: number, distance: number, life: number): void;
+  /** Height of what is solid under a point, null when there is nothing or the point is inside something. The world that is on puts it there. */ ground?: (x: number, y: number, z: number) => number | null;
+  /** Where a mushroom cloud from there had better stand, if not under it: in the middle of the house that is about to go, not in front of it. */ foot?: (x: number, y: number, z: number) => { x: number; z: number } | null;
+  /** Marks on something that is not there any more. */ wipe(p: THREE.Vector3, r: number): void;
   update(dt: number, camera: THREE.Camera): void;
   setQuality(q: Quality): void;
   clear(): void;
@@ -254,7 +257,7 @@ export type SfxName =
   | 'break_metal' | 'break_glass' | 'break_ceramic' | 'break_wood' | 'break_concrete' | 'break_paper' | 'break_plastic' | 'break_rubber' | 'break_candy' | 'break_fruit' | 'break_dirt' | 'break_fabric' | 'break_electronics' | 'break_cake' | 'break_gold' | 'break_water' | 'break_fungus'
   | 'ding' | 'bell' | 'ricochet' | 'pop' | 'splash' | 'zap' | 'piano_crash' | 'car_alarm' | 'jackpot' | 'glass_rain' | 'squeak' | 'party_horn' | 'arcade_death' | 'quack' | 'airhorn' | 'clank' | 'thud' | 'firework_whistle' | 'firework_crackle' | 'fuse' | 'hiss'
   // the places in between
-  | 'gong_tin' /* a large thin sheet of metal comes off something */ | 'drum_far' /* one big drum, a long way off */ | 'wood_creak' /* timber about to have an opinion */
+  | 'gong_tin' /* a large thin sheet of metal comes off something */ | 'drum_far' /* one big drum, a long way off */ | 'wood_creak' /* timber about to have an opinion */ | 'groan' /* a house, the same */ | 'collapse' /* a house, afterwards */
   // steel targets, in tune: pitch 1 is STEEL_ROOT in core/tunes.ts
   | 'steel_lo' | 'steel_hi'
   // explosions
@@ -262,7 +265,7 @@ export type SfxName =
   // robots
   | 'laser' /* a robot's pistol */ | 'laser_big' /* boss gun or shotgun spread */ | 'bot_talk' /* bleepy "there he is" */ | 'bot_step' /* small metal foot */ | 'bot_stomp' /* huge metal foot */ | 'bot_hurt' /* servo yelp */ | 'bot_die' /* powering down */ | 'bot_swipe' /* claws through air */ | 'bot_beep' /* roller about to go */ | 'bot_arm' /* charging up, telegraph for anything big */ | 'rocket_warn' /* lock-on tone */ | 'pod_fall' | 'pod_land' | 'invasion_siren' | 'player_hurt' | 'heartbeat' | 'scrapped'
   // fungus
-  | 'fun_talk' /* wet gurgle: "there he is" */ | 'fun_hurt' | 'fun_die' /* deflating */ | 'fun_step' /* squelch */ | 'fun_swipe' /* wet whoosh, telegraph for a slap */ | 'fun_rise' /* ground cracking under something that is coming up, 1.5 s */ | 'fun_out' /* it is out: earth and a pop */ | 'fun_sink' | 'fun_swell' /* about to burst, 1 s, rising */ | 'fun_burst' | 'fun_spit' /* lobbed something */ | 'fun_splat' /* it landed */ | 'fun_heal' /* mycelium pumping */ | 'fun_roar' /* boss */ | 'fun_leap' /* wound up and gone: a wet spring */ | 'fun_rumble' /* the boss is about to do something, 2 s, rising */ | 'fun_bulb' /* the big glowing bulb gives out: pop, then a long wheeze */ | 'weak_hit' /* bullet in the soft spot */ | 'weak_kill' /* and that was that */
+  | 'fun_talk' /* wet gurgle: "there he is" */ | 'fun_hurt' | 'fun_die' /* deflating */ | 'fun_step' /* squelch */ | 'fun_pop' /* scenery, soft */ | 'fun_swipe' /* wet whoosh, telegraph for a slap */ | 'fun_rise' /* ground cracking under something that is coming up, 1.5 s */ | 'fun_out' /* it is out: earth and a pop */ | 'fun_sink' | 'fun_swell' /* about to burst, 1 s, rising */ | 'fun_burst' | 'fun_spit' /* lobbed something */ | 'fun_splat' /* it landed */ | 'fun_heal' /* mycelium pumping */ | 'fun_roar' /* boss */ | 'fun_leap' /* wound up and gone: a wet spring */ | 'fun_rumble' /* the boss is about to do something, 2 s, rising */ | 'fun_bulb' /* the big glowing bulb gives out: pop, then a long wheeze */ | 'weak_hit' /* bullet in the soft spot */ | 'weak_kill' /* and that was that */
   // flamethrower
   | 'flame_start' /* igniter tick, fwoomp */ | 'flame_stop' /* gulp, drip */ | 'fuel_catch' /* something wet goes up: soft deep whump, pitch by size */ | 'tank_off' /* thread, gas sigh */ | 'short_out' /* a robot too hot to think */
   // the festive season
