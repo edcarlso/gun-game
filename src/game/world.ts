@@ -18,6 +18,7 @@ import { type Prune, Shrooms } from './shrooms';
 import { Spores } from './spores';
 import { isHeavy, type Slope } from './nav';
 import { Squad } from './squad';
+import { Tinder } from './tinder';
 
 type Body = RAPIER.RigidBody;
 /** What one big round does to plate. The first 20 always count in full: a pistol never notices there is any. */
@@ -162,12 +163,13 @@ export class World implements LevelBuilder {
   /** Out of the way, please: a push, or a place to stand. */ shove(x: number, z: number, to?: THREE.Vector3) { this.hooks.shove?.(x, z, to); }
   /** Ways in that are not there any more, and what to use instead. */ detour?: (p: V3) => { p: V3; how?: 'pod' } | null;
   /** Signs that are scenery, and each side they can be shot from. */ readonly bells: Bell[] = []; readonly faces: { bell: Bell; at: THREE.Vector3; n: THREE.Vector3; w: number; h: number; of: ColliderSpec; col: RAPIER.Collider }[] = [];
-  chime(c: Extract<ColliderSpec, { k: 'box' }>, dull?: 'wood' | 'paper') {
-    const at = new THREE.Vector3(...((c.p ?? [0, 0, 0]) as [number, number, number])), a = c.ry ?? 0, n = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), back = this.faces.find((q) => q.at.distanceTo(at) < 0.4 && q.n.dot(n) < -0.9), w = 2 * c.half[0], h = 2 * c.half[1], b = back?.bell ?? bell(at, w * h, new Sheet(this, { at: facing(at.x, at.y, at.z, a), w, h, takes: toll(w * h, !!dull), dull })); /* the other side of the same one, and one health */ if (!back) this.bells.push(b); else b.sheet.back = Math.max(b.sheet.back, 0.02, -b.at.clone().sub(at).dot(n));
+  chime(c: Extract<ColliderSpec, { k: 'box' }>, dull?: 'wood' | 'paper', bare = false) {
+    const at = new THREE.Vector3(...((c.p ?? [0, 0, 0]) as [number, number, number])), a = c.ry ?? 0, n = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), back = this.faces.find((q) => q.at.distanceTo(at) < 0.4 && q.n.dot(n) < -0.9), w = 2 * c.half[0], h = 2 * c.half[1], b = back?.bell ?? bell(at, w * h, new Sheet(this, { at: facing(at.x, at.y, at.z, a), w, h, takes: toll(w * h, !!dull), dull, bare })); /* the other side of the same one, and one health */ if (!back) this.bells.push(b); else b.sheet.back = Math.max(b.sheet.back, 0.02, -b.at.clone().sub(at).dot(n));
     const col = this.phys.createCollider(this.colliderDesc(c).setCollisionGroups(member(GROUP.BOT)), this.anchor); this.faces.push({ bell: b, at, n, w: c.half[0], h: c.half[1], of: c, col }); this.surf.set(col.handle, { kind: 'static', material: dull ?? 'metal', bell: b });
   }
   /** What it was screwed to is gone. */
-  unscrew(c: ColliderSpec) { const i = this.faces.findIndex((f) => f.of === c), f = this.faces[i]; if (!f) return; this.faces.splice(i, 1); if (!this.faces.some((q) => q.bell === f.bell)) { this.bells.splice(this.bells.indexOf(f.bell), 1); f.bell.sheet.gone = true; this.loose.delete(f.bell.sheet); } this.surf.delete(f.col.handle); this.phys.removeCollider(f.col, true); }
+  unscrew(c: ColliderSpec) { const i = this.faces.findIndex((f) => f.of === c), f = this.faces[i]; if (!f) return; this.faces.splice(i, 1); if (!this.faces.some((q) => q.bell === f.bell)) { this.bells.splice(this.bells.indexOf(f.bell), 1); f.bell.sheet.gone = true; f.bell.sheet.sweep(); this.loose.delete(f.bell.sheet); } this.surf.delete(f.col.handle); this.phys.removeCollider(f.col, true); }
+  /** Those that burn. */ readonly tinder = new Tinder(this);
   /** Hanging by one bolt, and swinging. */ readonly loose = new Set<Sheet>(); /** Two a frame: a rocket in the car park gets all of them, and each has to be cut out. */ private due: [Bell, Partial<HitInfo>][] = [];
   /** A sign that counts comes apart by its own rules, but from where it hangs. */ private askew: Sheet | null = null;
   topple(b: Bell, h: Partial<HitInfo>) { if (!this.due.some((q) => q[0] === b)) this.due.push([b, h]); }
@@ -406,11 +408,14 @@ export class World implements LevelBuilder {
     const o = z.def.node ? p.object?.getObjectByName(z.def.node) : null, at = o ? o.getWorldPosition(new THREE.Vector3()) : ghost ?? h.point.clone(); const soft = isFungus(p.def.id) && (!!z.def.weak || p.def.material === 'fungus'); this.fx.burst(at, soft ? 'goo' : 'sparks', 16, 1.2); if (soft) this.fx.burst(at, 'spores', 18, 1.2); const mat = soft ? 'fungus' : (ghost && z.def.material) || 'metal'; this.audio.play(`break_${mat}`, { pos: at, pitch: soft ? 1.15 : 0.85 });
     if (o) this.debris(o, { vel: h.dir.clone().multiplyScalar(3).add(_v.set(rand(-1.5, 1.5), 3.5, rand(-1.5, 1.5))), material: mat, trail: soft ? undefined : 'smoke' }); if (!ghost) this.hooks.part?.(p, z.def); else if (!this.theirs) this.hooks.part?.(p, z.def, ghost); p.def.onPart?.(p, z.def.name, h, this);
   }
+  /** So many things are burning because of fuel. */ private get matches() { let n = 0; for (const q of this.burningSet) if (q.hops !== undefined && !q.def.extra /* his furniture does not use up the matches */) n++; return n; }
+  /** Room for one more sign on fire. They have matches of their own: they light nothing, and nobody holds a jet on a board because a shelf is burning. */ get spare() { return this.tinder.lit < LIT; }
+  /** And for more flames on the screen. */ get drawable() { return this.burningSet.size + this.tinder.drawn < 14; }
   /** `hops`: fuel did it, that many things away. */
   ignite(prop: Prop, hops = this.hop) {
-    const p = prop as PropImpl; if (!p.alive || p.burning) return; if (hops !== undefined) { let n = 0; for (const q of this.burningSet) if (q.hops !== undefined && !q.def.extra /* his furniture does not use up the matches */) n++; if (hops > HOPS || n >= LIT) return; } if (p.def.festive) hops = Math.max(hops ?? 0, 1); /* a Christmas tree lights its neighbours and theirs, not the level */
+    const p = prop as PropImpl; if (!p.alive || p.burning) return; if (hops !== undefined && (hops > HOPS || this.matches >= LIT)) return; if (p.def.festive) hops = Math.max(hops ?? 0, 1); /* a Christmas tree lights its neighbours and theirs, not the level */
     p.burning = true; p.hops = hops; p.spreadT = rand(0.4, 1.2); this.burningSet.add(p);
-    if (this.burningSet.size <= 14) p.fire = this.fx.fire(p.center, clamp(Math.max(p.size.x, p.size.y, p.size.z) * 0.6, 0.25, 2.5)); this._fuel?.caught(p);
+    if (this.burningSet.size + this.tinder.drawn > 14) this.tinder.yield(); if (this.burningSet.size <= 14) p.fire = this.fx.fire(p.center, clamp(Math.max(p.size.x, p.size.y, p.size.z) * 0.6, 0.25, 2.5)); this._fuel?.caught(p);
   }
   /** A robot did this: whatever falls over next to it in the coming seconds is its fault too, and pays nobody. */
   blame(p: PropImpl) { if (p.alive && p.mess > this.time + 3) return; p.mess = this.time + 4; const r = Math.max(p.size.x, p.size.z) * 0.5 + 0.7; for (const q of this.near(p.center, r)) if (q !== p && !q.def.bot) (q as PropImpl).mess = this.time + 4; }
@@ -472,8 +477,8 @@ export class World implements LevelBuilder {
       });
     }
     if (!o.hurt) for (const b of [...this.bells]) {
-      const { sheet: s } = b, l = _v2.copy(p).applyMatrix4(s.place(_m).invert()), d = Math.hypot(Math.max(0, Math.abs(l.x) - s.o.w / 2), Math.max(0, Math.abs(l.y) - s.o.h / 2), Math.max(0, l.z, -s.back - l.z)); if (d >= o.radius) continue; const n = o.damage * (1 - (d / o.radius) ** 1.6), flat = n >= SLAM && d < o.radius * 0.5 && o.core !== 0;
-      this.after(0.015 + d / 55 + rand(0.03), () => { if (s.gone) return; const at = s.middle, h = { damage: flat ? s.o.takes : n, source: 'blast', point: p, dir: at.clone().sub(p).normalize(), foe: this.theirs, gun: o.gun, build: o.build } as const; if (s.take({ ...h, point: at })) this.topple(b, h); });
+      const { sheet: s } = b, d = s.gap(p); if (d >= o.radius) continue; const n = o.damage * (1 - (d / o.radius) ** 1.6), flat = n >= SLAM && d < o.radius * 0.5 && o.core !== 0;
+      this.after(0.015 + d / 55 + rand(0.03), () => { if (s.gone) return; const at = s.middle, h = { damage: flat ? s.o.takes : n, source: 'blast', point: p, dir: at.clone().sub(p).normalize(), foe: this.theirs, gun: o.gun, build: o.build } as const; if (s.take({ ...h, point: at })) this.topple(b, h); else if (o.style === 'fuel' || o.style === 'nuke') this.tinder.kindle(b, p, this.theirs); });
     }
     for (const q of this.haunted) if (q !== o.by) for (const z of q.zones) if (z.def.ghost && z.alive && !z.shut) {
       let d = Infinity; for (const { col } of z.cols) { const c = col.projectPoint(p, true); if (c) d = Math.min(d, c.isInside ? 0 : p.distanceTo(_v.copy(c.point as THREE.Vector3))); } if (d >= o.radius) continue;
@@ -526,7 +531,7 @@ export class World implements LevelBuilder {
     if (this.timers.length) { const due = this.timers.filter((t) => t.t <= this.time); if (due.length) { this.timers = this.timers.filter((t) => t.t > this.time); for (const t of due) t.fn(); } }
     for (const f of this.ticks) f(dt, this.time);
     for (const p of [...this.updaters]) if (p.alive) p.def.onUpdate!(p, dt, this);
-    for (const s of this.loose) { if (!s.update(dt)) this.loose.delete(s); this.trail(s); } for (const [b, h] of this.due.splice(0, 2)) this.fell(b, h);
+    this.tinder.update(dt); for (const s of this.loose) { if (!s.update(dt)) this.loose.delete(s); this.trail(s); } for (const [b, h] of this.due.splice(0, 2)) this.fell(b, h);
     this._mech?.update(dt); this._foe?.update(dt); this._spores?.update(dt); this._fuel?.update(dt); this._shrooms?.update(dt);
 
     const awake: PropImpl[] = [];
@@ -544,10 +549,10 @@ export class World implements LevelBuilder {
 
     for (const p of [...this.burningSet]) {
       p.fire?.move?.(p.center); p.spreadT -= dt;
-      if (p.spreadT <= 0) { p.spreadT = rand(0.5, 1.3); this.blaze(p.center, 0.5 + p.size.length() * 0.35, 0.9); if (!p.def.extra) /* a chair is no fuse */ for (const q of this.near(p.center, 1.2 + p.size.length() * 0.35)) if (q !== p && q.def.burns && !q.def.extra && !q.burning && Math.random() < 0.6) this.ignite(q, p.hops === undefined ? undefined : p.hops + 1); }
+      if (p.spreadT <= 0) { p.spreadT = rand(0.5, 1.3); this.blaze(p.center, 0.5 + p.size.length() * 0.35, 0.9); if (!p.def.extra) /* a chair is no fuse */ for (const q of this.near(p.center, 1.2 + p.size.length() * 0.35)) if (q !== p && q.def.burns && !q.def.extra && !q.burning && Math.random() < 0.6) this.ignite(q, p.hops === undefined ? undefined : p.hops + 1); if (!p.def.extra && (p.hops ?? 0) < HOPS) this.tinder.spread(p.center, 1.2 + p.size.length() * 0.35, 0.6); }
       p.hp -= p.def.hp * 0.17 * dt; if (p.hp <= 0) this.destroy(p, { source: 'fire' });
     }
-    const hot = this.burningSet.size || this._fuel?.lit; if (hot && !this.fireLoop) this.fireLoop = this.audio.loop('fire', { gain: 0.5 });
+    const hot = this.burningSet.size || this.tinder.lit || this._fuel?.lit; if (hot && !this.fireLoop) this.fireLoop = this.audio.loop('fire', { gain: 0.5 });
     if (!hot && this.fireLoop) { this.fireLoop.stop(); this.fireLoop = null; }
 
     for (const d of [...this.debrisList]) {
@@ -566,7 +571,7 @@ export class World implements LevelBuilder {
     for (const p of this.pools.values()) if (p.dirty) { p.dirty = false; for (const m of p.meshes) m.instanceMatrix.needsUpdate = true; }
   }
   dispose() {
-    this.fireLoop?.stop(); this._fuel?.clear(); this.ceasefire(); this._mech = null; this._foe = null; this._shrooms?.dispose(); this._spores = this._fuel = this._shrooms = null; for (const p of this.props.values()) p.fire?.stop(); for (const d of this.debrisList) d.fire?.stop();
+    this.fireLoop?.stop(); this._fuel?.clear(); this.tinder.clear(); this.ceasefire(); this._mech = null; this._foe = null; this._shrooms?.dispose(); this._spores = this._fuel = this._shrooms = null; for (const p of this.props.values()) p.fire?.stop(); for (const d of this.debrisList) d.fire?.stop();
     this.timers = []; this.due = []; this.loose.clear(); this.props.clear(); this.debrisList = []; for (const p of this.pools.values()) p.meshes.forEach((m) => m.dispose());
     for (const o of this.owned) 'stop' in o ? o.stop() : o.dispose(); for (const o of this.roots) freeTree(o);
     this.fx.ground = this.fx.foot = undefined; this.owned = []; this.roots = []; this.bared.length = 0; this.pools.clear(); this.ticks = []; this.updaters.clear(); this.haunted.clear(); this.burningSet.clear(); this.surf.clear(); this.scene.clear(); this.phys.free();

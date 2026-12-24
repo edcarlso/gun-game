@@ -547,7 +547,7 @@ export interface LevelBuilder extends WorldApi {
   /** Indestructible scenery with colliders in world space. */
   statics(o: THREE.Object3D, colliders: ColliderSpec[], material?: MaterialKind): void;
   /** A sign of the scenery's own: a thin box where its face is. Nobody walks into it, every bullet gets a note out of it, and after twenty or thirty of the smallest it comes down (props/sheet.ts). `dull`: it is made of that, does not ring, and lasts a quarter as long. */
-  chime(c: Extract<ColliderSpec, { k: 'box' }>, dull?: 'wood' | 'paper'): void;
+  chime(c: Extract<ColliderSpec, { k: 'box' }>, dull?: 'wood' | 'paper', /** Only letters, no board: does not burn. */ bare?: boolean): void;
   /** Scenery that breaks: `def` has no model, the level draws it. `specs` are its colliders in level space, for whoever goes by the floor plan. Frame.breaks does all this. */
   stand(def: PropDef, at: V3, ry: number, specs: readonly ColliderSpec[], /** Its signs, as given to `chime`. */ plates?: readonly ColliderSpec[]): Prop;
   /** Shorthand: solid box, base-centred at p. */
