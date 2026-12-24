@@ -101,6 +101,7 @@ export function burstFx(c: Ctx, p: { x: number; y: number; z: number }, kind: Bu
     case 'confetti': for (let i = 0; i < k; i++) { go(2, 8.5, 0.7); const h = col(pickHex(PARTY)), w = rand(0.07, 0.12), st = i % 8 === 0; solid('paper', st ? 0.26 : w, st ? 0.22 : 0.1, st ? 0.026 : w * rand(0.5, 1), h.r, h.g, h.b); } if (count > 12) s.emit(ST.glint, x, y, z, 0, 0, 0, 0.12, 0.5 * W, 1, 0.8, 1); break;
     case 'paper': for (let i = 0; i < k; i++) { go(1.5, 5.5, 0.7); const t = rand(0.85, 1), w = rand(0.1, 0.22); solid('paper', w, 0.14, w * 0.75, t, t * 0.98, t * 0.92); } break;
     case 'cash': for (let i = 0; i < k; i++) { go(2, 6.5, 0.9); solid('bill', 0.23, 0.2, 0.1, 1, 1, 1); } break;
+    case 'cane': for (let i = 0; i < k; i++) { go(0.6, 2.4, 1.1); solid('stick', rand(0.09, 0.17), 0.09, 0.09, 1, 1, 1); go(0.8, 3, 1.2); sprite(ST.chips, 0.35, 0.8, 0.008, 0.016, 1, 0.86, 0.84); } break;
     case 'candy': for (let i = 0; i < k; i++) { go(2, 6, 0.9); const h = col(pickHex(SWEET)), q = rand(0.12, 0.18); solid('sweet', q, q, q, h.r, h.g, h.b); } break;
     case 'gumballs': for (let i = 0; i < k; i++) { go(1.6, 5, 0.7); const h = col(pickHex(SWEET)), q = rand(0.06, 0.09); solid('ball', q, q, q, h.r, h.g, h.b); } break;
     case 'feathers': for (let i = 0; i < k; i++) { go(1.5, 5.5, 0.5); const q = rand(0.16, 0.3), t = rand(0.86, 1); solid('feather', q, q, q, t, t, t); } if (count > 5) spray(s, ST.dust, c.n(5), x, y, z, 0.4, 1.6, 0.6, 1.1, 0.12, 0.22, 1, 0.99, 0.96, 0.2); break;

@@ -260,7 +260,7 @@ export class World implements LevelBuilder {
     const variant = o.variant ?? Math.floor(Math.random() * (def.variants ?? 1)), m = model(def, variant), s = o.scale ?? 1;
     const p = new PropImpl(def.extra ? EXTRA + this.uids++ : this.uid++, def, variant, def.hp); p.scale = s; if (o.state) Object.assign(p.state, o.state);
     if (Array.isArray(at)) p.pos.set(at[0]!, at[1]!, at[2]!); else p.pos.copy(at as THREE.Vector3);
-    p.size.copy(m.size).multiplyScalar(s); p.localCenter.copy(m.center).multiplyScalar(s); p.quat.setFromAxisAngle(_v.set(0, 1, 0), o.ry ?? 0);
+    p.size.copy(m.size).multiplyScalar(s); p.localCenter.copy(m.center).multiplyScalar(s); p.quat.setFromAxisAngle(_v.set(0, 1, 0), o.ry ?? 0); if (o.rz) p.quat.multiply(new THREE.Quaternion().setFromAxisAngle(_v.set(0, 0, 1), o.rz));
     const top = (m.center.y + m.size.y / 2) * s, anchor = p.pos.clone();
     if (def.hang !== undefined) p.pos.y -= top + def.hang;
     if (def.bot) p.bot = new Bot(def.bot);

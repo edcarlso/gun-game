@@ -1,6 +1,15 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.19', title: 'NO SMOKING SIGN', items: [
+    ['Wooden and paper signs', 'Burn. The flamethrower starts it, and so does a puddle, a tracer or something burning next door. Black from the bottom up, then down it comes.'],
+    ['Metal and neon', 'Do not burn. Those you still have to argue with.'],
+  ] },
+  { v: '2.18', title: 'FEWER INTERRUPTIONS', items: [
+    ['Players', 'Up to three of you now stand on the front page. Tap one, and it is their turn. A fourth and up are behind MORE.'],
+    ['No more adverts', 'Nothing tells you what you can afford while you are busy. It is on the results, where the shopping is.'],
+    ['Candy canes', 'Twice as tall, and some of them crossed. They snap into lengths of candy cane, which is what they are made of.'],
+  ] },
   { v: '2.17', title: 'SIGNS OF TROUBLE', items: [
     ['Metal signs', 'They still play. Now they also bend, hang by one bolt and come down. Twenty to thirty rounds from the .22. A lot fewer from something rude.'],
     ['Grenades', 'Go off on a sign, instead of bouncing off it.'],

@@ -93,11 +93,16 @@ const LIGHTS: PropDef = {
 };
 
 // ───────────────────────── canes ─────────────────────────
+/** As tall as he is. Shaft, bend, and half as thick as his arm. */ const CH = 1.48, CB = 0.25, CR = 0.046;
+const caneLine = () => { const pts: THREE.Vector3[] = []; for (let i = 0; i <= 8; i++) pts.push(V(0, (i / 8) * CH, 0)); for (let i = 1; i <= 12; i++) { const a = Math.PI - (i / 12) * Math.PI * 1.08; pts.push(V(CB + Math.cos(a) * CB, CH + Math.sin(a) * CB, 0)); } return new THREE.CatmullRomCurve3(pts); };
+/** Where it comes apart. */ let bites: THREE.Vector3[] | null = null;
 const CANE: PropDef = {
-  id: 'xmas_cane', name: 'Candy Cane', value: 3, hp: 4, material: 'candy', mass: 3, fixed: true, variants: 1, instanced: true, counts: false, festive: true, sound: 'break_candy', shatter: { colors: [0xd01420, 0xf6f3ec], count: 12 },
-  model() { const pts: THREE.Vector3[] = []; for (let i = 0; i <= 8; i++) pts.push(V(0, (i / 8) * 0.74, 0)); for (let i = 1; i <= 12; i++) { const a = Math.PI - (i / 12) * Math.PI * 1.08; pts.push(V(0.13 + Math.cos(a) * 0.13, 0.74 + Math.sin(a) * 0.13, 0)); } const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 30, 0.034, 6).toNonIndexed(), k = kit(), P = g.attributes.position!, N = g.attributes.normal!, U = g.attributes.uv!, parts: [number[], number[]][] = [[[], []], [[], []]];
-    for (let i = 0; i < P.count; i += 3) { const u = (U.getX(i) + U.getX(i + 1) + U.getX(i + 2)) / 3, v = (U.getY(i) + U.getY(i + 1) + U.getY(i + 2)) / 3, b = parts[Math.floor(u * 15 + v) % 2]!; for (let q = i; q < i + 3; q++) { b[0].push(P.getX(q), P.getY(q), P.getZ(q)); b[1].push(N.getX(q), N.getY(q), N.getZ(q)); } }
+  id: 'xmas_cane', name: 'Candy Cane', value: 3, hp: 4, material: 'candy', mass: 3, fixed: true, variants: 1, instanced: true, counts: false, festive: true, sound: 'break_candy', shatter: false,
+  model() { const g = new THREE.TubeGeometry(caneLine(), 44, CR, 8).toNonIndexed(), k = kit(), P = g.attributes.position!, N = g.attributes.normal!, U = g.attributes.uv!, parts: [number[], number[]][] = [[[], []], [[], []]];
+    for (let i = 0; i < P.count; i += 3) { const u = (U.getX(i) + U.getX(i + 1) + U.getX(i + 2)) / 3, v = (U.getY(i) + U.getY(i + 1) + U.getY(i + 2)) / 3, b = parts[Math.floor(u * 22 + v) % 2]!; for (let q = i; q < i + 3; q++) { b[0].push(P.getX(q), P.getY(q), P.getZ(q)); b[1].push(N.getX(q), N.getY(q), N.getZ(q)); } }
     parts.forEach(([p, n], i) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); k.geo(['ceramic', i ? '#d01420' : '#f6f3ec'], q); }); return fuseModel(k.build()); },
-  colliders: [{ k: 'cyl', r: 0.05, h: 0.76, p: [0, 0.38, 0] }, { k: 'box', half: [0.16, 0.08, 0.04], p: [0.13, 0.82, 0] }],
+  colliders: [{ k: 'cyl', r: 0.065, h: CH, p: [0, CH / 2, 0] }, { k: 'box', half: [0.3, 0.14, 0.055], p: [0.25, CH + 0.14, 0] }],
+  /** It snaps into lengths of itself, each where it was, and none of them any thicker than it was. */
+  onDestroy(p, h, w) { bites ??= caneLine().getSpacedPoints(13); for (const b of bites) w.fx.burst(world(p, b.x, b.y, b.z), 'cane', 1, h.source === 'blast' ? 5 : 1.2, V(h.dir.x, h.dir.y + 0.5, h.dir.z)); },
 };
 export const DECOR_DEFS: PropDef[] = [WREATH, SLEIGH, LIGHTS, CANE];
