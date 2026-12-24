@@ -8,6 +8,7 @@ import { btn, h, isCoarse, money, page, type Nav, type Screen } from './dom';
 import { medalList, medalsAt } from './medals';
 import { DAMP } from './outbreak';
 import { gunImg } from './thumbs';
+import { whoChip } from './who';
 
 /** Start a place. The first time act two or three comes up, the news goes first. */
 export function launch(game: GameApi, nav: Nav, id: LevelId, act: Act = 1) {
@@ -41,15 +42,15 @@ export function toggleFullscreen() {
 const isIphone = () => /iPhone|iPod/.test(navigator.userAgent) && !(navigator as unknown as { standalone?: boolean }).standalone;
 
 export function homeScreen(game: GameApi, nav: Nav): Screen {
-  const mark = h('div', 'home-logo'); mark.innerHTML = logo(); const rank = h('b', 'cr-rank'), cash = h('b', 'cr-cash'), up = () => nextUp(game.save), where = h('small', 'play-w');
+  const mark = h('div', 'home-logo'); mark.innerHTML = logo(); const chip = whoChip(game, nav), up = () => nextUp(game.save), where = h('small', 'play-w');
   const play = btn('PLAY', 'primary play-b', () => { const n = up(); if (n) launch(game, nav, n.id, n.act); else nav.go('levels'); }, { icon: 'play', auto: true, sub: ' ' }); play.querySelector('small')!.replaceWith(where);
   const gunSlot = h('span', 'guns-pic'), guns = btn('GUN SHOP', 'slab guns-b', () => nav.go('guns')); guns.append(gunSlot); const gunName = h('small'); guns.querySelector('.btn-l')!.append(gunName);
   const foot = h('div', 'home-foot', btn('LEVELS', 'slab', () => nav.go('levels'), { icon: 'map' }), btn('GUNSMITH', 'slab', () => game.openGunsmith(), { icon: 'wrench' }), btn('SETTINGS', 'slab', () => nav.go('settings'), { icon: 'gear' }), btn('HOW TO PLAY', 'slab', () => nav.go('how'), { icon: 'help' }));
   const full = canFullscreen() && btn('', 'ghost fs', toggleFullscreen, { icon: 'full', aria: 'Toggle fullscreen' });
   const tip = isIphone() && h('p', 'ios-tip', icon('share'), h('span', '', 'For full screen: Share, then Add to Home Screen.'));
-  const el = h('section', 'screen home', h('div', 'home-a', mark, h('p', 'tag', 'Little guns. Big guns. Guns bolted to other guns.'), h('div', 'career cr-top', rank, cash)), h('div', 'home-b', play, guns, foot, tip), full);
+  const el = h('section', 'screen home', h('div', 'home-a', mark, h('p', 'tag', 'Little guns. Big guns. Guns bolted to other guns.'), chip.el), h('div', 'home-b', play, guns, foot, tip), full);
   return { el, show() {
-    rank.textContent = game.rank().name; cash.textContent = money(game.save.cash); const n = up(); where.textContent = n ? `${n.act > 1 ? `Act ${n.act === 2 ? 'two' : 'three'}: ` : ''}${game.displayName(n.id)}` : 'Pick a place. Any place'; const b = game.save.builds.find((x) => x.id === game.save.equipped) ?? game.save.builds[0]!; gunName.textContent = b.name; gunSlot.replaceChildren(gunImg(b));
+    chip.sync(); const n = up(); where.textContent = n ? `${n.act > 1 ? `Act ${n.act === 2 ? 'two' : 'three'}: ` : ''}${game.displayName(n.id)}` : 'Pick a place. Any place'; const b = game.save.builds.find((x) => x.id === game.save.equipped) ?? game.save.builds[0]!; gunName.textContent = b.name; gunSlot.replaceChildren(gunImg(b));
   } };
 }
 

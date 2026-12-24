@@ -1,3 +1,4 @@
+import { playerOf } from '../core/profiles';
 import type { GameApi, Quality, Settings } from '../core/types';
 import { attrs, btn, h, isCoarse, page, seg, type Nav, type Screen } from './dom';
 import { canFullscreen, toggleFullscreen } from './menu';
@@ -20,12 +21,12 @@ export function settingsScreen(game: GameApi, nav: Nav, onLayout: () => void, ne
   const q = seg<Quality | 'auto'>('Graphics quality', [['auto', 'AUTO'], ['low', 'LOW'], ['medium', 'MED'], ['high', 'HIGH']], () => s().quality, (v) => { s().quality = v; game.applySettings(); }); syncs.push(q.sync);
   const ask = btn('RESET PROGRESS', 'slab danger', () => { box.classList.add('sure'); no.focus(); }, { icon: 'bin' }), no = btn('KEEP IT', 'slab', () => { box.classList.remove('sure'); ask.focus(); }, { sfx: 'ui_back' });
   const yes = btn('BURN IT ALL', 'danger-hot', () => { game.resetSave(); game.applySettings(); box.classList.remove('sure'); done.textContent = 'Gone. Here is a 9mm. Good luck.'; for (const f of syncs) f(); onLayout(); }, { sfx: 'break_glass' }), done = h('span', 'rs-done');
-  const box = h('div', 'reset', h('div', 'rs-ask', ask, done), h('div', 'rs-sure', h('p', '', 'Every gun, every star, every dollar. You keep the memories.'), h('div', 'rs-b', no, yes)));
+  const whose = h('p'), box = h('div', 'reset', h('div', 'rs-ask', ask, done), h('div', 'rs-sure', whose, h('div', 'rs-b', no, yes)));
   const touch = [toggle('aimAssist', 'Aim assist', 'Thumbs are not triggers.'), toggle('autoFire', 'Auto-fire', 'Shoots when you look at things.'), toggle('leftHanded', 'Left-handed layout', 'Fire on the left, walk on the right.')];
   const col = (t: string, ...k: Node[]) => h('div', 'set-c', h('h3', '', t), ...k);
   const loud = col('NOISE', slider('master', 'Volume', '', 0, 1, pct), slider('music', 'Music', '', 0, 1, pct), row('Test sound', isCoarse() ? 'Silence? Turn up the volume buttons.' : '', btn('BANG', 'slab', () => game.audio.gun('shotgun')))), look = col('AIMING', slider('sens', 'Look sensitivity', '', 0.2, 3, (v) => `${v.toFixed(2)}x`), toggle('invertY', 'Brett mode', 'Reverses the Y axis. Drag up to look down.')), thumbs = col('TOUCH', ...touch);
   const gfx = col('PICTURE', row('Quality', 'Auto adapts.', q.el), slider('shake', 'Screen shake', '', 0, 1.5, pct), ...(canFullscreen() ? [row('Fullscreen', '', btn('TOGGLE', 'slab', toggleFullscreen, { icon: 'full' }))] : []));
   const odd = col('PAPERWORK', toggle('unlockAll', 'Unlock everything', 'We were never here.'), row("What's new", 'Every update, in writing.', btn('READ', 'slab', news)), box);
   const p = page('settings', 'SETTINGS', nav, h('div', 'set-g', loud, ...(isCoarse() ? [thumbs, look] : [look]), gfx, ...(isCoarse() ? [] : [thumbs]), odd));
-  return { el: p.el, show() { done.textContent = ''; box.classList.remove('sure'); for (const f of syncs) f(); p.scroll.scrollTop = 0; }, back() { if (!box.classList.contains('sure')) return false; box.classList.remove('sure'); return true; } };
+  return { el: p.el, show() { done.textContent = ''; whose.textContent = `Only what ${playerOf(game.who).name} has: every gun, every star, every dollar. You keep the memories.`; box.classList.remove('sure'); for (const f of syncs) f(); p.scroll.scrollTop = 0; }, back() { if (!box.classList.contains('sure')) return false; box.classList.remove('sure'); return true; } };
 }

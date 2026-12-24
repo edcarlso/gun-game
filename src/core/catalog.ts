@@ -162,3 +162,4 @@ export const RANKS: [number, string][] = [
   [0, 'Tin Can Enthusiast'], [9600, 'Bottle Bully'], [45800, 'Bull In A China Shop'], [133300, 'Noise Complaint'], [259300, 'Licensed Menace'],
   [431300, 'Demolition Dad'], [607300, 'Warranty Voider'], [959300, 'Act Of God'], [1449300, 'BRRRRRT'], [1629300, 'THE GUN GAME'],
 ];
+export const rankAt = (career: number) => { let i = 0; RANKS.forEach((r, k) => { if (career >= r[0]) i = k; }); return i; };

@@ -645,6 +645,8 @@ export interface Results { level: LevelId; act?: Act; mode: GameMode; /** Set wh
 
 /** What UI modules can ask the game to do. */
 export interface GameApi {
+  /** Id of the player in this tab: core/profiles.ts. */ readonly who: string;
+  /** Hand the game to somebody else: everything in `save`, the place behind the menu, sound and picture. Only from the menu; false if it could not be done. */ become(id: string): boolean;
   readonly state: GameState; readonly save: SaveData; readonly input: InputState; readonly audio: AudioApi;
   readonly levels: readonly LevelDef[];
   /** Act two = with robots, act three = with fungus. Mars knows its own act. 'rampage' where there are waves means 'invasion'. */
@@ -679,6 +681,7 @@ export interface UiApi {
   announce(title: string, sub?: string, kind?: 'combo' | 'style' | 'warn' | 'star' | 'end' /* warn, and nothing that was queued follows it */): void;
   news(n: News): void;                                  // toast during play
   rack(): void;                                         // open the gun picker
+  players(ask: boolean): void;                          // another tab changed who there is, or `ask`: the one who was playing here is gone
 }
 export interface GunsmithApi {
   readonly scene: THREE.Scene; readonly camera: THREE.PerspectiveCamera;

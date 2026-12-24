@@ -1,6 +1,10 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.11', title: 'WHO IS SHOOTING?', items: [
+    ['Players', 'Up to eight on one browser, each with their own guns, money, medals and settings. Tap your name on the front page.'],
+    ['Your progress', 'Exactly where you left it. You are the first player, and you have been given a name. Sorry. You can change it.'],
+  ] },
   { v: '2.10', title: 'DO NOT STAND THERE', items: [
     ['Later on', 'If you have got far enough for something to shoot back: it has been thinking. It goes round. It waits for your reload.'],
     ['Standing still', 'No longer a plan. If something tells you to move, move.'],
