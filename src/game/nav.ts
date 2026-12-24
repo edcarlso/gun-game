@@ -46,6 +46,12 @@ export class Nav {
     const [x, , z] = c.p ?? [0, 0, 0], r = (c.k === 'box' ? Math.hypot(c.half[0], c.half[2]) : c.r) + WIDE + S, box = [Math.max(0, Math.floor((x - r - this.x0) / S)), Math.min(this.nx - 1, Math.floor((x + r - this.x0) / S)), Math.max(0, Math.floor((z - r - this.z0) / S)), Math.min(this.nz - 1, Math.floor((z + r - this.z0) / S))] as const;
     for (let j = box[2]; j <= box[3]; j++) for (let i = box[0]; i <= box[1]; i++) { const k = j * this.nx + i; this.floor[k] = this.low; this.solid[k] = 0; this.slopes.delete(k); } this.survey(statics, box); this.dirty = true;
   }
+  /** A whole piece of the map is not what it was: everything inside `b` again, and what stands there with it. Well clear of the edges. */
+  redo(b: THREE.Box3, statics: readonly ColliderSpec[]) {
+    const at = (v: number, o: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor((v - o) / S))), box = [at(b.min.x, this.x0, this.nx), at(b.max.x, this.x0, this.nx), at(b.min.z, this.z0, this.nz), at(b.max.z, this.z0, this.nz)] as const, only = new Set<number>(), near: PropImpl[] = [];
+    for (let j = box[2]; j <= box[3]; j++) for (let i = box[0]; i <= box[1]; i++) { const k = j * this.nx + i; only.add(k); this.floor[k] = this.low; this.solid[k] = 0; this.slopes.delete(k); }
+    for (const [p, m] of [...this.marks]) if (m.cells.some((i) => only.has(i))) { this.drop(p); near.push(p); } this.survey(statics, box); for (const p of near) this.add(p); this.dirty = true;
+  }
   // ── shapes to cells ──
   /** Calls back for every cell whose centre is within `pad` of the shape seen from above, with the shape's height span there and the distance. */
   private raster(c: ColliderSpec, at: THREE.Vector3, turn: THREE.Quaternion, s: number, pad: number, f: (i: number, y0: number, y1: number, d: number) => void, /** Only these cells. */ box: readonly [number, number, number, number] = [0, this.nx - 1, 0, this.nz - 1]) {

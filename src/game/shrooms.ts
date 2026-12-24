@@ -61,7 +61,10 @@ export class Shrooms {
     }
   }
   /** Somebody else is taking them away: not there any more, as far as bullets and feet are concerned. */
-  drop(list: readonly Shroom[]) { for (const s of list) { s.on = false; if (s.stem) this.w.raze(s.stem); s.stem = undefined; } }
+  drop(list: readonly Shroom[]) { for (const s of list) { s.on = false; if (s.stem) this.w.uproot(s.stem); s.stem = undefined; } }
+
+  /** What they grew on is coming down, and takes them along as they are: drawn by somebody else from here on, and in the book already. */
+  bury(over: (x: number, z: number) => boolean, by: Prune) { for (const s of this.all) if (s.on && !s.follow && s.hi > 0.4 && over(s.x, s.z)) this.gone(s, by); }
 
   // ── what finds them ──
   /** Everything along the way of a bullet, `len` metres of it. True if there was anything. */
@@ -99,7 +102,7 @@ export class Shrooms {
     if (this.juice.take(0.4)) { fx.burst(at, 'goo', 6, 0.7); fx.burst(at, 'spores', 5, 0.6); } if (this.noise.take(0.5)) audio.play('hit_fungus', { pos: at, gain: 0.55, pitch: rand(0.8, 1) });
   }
   private light(s: Shroom) { if (this.lit.length < LIT && !this.lit.includes(s)) this.lit.push(s); }
-  private gone(s: Shroom, by: Prune) { s.on = false; if (s.stem) { this.w.raze(s.stem); s.stem = undefined; } if (!by.foe) this.ruined(by.build); }
+  private gone(s: Shroom, by: Prune) { s.on = false; if (s.stem) { this.w.uproot(s.stem); s.stem = undefined; } if (!by.foe) this.ruined(by.build); }
   private vanish(s: Shroom) { for (const { m, from, n } of s.parts) { const a = m.geometry.attributes.position as THREE.BufferAttribute; (a.array as Float32Array).fill(0, from * 3, (from + n) * 3); a.addUpdateRange(from * 3, n * 3); a.needsUpdate = true; } for (const o of s.loose) o.visible = false; s.hide?.(); }
   private middle(s: Shroom, out: THREE.Vector3) { if (s.follow) s.follow(out); else out.set(s.x, s.lo + (s.hi - s.lo) * (s.root > s.lo ? 0.25 : 0.7), s.z); return out; }
   private pop(s: Shroom, dir: THREE.Vector3, by: Prune) {

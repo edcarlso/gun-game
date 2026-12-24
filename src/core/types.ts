@@ -242,6 +242,9 @@ export interface FxApi {
   laser(slot: number, from: THREE.Vector3, to: THREE.Vector3, color: number, on: boolean): void;
   /** Scene light flash (pooled). */
   light(p: THREE.Vector3, color: number, intensity: number, distance: number, life: number): void;
+  /** Height of what is solid under a point, null when there is nothing or the point is inside something. The world that is on puts it there. */ ground?: (x: number, y: number, z: number) => number | null;
+  /** Where a mushroom cloud from there had better stand, if not under it: in the middle of the house that is about to go, not in front of it. */ foot?: (x: number, y: number, z: number) => { x: number; z: number } | null;
+  /** Marks on something that is not there any more. */ wipe(p: THREE.Vector3, r: number): void;
   update(dt: number, camera: THREE.Camera): void;
   setQuality(q: Quality): void;
   clear(): void;
@@ -254,7 +257,7 @@ export type SfxName =
   | 'break_metal' | 'break_glass' | 'break_ceramic' | 'break_wood' | 'break_concrete' | 'break_paper' | 'break_plastic' | 'break_rubber' | 'break_candy' | 'break_fruit' | 'break_dirt' | 'break_fabric' | 'break_electronics' | 'break_cake' | 'break_gold' | 'break_water' | 'break_fungus'
   | 'ding' | 'bell' | 'ricochet' | 'pop' | 'splash' | 'zap' | 'piano_crash' | 'car_alarm' | 'jackpot' | 'glass_rain' | 'squeak' | 'party_horn' | 'arcade_death' | 'quack' | 'airhorn' | 'clank' | 'thud' | 'firework_whistle' | 'firework_crackle' | 'fuse' | 'hiss'
   // the places in between
-  | 'gong_tin' /* a large thin sheet of metal comes off something */ | 'drum_far' /* one big drum, a long way off */ | 'wood_creak' /* timber about to have an opinion */
+  | 'gong_tin' /* a large thin sheet of metal comes off something */ | 'drum_far' /* one big drum, a long way off */ | 'wood_creak' /* timber about to have an opinion */ | 'groan' /* a house, the same */ | 'collapse' /* a house, afterwards */
   // steel targets, in tune: pitch 1 is STEEL_ROOT in core/tunes.ts
   | 'steel_lo' | 'steel_hi'
   // explosions
