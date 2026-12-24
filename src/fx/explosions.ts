@@ -119,6 +119,14 @@ const spore: Boom = (c, p, R) => {
   if (p.y < R * 0.6) { s.emit(ST.ringFlat, x, 0.05, z, 0, 0, 0, 0.4, R, 1, 0.75, 0.25); for (let i = 0; i < 3; i++) c.de.add(x + rand(-F, F) * 0.8, 0, z + rand(-F, F) * 0.8, 0, 1, 0, F * rand(0.18, 0.4), rand(4, 7), SPR.splat + (i & 1), 0.42, 0.3, 0.1, true, true, 0.6); }
   c.light(x, y + 0.4, z, 1, 0.75, 0.25, 26, R * 2.6, 0.3);
 };
+/** A snowman, all at once. No flash and no fire: one soft white ball that comes out quickly, thinks about it and settles. */
+const powder: Boom = (c, p, R) => {
+  const s = c.sp, F = R * 0.5, { x, z } = p, y = Math.max(p.y, 0.3), fl = c.floor(x, y, z);
+  spray(s, ST.powder, c.n(20), x, y, z, F * 1.6, F * 5, 0.9, 1.7, F * 0.36, F * 0.6, 1.05, 1.08, 1.14, 0.35, F * 0.3); spray(s, ST.powder, c.n(8), x, y + F * 0.4, z, F * 0.3, F * 1.4, 1.3, 2.2, F * 0.5, F * 0.75, 0.98, 1.02, 1.1, 0.6, F * 0.3);
+  if (p.y - fl < R * 1.2) { for (let i = 0, k = c.n(12); i < k; i++) { const a = (i / k) * TAU + rand(0.3), v = R * rand(1.8, 3); s.emit(ST.powder, x + Math.cos(a) * F * 0.3, fl + 0.12, z + Math.sin(a) * F * 0.3, Math.cos(a) * v, rand(0.1, 0.5), Math.sin(a) * v, rand(0.8, 1.5), F * rand(0.24, 0.4), 1, 1.04, 1.12); } if (fl === 0) for (let i = 0; i < 5; i++) c.de.add(x + rand(-F, F) * 0.8, 0, z + rand(-F, F) * 0.8, 0, 1, 0, F * rand(0.35, 0.8), rand(9, 14), SPR.splat + (i & 1), 0.86, 0.91, 1, true, true, 0.9); }
+  for (let i = 0, k = c.n(26); i < k; i++) { const d = dir(0.7), v = Math.sqrt(R) * rand(1.5, 4.5), q = rand(0.05, 0.16); c.so.emit('chunk', x + d.x * F * 0.4, y + d.y * F * 0.5, z + d.z * F * 0.4, d.x * v, d.y * v + 1, d.z * v, q, q * 0.8, q, 1.1, 1.15, 1.25, fl); }
+  spray(s, ST.flake, c.n(46), x, y, z, 1, F * 6, 1.2, 2.8, 0.014, 0.03, 1.2, 1.25, 1.35, 0.6, F * 0.3);
+};
 const water: Boom = (c, p, R) => {
   const s = c.sp, F = R * 0.5, { x, z } = p, y = Math.max(p.y, 0.15);
   for (let i = 0; i < 3; i++) s.emit(ST.splash, x, y + F * 0.25, z, 0, F * 0.8, 0, rand(0.2, 0.32), F * (0.6 + i * 0.18), 0.6, 0.88, 1.1, i * 0.04);
@@ -150,4 +158,4 @@ const firework: Boom = (c, p, R) => {
 };
 const nuke: Boom = (c, p, R) => c.nukes.detonate(c, p, R);
 
-export const BOOM_FX: Record<ExplosionStyle, Boom> = { fuel, propane, he, small, electric, confetti, candy, toxic, water, firework, nuke, rocket, spore };
+export const BOOM_FX: Record<ExplosionStyle, Boom> = { fuel, propane, he, small, electric, confetti, candy, toxic, water, firework, nuke, rocket, spore, powder };

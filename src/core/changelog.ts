@@ -1,6 +1,15 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.13', title: 'SOMEBODY IS WINNING', items: [
+    ['The players', 'Now in order, by money ever earned. Favourite gun, where they are, and how much they have ruined.'],
+    ['First place', 'Comes with a hat.'],
+  ] },
+  { v: '2.12', title: 'SEASON\'S BEATINGS', items: [
+    ['Holiday stuff', 'Trees, lots of balls, snowmen, wreaths and sleighs, in every place. All of it breaks. The trees burn.'],
+    ['Presents', 'Do not shake them. Shoot them.'],
+    ['Not feeling it?', 'Settings, Holiday stuff, off. It pays, but it never counts toward your stars.'],
+  ] },
   { v: '2.11', title: 'WHO IS SHOOTING?', items: [
     ['Players', 'Up to eight on one browser, each with their own guns, money, medals and settings. Tap your name on the front page.'],
     ['Your progress', 'Exactly where you left it. You are the first player, and you have been given a name. Sorry. You can change it.'],

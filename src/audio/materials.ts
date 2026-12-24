@@ -3,7 +3,7 @@ import type { MaterialKind } from '../core/types';
 import { type Buf, type Job, type Kit, type Mode, R, type Recipes } from './dsp';
 import { clack, thump, tick } from './mech';
 
-/** All but the one that lives in fungus.ts. */ type Kind = Exclude<MaterialKind, 'fungus'>;
+/** All but the ones that live in fungus.ts and festive.ts. */ type Kind = Exclude<MaterialKind, 'fungus' | 'fir'>;
 export type MaterialSfx = `hit_${Kind}` | `break_${Kind}`;
 
 const PLATE = [1, 1.47, 2.09, 2.56, 3.42, 4.21, 5.4, 6.83];

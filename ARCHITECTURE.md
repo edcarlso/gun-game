@@ -46,6 +46,7 @@ The player starts with a plain 9mm in a backyard, then gets a .22 hunting rifle,
 | `src/props/{city,mars}.ts`, `src/levels/invasion.ts` | `INVASIONS` | Props of the two new places; who turns up where in act two |
 | `src/props/fungus/` | `FUNGUS`, `kit.ts` helpers | The seven kinds of act three |
 | `src/levels/outbreak.ts`, `outbreak-kit.ts` | `OUTBREAKS`, `Growth` | Who grows where in act three; mushrooms, shelves, threads and motes to dress a place with |
+| `src/props/festive.ts`, `src/props/festive/`, `src/levels/festive.ts` | `FESTIVE`, `festoon`, `Festoon` | Holiday stuff, and how a place gets it |
 | `src/levels/index.ts` | `LEVELS` | Levels |
 | `src/ui/index.ts` | `createUi(root, game)` | Menus, HUD, touch controls |
 | `src/gunsmith/index.ts` | `createGunsmith(root, game)` | Gun customiser |
@@ -93,6 +94,16 @@ What keeps an expensive gun from playing the game by itself. Cheap guns must nev
 - **Style pay.** In a fight plain kills stop feeding the combo at 14 (x3); soft spots and mid-air kills (`World.airborne`, asked before the shot shoves it) go on to x5. SKEET, UNTOUCHED and the aim bonus come on top. The aim bonus and medals are cash, never score.
 - **Accuracy** is counted in beats of a quarter second, so a minigun and a bolt action can be compared. In a wave only what fights back counts as a hit, between waves nobody counts. Always game time, or slow motion changes the number.
 - **Weight.** Nothing up to 8 kg, then slower walking, aiming and swapping and more climb. Pace never goes under 0.83: that is what it takes to walk out of the last boss's rings. Damage, spread and turning stay out of it.
+
+## Holiday stuff
+
+`settings.festive`, on unless switched off, read when a place is loaded. `festoon` runs after a place has built itself, with its own random stream, so nothing else moves. Its props are `festive: true, counts: false`: plain money through `treat` in `game.ts`, and never percentage, combo, accuracy or medals. Trees, balls and lamps are drawn by one `Grove` per level (`festive/grove.ts`): a ball that breaks is one matrix set to nothing, and burning is one number per tree that the needle shader turns into a front climbing from below. A tree's fire goes one step further and stops. `__gg.dress(f => ...)` tries things out anywhere; `tests/festive.mjs` does.
+- What each place gets is a row in `DRESS` (`levels/festive.ts`), in metres, floor heights by hand. A new place needs one: at least fifty balls, and a tree in sight from the start. `f.calm` is act one without a fight, where there is room for more; in acts two and three nothing within a metre of an arrival, and nothing in front of a notice. `tests/festive.mjs` goes through all of it.
+- `wreath` and `lights` find out what they hang on with rays on the first tick, scenery before props (`hold`). If it is a prop and it goes, they come down, for nobody's money. A wreath on a slanting wall takes `lean`. `kinds` are the papers a place uses, one draw call each.
+- Keep trees and presents clear of fuel and fireworks: a tree sets fire to what is within 2 m, a big one 3.5 m, a present reaches 1.5 m.
+- A ball pays `TreeSpec.pay` once, whoever breaks it; `foe` on what a robot starts is handed on to balls, fire and presents, and pays nothing. Lead lights a tree only when three quarters of its glass is gone; tracers, blasts and flames light it at once. Festive fires share the twelve of `LIT` with all others: that limit is for phones.
+- `PropDef.aim` gives touch help a point on the prop (the nearest whole ball, a lit bulb), or says there is none.
+- Cheap on purpose: a ball is ten triangles that turn to the camera, a snowman one mesh until he gets warm and then nine (`whole`, `parts`). Aim for a tenth more triangles than the bare place and fifteen more draw calls.
 
 ## Steel that plays
 Every hit on a steel target, or on anything that looks like a metal sign, is the next note of a tune (`core/tunes.ts`; the rules are `play` in `props/steel.ts`, the same for all). Never name one on screen, and no counting either.
