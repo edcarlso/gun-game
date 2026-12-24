@@ -15,7 +15,7 @@ const BY_SIZE: Record<BuiltGun['size'], { one: StanceId[]; two: StanceId[] }> = 
   heavy: { one: ['commando', 'classic', 'one_hand_long', 'overhead'], two: ['akimbo'] },
   shoulder: { one: ['shoulder', 'commando', 'overhead', 'one_hand_long'], two: ['akimbo'] },
 };
-export const stancesFor = (g: BuiltGun, akimbo: boolean): StanceId[] => [...BY_SIZE[g.size].one, ...(akimbo ? BY_SIZE[g.size].two : [])];
+export const stancesFor = (g: Pick<BuiltGun, 'size'>, akimbo: boolean): StanceId[] => [...BY_SIZE[g.size].one, ...(akimbo ? BY_SIZE[g.size].two : [])];
 
 /** Recoil personality: pitch snap, shove back, roll twist, and whole-body rattle. */
 export interface Flavour { pitch: number; back: number; roll: number; rattle: number; wobble: number }

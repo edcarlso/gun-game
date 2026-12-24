@@ -8,6 +8,7 @@
 import type * as THREE from 'three';
 import type { Act, BotId, LevelId, News, PartId, PropId, WeaponId } from './catalog';
 import type { Need } from './shop';
+import type { ShowOff } from './showoff';
 import type { Sculpt, Surf } from './sculpt';
 
 export type V3 = readonly [number, number, number];
@@ -31,14 +32,14 @@ export type FinishId =
 /** One entry in the player's armoury. */
 export interface GunBuild { id: string; name: string; tree: GunNode; finish: FinishId; stance: StanceId | 'auto'; custom?: boolean }
 
-export type ProjectileKind = 'bullet' | 'rocket' | 'grenade' | 'flame' /* the flamethrower: liquid, flown by game/fuel.ts */ | 'tank' /* its empty one, thrown */ | 'firework' /* fireworks props only */ | 'nuke' /* Davy Crockett: slow arc, ends in a mushroom cloud */;
+export type ProjectileKind = 'bullet' | 'rocket' | 'grenade' | 'flame' /* the flamethrower: liquid, flown by game/fuel.ts */ | 'tank' /* its empty one, thrown */ | 'firework' /* fireworks props only */ | 'nuke' /* Davy Crockett: slow arc, ends in a mushroom cloud */ | 'nukelet' /* Davy Junior: a football that ends in one 1.5 m high */;
 export type ReloadType =
   | 'pistol_mag' | 'rifle_mag' | 'smg_mag' | 'bolt' | 'revolver' | 'shells' | 'break' | 'lever' | 'belt' | 'drum'
   | 'rocket' | 'grenade_cyl' | 'fuel';
 export type CasingKind = 'pistol' | 'rifle' | 'shell' | 'big' | 'none';
 export type GunSound =
   | 'pistol' | 'plink22' | 'magnum' | 'shotgun' | 'smg' | 'rifle' | 'ak' | 'sniper' | 'fifty' | 'lmg' | 'minigun' | 'rocket' | 'grenade'
-  | 'flame' | 'tommy' | 'hmg' | 'mk19' | 'recoilless' | 'davy' /* M29 Davy Crockett launch: huge hollow recoilless THOOM */ | 'gau8' /* silent per shot apart from a transient; the BRRRT is LoopName 'gau8' */;
+  | 'flame' | 'tommy' | 'hmg' | 'mk19' | 'recoilless' | 'davy' /* M29 Davy Crockett launch: huge hollow recoilless THOOM */ | 'davy_jr' /* the same drainpipe, shorter, and then the drum coming round */ | 'gau8' /* silent per shot apart from a transient; the BRRRT is LoopName 'gau8' */;
 
 export interface WeaponStats {
   damage: number;          // per pellet / direct hit. 9mm = 20, beer bottle hp = 1, barrel = 60, car = 400, tank = 2500
@@ -180,7 +181,7 @@ export interface ViewModelApi {
   equip(right: BuiltGun, left: BuiltGun | null, stance: StanceId): void;
   setStance(s: StanceId, left: BuiltGun | null): void;
   readonly stance: StanceId;
-  stancesFor(gun: BuiltGun, twoOwned: boolean): StanceId[];
+  stancesFor(gun: Pick<BuiltGun, 'size'>, twoOwned: boolean): StanceId[];
   stanceName(s: StanceId): string;
   /** Eased 0..1 aim amount and whether the vm should be hidden for a scope overlay. */
   readonly aim01: number;
@@ -205,7 +206,7 @@ export interface ViewModelApi {
 }
 
 // ───────────────────────── FX ─────────────────────────
-export type ExplosionStyle = 'fuel' | 'propane' | 'he' | 'electric' | 'confetti' | 'firework' | 'toxic' | 'water' | 'nuke' | 'small' | 'candy' | 'rocket' /* somebody else's, near you: all bang, and the smoke is gone before the next one */ | 'spore' /* a puffball going off: wet pop, dust ring, no fire */ | 'powder' /* a snowman: big, soft, white, and gone */;
+export type ExplosionStyle = 'fuel' | 'propane' | 'he' | 'electric' | 'confetti' | 'firework' | 'toxic' | 'water' | 'nuke' | 'nukelet' /* one you can look over the top of */ | 'small' | 'candy' | 'rocket' /* somebody else's, near you: all bang, and the smoke is gone before the next one */ | 'spore' /* a puffball going off: wet pop, dust ring, no fire */ | 'powder' /* a snowman: big, soft, white, and gone */;
 export type BurstKind =
   | 'sparks' | 'confetti' | 'candy' | 'feathers' | 'coins' | 'cash' | 'bubbles' | 'water' | 'foam' | 'popcorn' | 'gumballs' | 'juice' | 'paint'
   | 'cake' | 'paper' | 'dust' | 'steam' | 'embers' | 'toast' | 'soda' | 'spores' /* glowing dust that hangs about */ | 'goo' /* wet, violet and ochre */ | 'soil' /* clods coming up out of the ground */ | 'snow' /* powder and lumps */ | 'needles' /* off a fir */ | 'cane' /* lengths of candy cane, as thick as the cane */;
@@ -261,7 +262,7 @@ export type SfxName =
   // steel targets, in tune: pitch 1 is STEEL_ROOT in core/tunes.ts
   | 'steel_lo' | 'steel_hi'
   // explosions
-  | 'boom_small' | 'boom_big' | 'boom_huge' | 'boom_nuke'
+  | 'boom_small' | 'boom_big' | 'boom_huge' | 'boom_nuke' | 'boom_nukelet'
   // robots
   | 'laser' /* a robot's pistol */ | 'laser_big' /* boss gun or shotgun spread */ | 'bot_talk' /* bleepy "there he is" */ | 'bot_step' /* small metal foot */ | 'bot_stomp' /* huge metal foot */ | 'bot_hurt' /* servo yelp */ | 'bot_die' /* powering down */ | 'bot_swipe' /* claws through air */ | 'bot_beep' /* roller about to go */ | 'bot_arm' /* charging up, telegraph for anything big */ | 'rocket_warn' /* lock-on tone */ | 'pod_fall' | 'pod_land' | 'invasion_siren' | 'player_hurt' | 'heartbeat' | 'scrapped'
   // fungus
@@ -641,7 +642,7 @@ export interface HudState {
   score: number; combo: number; comboT: number;        // comboT 1..0 time left
   timeLeft: number | null;                              // seconds, null in free mode
   destruction: number;                                  // 0..1
-  cash: number; aim01: number; overlay: 'none' | 'scope' | 'telescope';
+  cash: number; /** Show-off pay: this share on top, 0 to 1. */ showOff: number; aim01: number; overlay: 'none' | 'scope' | 'telescope';
   spread: number;                                       // crosshair gap, px-ish 0..60; for a shotgun the radius of its pattern, in real px
   onTarget: boolean;
   fps: number;
@@ -657,7 +658,7 @@ export interface FightHud {
   /** A delivery on its way to where he is standing: what it is ('' for none), and 1 just ordered .. 0 here. */ drop: { what: string; t: number };
   /** Recent damage: where from, and 1 fresh .. 0 gone. Fixed length. */ hits: { a: number; t: number }[];
 }
-export interface Results { level: LevelId; act?: Act; mode: GameMode; /** Set when there were robots. */ fight?: { killed: number; waves: number; beaten: number; cleared: boolean; died: boolean }; score: number; pct: number; stars: number; best: boolean; destroyed: number; shots: number; topCombo: number; biggest: { name: string; value: number } | null; news: News[]; /** 0..1, when he fired enough to say. */ accuracy?: number; /** Money for it, already paid. */ aimBonus?: number; medals?: MedalLine[] }
+export interface Results { level: LevelId; act?: Act; mode: GameMode; /** Set when there were robots. */ fight?: { killed: number; waves: number; beaten: number; cleared: boolean; died: boolean }; score: number; pct: number; stars: number; best: boolean; destroyed: number; shots: number; topCombo: number; biggest: { name: string; value: number } | null; news: News[]; /** 0..1, when he fired enough to say. */ accuracy?: number; /** Money for it, already paid. */ aimBonus?: number; /** Paid on top of the score for showing off, and what share of it that came to. */ showOff?: { cash: number; extra: number }; medals?: MedalLine[] }
 
 /** What UI modules can ask the game to do. */
 export interface GameApi {
@@ -682,6 +683,7 @@ export interface GameApi {
   buy(need: Need): boolean;
   /** What a second copy of the gun in hand would take, or null when it is already paid for or too big for one hand. */
   pairNeed(): Need | null;
+  /** What a build earns on top for being ridiculous, held the way he would hold it: core/showoff.ts. */ showOff(b: GunBuild): ShowOff; /** The name of that hold. */ holdName(b: GunBuild): string;
   displayName(id: string): string;
   rank(): { name: string; index: number; next: number | null };
   stancesForEquipped(): { id: StanceId; name: string }[];

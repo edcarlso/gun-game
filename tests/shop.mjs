@@ -11,7 +11,7 @@ const stock = (id) => ({ id: `stock:${id}`, name: id, tree: { part: id }, finish
 try {
   await Promise.all([(async () => {
     const p = await open(old({})); const see = (q) => p.locator(q).first();
-    await see('.guns-b').tap(); await p.waitForSelector('.gn.sale'); ok('a fresh player owns one gun and sees 27 for sale', await p.evaluate(() => document.querySelectorAll('.gn.sale').length === 27 && document.querySelectorAll('.gn[data-id]').length === 28));
+    await see('.guns-b').tap(); await p.waitForSelector('.gn.sale'); ok('a fresh player owns one gun and sees 28 for sale', await p.evaluate(() => document.querySelectorAll('.gn.sale').length === 28 && document.querySelectorAll('.gn[data-id]').length === 29));
     await see('.gn[data-id="stock:uzi"]').tap(); await see('.gd-act .btn:not([hidden])').tap(); ok('no money, no gun', await p.evaluate(() => !__gg.save.owned.uzi && __gg.save.cash === 0));
     await p.evaluate(() => { __gg.save.cash = 16000; __gg.toMenu(); }); await see('.guns-b').tap(); await see('.gn[data-id="stock:uzi"]').tap(); await see('.gd-act .btn:not([hidden])').tap();
     ok('buying a gun costs its price and puts it in your hands', await p.evaluate(() => __gg.save.owned.uzi === 1 && __gg.save.cash === 11000 && __gg.build.id === 'stock:uzi')); if (dir) await p.screenshot({ path: `${dir}/shop-l.png` });

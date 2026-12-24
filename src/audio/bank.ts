@@ -20,10 +20,10 @@ export type BankId = `gun:${GunBufferId}` | `sfx:${SfxName}` | `loop:${LoopName}
 export interface Take { id: BankId; variant: number; data: Buf; rate: number }
 
 const SFX: Record<SfxName, Recipe> = { ...BOOMS, ...MATERIALS, ...TOYS, ...FOLEY, ...UI, ...ROBOTS, ...FUNGUS, ...FUEL, ...PLACES, ...STEEL, ...FESTIVE };
-/** Last in line, so that every sound that was there before keeps its seed. */ const LATE = new Set([...Object.keys(FUNGUS), 'fun_hum', ...Object.keys(FUEL), 'fuel_wet', ...Object.keys(PLACES), ...Object.keys(ROLLING), ...Object.keys(STEEL), ...Object.keys(FESTIVE)]);
+/** Last in line, so that every sound that was there before keeps its seed. */ const LATE = new Set([...Object.keys(FUNGUS), 'fun_hum', ...Object.keys(FUEL), 'fuel_wet', ...Object.keys(PLACES), ...Object.keys(ROLLING), ...Object.keys(STEEL), ...Object.keys(FESTIVE), 'boom_nukelet', 'davy_jr']);
 export const RECIPES = {} as Record<BankId, Recipe>;
 for (const [p, set] of [['gun', GUNS], ['sfx', SFX], ['loop', LOOPS], ['mus', INSTRUMENTS]] as const) for (const [n, r] of Object.entries(set)) if (!LATE.has(n)) RECIPES[`${p}:${n}` as BankId] = r;
-for (const n of LATE) if (n in SFX) RECIPES[`sfx:${n}` as BankId] = SFX[n as SfxName]; else RECIPES[`loop:${n}` as BankId] = LOOPS[n as LoopName];
+for (const n of LATE) if (n in SFX) RECIPES[`sfx:${n}` as BankId] = SFX[n as SfxName]; else if (n in GUNS) RECIPES[`gun:${n}` as BankId] = GUNS[n as GunBufferId]; else RECIPES[`loop:${n}` as BankId] = LOOPS[n as LoopName];
 
 /** Heard in the first minute of a new career; rendered before anything else. */
 const FIRST: BankId[] = [

@@ -2,6 +2,7 @@ import { PRICES, WEAPON_IDS, type PartId } from '../core/catalog';
 import { altOf, bite } from '../core/jet';
 import { kilos, loadOf } from '../core/heft';
 import { costOf, sizeOf, type Need } from '../core/shop';
+import { found, MOST, ODD, ODDS, percent, SURPRISES } from '../core/showoff';
 import type { FinishId, GunBuild, GunNode, PartDef, PartKind, SocketDef } from '../core/types';
 import { allParts, getPart } from '../guns';
 import { FINISHES } from '../guns/finishes';
@@ -10,7 +11,7 @@ import { btn, el, icon, money } from './dom';
 import { PRESETS } from './ideas';
 import { blockOf, gunCount, isWeapon, MAX_DEPTH, depthOf, nodeAt, twinPath, walk } from './tree';
 
-export type View = { k: 'none' } | { k: 'fit' | 'part' | 'move'; path: string } | { k: 'base' | 'armoury' | 'finish' | 'stance' | 'presets' };
+export type View = { k: 'none' } | { k: 'fit' | 'part' | 'move'; path: string } | { k: 'base' | 'armoury' | 'finish' | 'stance' | 'presets' | 'flair' };
 export const TABS: [PartKind, string][] = [['weapon', 'Guns'], ['mount', 'Mounts'], ['optic', 'Optics'], ['laser', 'Lasers'], ['muzzle', 'Muzzle'], ['mag', 'Mags'], ['grip', 'Grips'], ['stock', 'Stocks'], ['bling', 'Trinkets']];
 const pct = (m: number) => `${m > 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
 
@@ -31,9 +32,10 @@ function tag(s: Smith, need: Need, key: string) {
   const cost = costOf(need), short = cost - s.game.save.cash, n = sizeOf(need), what = n > 1 ? `${n} parts, ${money(cost)}` : money(cost);
   return s.armed === key ? el('div', 'lk go', `Tap again to pay ${money(cost)}`) : el('div', `lk${short > 0 ? ' poor' : ''}`, short > 0 ? icon('lock') : null, short > 0 ? `${what}. ${money(short)} short` : `Buy: ${what}`);
 }
+/** What it does to the show-off pay. */ const pays = (v: number) => el('span', 'p', `${percent(v)} show-off`);
 function card(s: Smith, d: PartDef, o: { path?: string; on?: boolean; click: () => void }) {
   const why = o.path === undefined ? null : blockOf(s.cur.tree, d, o.path), img = el('img'); img.alt = ''; img.draggable = false; s.thumbs.part(img, d.id as PartId);
-  const need = why || o.on ? (new Map() as Need) : s.quote(o.path === undefined ? s.withBase(d.id as PartId) : s.withPart(o.path, d.id as PartId)), poor = costOf(need) > s.game.save.cash, spare = s.spare(d.id as PartId), foot = el('div', '', chips(d, s));
+  const need = why || o.on ? (new Map() as Need) : s.quote(o.path === undefined ? s.withBase(d.id as PartId) : s.withPart(o.path, d.id as PartId)), poor = costOf(need) > s.game.save.cash, spare = s.spare(d.id as PartId), c = chips(d, s), foot = el('div', '', c), gain = why || o.on ? 0 : s.gain({ tree: o.path === undefined ? s.withBase(d.id as PartId) : s.withPart(o.path, d.id as PartId) }); if (gain) c.prepend(pays(gain));
   if (why) foot.append(el('div', 'lk', icon('lock'), why.why === 'count' ? 'Twenty-four guns is plenty' : 'Too far out on a limb')); else if (need.size) foot.append(tag(s, need, o.path === undefined ? `base|${d.id}` : `fit|${o.path}|${d.id}`)); else if (spare && spare < Infinity) foot.append(el('div', 'lk own', spare === 1 ? 'You have one spare' : `You have ${spare} spare`));
   const b = btn(`gs-card${why || poor ? ' lock' : ''}${o.on ? ' on' : ''}`, [img, el('div', '', el('h3', 'hd', d.name), el('p', '', d.tagline), foot)], () => { if (why) { s.game.audio.play('dry_fire', { gain: 0.5 }); s.toast('Enough. Even here.'); } else o.click(); });
   if (why || poor) b.setAttribute('aria-disabled', 'true'); return b;
@@ -52,13 +54,15 @@ export function renderPanel(s: Smith, v: View): [HTMLElement[], HTMLElement] {
   else if (v.k === 'move') { top.push(head(s, 'Move it where?', 'Pick a green socket on the gun, or one from this list.', () => s.go({ k: 'part', path: v.path }))); for (const t of s.moveTargets(v.path)) body.append(btn('gs-row', [el('b', '', t.def.label), el('span', '', `on ${getPart(t.owner).name}`)], () => s.move(v.path, t.path))); if (!body.childElementCount) body.append(el('p', '', 'Nowhere else fits it. Add a mount first.')); }
   else if (v.k === 'base') { top.push(head(s, 'Base gun', 'Everything else gets bolted to this one. Attachments that fit come along.', () => s.go({ k: 'part', path: '' }))); const ds = WEAPON_IDS.map(getPart).filter((d) => !d.underslung); for (const d of sorted(s, ds)) body.append(card(s, d, { on: d.id === s.cur.tree.part, click: () => s.swapBase(d.id) })); }
   else if (v.k === 'armoury') armoury(s, top, body);
-  else if (v.k === 'finish') { top.push(head(s, 'Paint booth', 'One coat covers every gun on the gun.')); const g = el('div', 'gs-sw'); for (const [id, f] of Object.entries(FINISHES)) { const i = el('i', `f-${id}`); i.style.setProperty('--c', f.swatch); const b = btn(s.cur.finish === id ? 'sel' : '', [i, f.name], () => s.setFinish(id as FinishId)); b.setAttribute('aria-pressed', String(s.cur.finish === id)); g.append(b); } body.append(g); }
+  else if (v.k === 'finish') { top.push(head(s, 'Paint booth', `One coat covers every gun on the gun.${s.cur.finish === 'stock' ? ` Any coat pays ${percent(MOST.paint)}.` : ''}`)); const g = el('div', 'gs-sw'); for (const [id, f] of Object.entries(FINISHES)) { const i = el('i', `f-${id}`); i.style.setProperty('--c', f.swatch); const b = btn(s.cur.finish === id ? 'sel' : '', [i, f.name], () => s.setFinish(id as FinishId)); b.setAttribute('aria-pressed', String(s.cur.finish === id)); g.append(b); } body.append(g); }
   else if (v.k === 'stance') {
     top.push(head(s, 'How you hold it', 'Form is a suggestion.')); const list = s.stances();
-    const row = (id: GunBuild['stance'], name: string, note: string) => { const b = btn(`gs-row${s.cur.stance === id ? ' on gs-card' : ''}`, [el('b', '', name), el('span', '', s.cur.stance === id ? 'Holding it like this' : note)], () => s.setStance(id)); if (s.cur.stance === id) b.className = 'gs-row sel'; return b; };
+    const paid = (stance: GunBuild['stance']) => { const v = s.game.showOff({ ...s.cur, stance }).grip; return v ? pays(v) : null; };
+    const row = (id: GunBuild['stance'], name: string, note: string) => { const b = btn(`gs-row${s.cur.stance === id ? ' on gs-card' : ''}`, [el('b', '', name), el('span', '', s.cur.stance === id ? 'Holding it like this' : note), paid(id)], () => s.setStance(id)); if (s.cur.stance === id) b.className = 'gs-row sel'; return b; };
     body.append(row('auto', 'Sensible', 'Let the gun decide'), ...list.map((x) => row(x.id, x.name, '')));
     const pair = s.game.pairNeed(); if (pair) { const b = btn('gs-row', [el('b', '', 'One in each hand'), el('span', '', 'Takes two of everything on it'), tag(s, pair, 'pair')], () => s.buyPair()); body.append(b); }
-  } else if (v.k === 'presets') {
+  } else if (v.k === 'flair') flair(s, top, body);
+  else if (v.k === 'presets') {
     top.push(head(s, 'Blueprints', 'Pre-approved bad ideas. Buy what is missing and it is yours, assembled.'));
     for (const p of PRESETS) {
       const t = s.preset(p), need = s.quote(t), poor = costOf(need) > s.game.save.cash, img = el('img'); img.alt = ''; s.thumbs.gun(img, { id: p.id, name: p.name, tree: t, finish: p.finish, stance: 'auto' });
@@ -69,6 +73,16 @@ export function renderPanel(s: Smith, v: View): [HTMLElement[], HTMLElement] {
 }
 /** Parts you can fit for nothing first, then by price. */
 const sorted = (s: Smith, l: PartDef[]) => [...l].sort((a, b) => (s.spare(a.id as PartId) ? 0 : 1) - (s.spare(b.id as PartId) ? 0 : 1) || PRICES[a.id as PartId] - PRICES[b.id as PartId]);
+
+/** The sum, a row each. A row leads to where something can be done about it. */
+function flair(s: Smith, top: HTMLElement[], body: HTMLElement) {
+  const x = s.game.showOff(s.cur), n = (k: number, one: string, more: string) => (k === 1 ? one : `${k} ${more}`), had = found(s.game.save), here = had.filter((o) => x.odd.includes(o.id)); top.push(head(s, 'Show-off pay', 'Extra cash for everything this gun breaks. Cash only: the score is for shooting.'));
+  const row = (name: string, now: string, v: number, most: number, on: () => void) => body.append(btn(`gs-row${v ? '' : ' empty'}`, [el('b', '', name), el('span', '', now), el('span', 'p', v ? `${percent(v)}` : `up to ${percent(most)}`)], on));
+  row('Paint', x.paint ? FINISHES[s.cur.finish].name : 'Factory grey', x.paint, MOST.paint, () => s.go({ k: 'finish' })); row('Parts', x.n.adds ? n(x.n.adds, 'One fitted', 'fitted') : 'Bare rails', x.adds, MOST.adds, () => s.dressUp());
+  row('Guns', x.n.guns ? n(x.n.guns, 'One passenger', 'passengers') : 'Just the one', x.guns, MOST.guns, () => s.boltOn()); row('Grip', x.grip ? s.game.holdName(s.cur) : 'By the manual', x.grip, MOST.grip, () => s.go({ k: 'stance' }));
+  body.append(el('p', 'gs-tip', 'The first of anything pays best. More of the same pays less each time.'), el('div', 'hd gs-sub', 'Surprises'), el('p', '', `${had.length} of ${SURPRISES.length} found. ${percent(ODD)} each, two at a time. Nobody will tell you what they are.`));
+  for (const o of had) body.append(el('div', 'gs-odd', el('b', 'hd', o.name), here.includes(o) ? el('span', 'p', here.indexOf(o) < ODDS ? `On this gun, ${percent(ODD)}` : 'On this gun') : null));
+}
 
 function fit(s: Smith, path: string, top: HTMLElement[], body: HTMLElement) {
   const sd = socketDef(s, path); if (!sd) { s.go({ k: 'none' }); return; } const cur = nodeAt(s.cur.tree, path), all = allParts().filter((d) => d.fits.includes(sd.type)), tabs = TABS.filter(([k]) => all.some((d) => d.kind === k));

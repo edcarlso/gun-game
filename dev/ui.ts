@@ -25,7 +25,7 @@ const mock = {
 };
 const ui = createUi(document.getElementById('ui')!, mock as unknown as GameApi);
 const set = (s: GameState, d?: Results) => { mock.state = s; ui.setState(s, d); };
-const base: HudState = { gunName: 'Grandad\u2019s 9mm', stanceName: 'Textbook', mode: 'rampage', levelName: 'The Backyard', ammo: [{ name: '9mm', cur: 11, max: 15, alt: false }], reloading: false, fireGroup: 'all', score: 1240, combo: 0, comboT: 0, timeLeft: 71.3, destruction: 0.41, cash: 0, aim01: 0, overlay: 'none', spread: 8, onTarget: false, fps: 60 };
+const base: HudState = { gunName: 'Grandad\u2019s 9mm', stanceName: 'Textbook', mode: 'rampage', levelName: 'The Backyard', ammo: [{ name: '9mm', cur: 11, max: 15, alt: false }], reloading: false, fireGroup: 'all', score: 1240, combo: 0, comboT: 0, timeLeft: 71.3, destruction: 0.41, cash: 0, showOff: 0, aim01: 0, overlay: 'none', spread: 8, onTarget: false, fps: 60 };
 const gun = (part: string, name: string, kids?: GunBuild['tree']['kids']) => { const b: GunBuild = { id: `c:${part}`, name, tree: { part: part as never, kids }, finish: 'stock', stance: 'auto', custom: true }; save.builds.push(b); return b; };
 const api = {
   ui, log, input, save, mock,

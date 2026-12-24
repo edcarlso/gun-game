@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import type { Decals } from './decals';
 import type { Nukes } from './nuke';
+import type { Nukelets } from './nukelet';
 import type { Solids } from './solids';
 import type { Sprites, Style } from './sprites';
 
 /** State shared by the effect recipes. */
 export interface Ctx {
-  sp: Sprites; vs: Sprites; so: Solids; de: Decals; nukes: Nukes;
+  sp: Sprites; vs: Sprites; so: Solids; de: Decals; nukes: Nukes; lets: Nukelets;
   q: number;                     // quality count multiplier
   cam: THREE.Vector3; right: THREE.Vector3; up: THREE.Vector3;
   light(x: number, y: number, z: number, r: number, g: number, b: number, intensity: number, dist: number, life: number): void;

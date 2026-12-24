@@ -9,7 +9,7 @@ const SHELF: Record<WeaponId, Shelf> = {
   pistol_9mm: 'small', revolver_357: 'small', hand_cannon: 'small', uzi: 'small', smg_mp5: 'small', tommy_gun: 'small',
   rifle_22: 'rifles', lever_action: 'rifles', rifle_ar: 'rifles', rifle_ak: 'rifles', sniper_bolt: 'rifles', sniper_50: 'rifles', elephant_gun: 'rifles',
   shotgun_pump: 'shotguns', shotgun_db: 'shotguns', shotgun_auto: 'shotguns', lmg_belt: 'mg', hmg_50: 'mg', minigun: 'mg', gau8: 'mg',
-  launcher_underbarrel: 'boom', launcher_grenade: 'boom', bazooka: 'boom', mk19: 'boom', recoilless: 'boom', quad_rocket: 'boom', flamethrower: 'boom', davy_crockett: 'boom',
+  launcher_underbarrel: 'boom', launcher_grenade: 'boom', bazooka: 'boom', mk19: 'boom', recoilless: 'boom', quad_rocket: 'boom', flamethrower: 'boom', davy_junior: 'boom', davy_crockett: 'boom',
 };
 const shelfOf = (b: GunBuild): Shelf => (b.id.startsWith('stock:') ? SHELF[b.id.slice(6) as WeaponId] ?? 'boom' : 'builds');
 /** Below this the whole rack fits on a phone, so filters and headings would only be in the way. */

@@ -456,7 +456,7 @@ export class World implements LevelBuilder {
   /** True if it got a mushroom of the scenery. */
   explode(at: THREE.Vector3, o: BlastOpts): boolean {
     const p = at.clone(), near = o.hurt ? clamp(p.distanceTo(this.playerEye) / 5, 0.3, 1) : 1; this.fx.explosion(p, o.style, o.radius * near); /* theirs go off in his face, where full size is a white screen */
-    const big = o.style === 'nuke' ? 'boom_nuke' : o.radius > 9 ? 'boom_huge' : o.radius > 4 ? 'boom_big' : 'boom_small';
+    const big = o.style === 'nuke' ? 'boom_nuke' : o.style === 'nukelet' ? 'boom_nukelet' : o.radius > 9 ? 'boom_huge' : o.radius > 4 ? 'boom_big' : 'boom_small';
     this.audio.play(big, { pos: p, pitch: rand(0.9, 1.12), gain: 1 });
     const pd = p.distanceTo(this.playerPos); this.hooks.shake(clamp((o.radius * 0.16) / (1 + pd * 0.12), 0, 2.2));
     if (o.radius > 11) this.hooks.slowmo(0.35, 0.35);

@@ -157,5 +157,6 @@ const firework: Boom = (c, p, R) => {
   spray(s, ST.smoke, c.n(4), x, y, z, R * 0.1, R * 0.3, 1, 1.8, R * 0.14, R * 0.2, 0.3, 0.3, 0.33); c.light(x, y, z, a.r, a.g, a.b, 60 + R * 12, R * 4, 0.7);
 };
 const nuke: Boom = (c, p, R) => c.nukes.detonate(c, p, R);
+const nukelet: Boom = (c, p, R) => c.lets.pop(c, p, R);
 
-export const BOOM_FX: Record<ExplosionStyle, Boom> = { fuel, propane, he, small, electric, confetti, candy, toxic, water, firework, nuke, rocket, spore, powder };
+export const BOOM_FX: Record<ExplosionStyle, Boom> = { fuel, propane, he, small, electric, confetti, candy, toxic, water, firework, nuke, nukelet, rocket, spore, powder };

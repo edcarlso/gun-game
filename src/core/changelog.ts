@@ -1,6 +1,15 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.21', title: 'SIXTY A MINUTE', items: [
+    ['M29A10 Davy Junior', 'An automatic mini nuke launcher. Ten in the drum, one a second, each with a mushroom cloud that comes up to your chest. $120,000.'],
+    ['Akimbo', 'Two automatics take turns when you tap. The left one used to sit it out.'],
+  ] },
+  { v: '2.20', title: 'SHOW-OFF PAY', items: [
+    ['Silly guns', 'Pay more. Up to double the cash for whatever they break: paint, parts, guns on guns and holding it wrong. The first of anything pays best.'],
+    ['Gunsmith', 'Says what the gun is worth to the neighbours, and what it still lacks.'],
+    ['Surprises', 'Twelve ideas pay a little extra. We are not telling you which.'],
+  ] },
   { v: '2.19', title: 'NO SMOKING SIGN', items: [
     ['Wooden and paper signs', 'Burn. The flamethrower starts it, and so does a puddle, a tracer or something burning next door. Black from the bottom up, then down it comes.'],
     ['Metal and neon', 'Do not burn. Those you still have to argue with.'],

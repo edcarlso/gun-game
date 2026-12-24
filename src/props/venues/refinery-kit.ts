@@ -12,12 +12,12 @@ export const BULB: Surf = ['glow', '#ffe6a8'], BEACON: Surf = ['glow', '#ff3b22'
 const paced = new WeakSet<WorldApi>();
 /**
  * Every bang in this level, borrowed barrels included, goes through one queue about 40 ms apart, so a tank farm going up is a drum roll
- * the phone can draw instead of one frame it cannot. The player's own shells ('he', 'small', 'nuke') never wait.
+ * the phone can draw instead of one frame it cannot. The player's own shells ('he', 'small', 'nuke', 'nukelet') never wait.
  */
 export function pace(w: WorldApi) {
   if (paced.has(w)) return; paced.add(w); const now = w.explode.bind(w); let free = 0;
   w.explode = (at, o) => {
-    if (o.style === 'he' || o.style === 'small' || o.style === 'nuke') return now(at, o);
+    if (o.style === 'he' || o.style === 'small' || o.style === 'nuke' || o.style === 'nukelet') return now(at, o);
     const t = Math.max(w.time, free); free = t + 0.04; if (t <= w.time) return now(at, o); const c = at.clone(); w.after(t - w.time, () => now(c, o));
   };
 }

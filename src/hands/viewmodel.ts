@@ -41,7 +41,7 @@ export class ViewModel implements ViewModelApi {
   }
 
   get busy() { return !!this.tl && this.tl.kind !== 'rack'; }
-  stancesFor(g: BuiltGun, akimbo: boolean) { return stancesFor(g, akimbo); }
+  stancesFor(g: Pick<BuiltGun, 'size'>, akimbo: boolean) { return stancesFor(g, akimbo); }
   stanceName(s: StanceId) { return STANCE_NAMES[s]; }
 
   // ── guns ──

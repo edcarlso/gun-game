@@ -22,20 +22,20 @@ export class Mag {
   }
   seat(dist = 0, side = 0): Loc { const x = this.rest.clone(); x.p.addScaledVector(this.out, dist); x.p.x += side; return { space: this.a.g, x }; }
   grip(dist = 0, side = 0): Loc { const x = this.hold.clone(); x.p.addScaledVector(this.out, dist); x.p.x += side; return { space: this.a.g, x }; }
-  make(): PropTrack {
-    const o = this.a.w.cloneCargo(); if (!o) return this.a.prop(cartridge(0.012, 0.06));
+  make(old = false): PropTrack {
+    const o = this.a.w.cloneCargo(old); if (!o) return this.a.prop(cartridge(0.012, 0.06));
     // Pistol magazines are modelled as the stub that shows; loose ones get their full length back.
     const c = this.a.w.cargo!; if (this.inGrip && c.size.y < 0.085) { const k = 0.105 / c.size.y, n = o.children[0]!; n.scale.y = k; n.position.y = (c.box.min.y - this.rest.p.y) * (1 - k); }
     return this.a.prop(o);
   }
   /** Magazine falls out on its own. */
   eject(t: number, v: P3 = [0.05, -0.5, 0], spin: P3 = [1.5, 0.5, 2]) {
-    const a = this.a, p = this.make(); a.show('mag', t, false); a.put(p, t, this.seat()); a.put(p, t + 0.07, this.seat(this.d * 0.7), { ease: 'inQuad' }); a.fling(p, t + 0.0701, this.seat(this.d * 0.7), v, spin);
+    const a = this.a, p = this.make(true); a.show('mag', t, false); a.put(p, t, this.seat()); a.put(p, t + 0.07, this.seat(this.d * 0.7), { ease: 'inQuad' }); a.fling(p, t + 0.0701, this.seat(this.d * 0.7), v, spin);
     a.sfx(t, 'mag_out'); a.sfx(t + 0.62, 'mag_drop', { gain: 0.5 }); return p;
   }
   /** Hand grabs the old magazine at t0 and has it clear at t1. */
   pull(t0: number, t1: number) {
-    const a = this.a, p = this.make(); a.hand('o', t0, this.grip(), this.pose); a.show('mag', t0, false); a.put(p, t0, this.seat()); this.carry(p, t0 + 0.001); a.hand('o', t1, this.grip(this.d), this.pose, { ease: 'outQuad' }); a.sfx(t0 + 0.02, 'mag_out'); a.bump(t0, [0, -0.012, 0]); return p;
+    const a = this.a, p = this.make(true); a.hand('o', t0, this.grip(), this.pose); a.show('mag', t0, false); a.put(p, t0, this.seat()); this.carry(p, t0 + 0.001); a.hand('o', t1, this.grip(this.d), this.pose, { ease: 'outQuad' }); a.sfx(t0 + 0.02, 'mag_out'); a.bump(t0, [0, -0.012, 0]); return p;
   }
   carry(p: PropTrack, t: number) { this.a.inHand(p, t, 'o', this.inPalm); }
   /** Hand opens and the magazine leaves at speed. */

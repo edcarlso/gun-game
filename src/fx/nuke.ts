@@ -35,7 +35,7 @@ function makeRelief(): THREE.Data3DTexture {
 
 // ───────────────────────── geometry ─────────────────────────
 /** Vertices are parameters, not positions: x = angle, y = 0..1 along the profile, z = part. */
-function grid(parts: readonly (readonly [part: number, nu: number, nv: number, flip: boolean])[]) {
+export function grid(parts: readonly (readonly [part: number, nu: number, nv: number, flip: boolean])[]) {
   const p: number[] = [], ix: number[] = [];
   for (const [part, nu, nv, flip] of parts) {
     const b = p.length / 3, w = nu + 1; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) p.push((i / nu) * TAU, j / nv, part);
@@ -119,9 +119,9 @@ void main(){
 }`;
 
 // ───────────────────────── choreography ─────────────────────────
-type Track = readonly (readonly [t: number, ...v: number[]])[];
+export type Track = readonly (readonly [t: number, ...v: number[]])[];
 /** Smooth (Catmull-Rom style) keyframes: the cloud never visibly stops and restarts between keys. */
-function track(k: Track, t: number, c: number): number {
+export function track(k: Track, t: number, c: number): number {
   const n = k.length; if (t <= k[0]![0]) return k[0]![c]!; if (t >= k[n - 1]![0]) return k[n - 1]![c]!;
   let i = 0; while (k[i + 1]![0] < t) i++;
   const a = k[Math.max(0, i - 1)]!, b = k[i]!, d = k[i + 1]!, e = k[Math.min(n - 1, i + 2)]!, w = d[0] - b[0], u = (t - b[0]) / w;
@@ -161,9 +161,10 @@ export class Nukes {
   readonly group = new THREE.Group(); readonly flashView: THREE.Mesh;
   private clouds: Cloud[] = []; private flash: THREE.Mesh; private flashU = { uC: { value: new THREE.Vector4(1, 1, 1, 0) } };
   private hi = grid([[CAP, 120, 96, true], [STEM, 40, 44, false]]); private lo = grid([[CAP, 72, 60, true], [STEM, 26, 30, false]]);
-  private sun = { value: new THREE.Vector3(0, 1, 0) }; private sunC = { value: new THREE.Color() };
+  /** What the small ones (nukelet.ts) share with it. */ readonly relief: THREE.Data3DTexture;
+  readonly sun = { value: new THREE.Vector3(0, 1, 0) }; readonly sunC = { value: new THREE.Color() };
   constructor(private host: THREE.Object3D, amb: { value: THREE.Color }) {
-    const rel = makeRelief(), vg = grid([[0, 56, 10, true], [1, 56, 10, true], [2, 56, 10, true], [3, 56, 10, true], [9, 48, 12, true]]);
+    const rel = (this.relief = makeRelief()), vg = grid([[0, 56, 10, true], [1, 56, 10, true], [2, 56, 10, true], [3, 56, 10, true], [9, 48, 12, true]]);
     for (let i = 0; i < SLOTS; i++) {
       const u = bodyUniforms(rel, amb, this.sun, this.sunC), v = vapUniforms(u), o = { uniforms: u, vertexShader: BODY_VS, fragmentShader: BODY_FS, transparent: true };
       const mk = (g: THREE.BufferGeometry, m: THREE.Material, order: number) => { const e = new THREE.Mesh(g, m); e.frustumCulled = false; e.renderOrder = order; e.visible = false; this.group.add(e); return e; };
@@ -199,7 +200,7 @@ export class Nukes {
     let y = c.ground(p.x - dx * 0.8, p.y + 0.3, p.z - dz * 0.8) ?? c.ground(p.x, p.y + 0.3, p.z) ?? c.ground(c.cam.x, c.cam.y, c.cam.z) ?? 0; const l = around(p.x - dx * 0.8, y + 2.5, p.z - dz * 0.8, 6.5 * e.s); if (c.cam.y < y + 0.6 && l.filter((h) => h < y - 1.5).length > 2) y = l[1]!;
     y = c.ground(e.x, y + 2.5, e.z) ?? y; const low = around(e.x, y + 2.5, e.z, 7 * e.s)[0]; e.y = y; e.up = Math.max(0, p.y - y); if (low !== undefined) e.deep = 1.8 + clamp(y - low, 0, 12);
   }
-  private readSun() { this.sunC.value.setRGB(0, 0, 0); for (const o of this.host.parent?.children ?? []) { const l = o as THREE.DirectionalLight; if (l.isDirectionalLight) { this.sun.value.copy(l.position).sub(l.target.position).normalize(); this.sunC.value.copy(l.color).multiplyScalar(Math.min(1.5, l.intensity * 0.5)); } } }
+  readSun() { this.sunC.value.setRGB(0, 0, 0); for (const o of this.host.parent?.children ?? []) { const l = o as THREE.DirectionalLight; if (l.isDirectionalLight) { this.sun.value.copy(l.position).sub(l.target.position).normalize(); this.sunC.value.copy(l.color).multiplyScalar(Math.min(1.5, l.intensity * 0.5)); } } }
 
   /** Everything thrown out in the first instant. */
   private burst(c: Ctx, e: Cloud, p: { x: number; y: number; z: number }) {
