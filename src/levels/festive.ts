@@ -34,6 +34,8 @@ export class Festoon {
   lights(y: number, x0: number, z0: number, x1: number, z1: number, v?: number) { const L = Math.hypot(x1 - x0, z1 - z0), k = v ?? (L > 3.9 ? 1 : L > 2.2 ? 0 : 2), s = L / [3, 5, 1.6][k]!; this.put('xmas_lights', [(x0 + x1) / 2, y - [0.42, 0.6, 0.24][k]! * s, (z0 + z1) / 2], { v: k, s, ry: Math.atan2(z0 - z1, x1 - x0) }); }
   /** Snowmen: x, floor, z, which one, and which way he looks if not at the door. */
   men(...l: readonly (readonly [number, number, number, number, number?])[]) { for (const [x, y, z, v, ry] of l) this.put('xmas_snowman', [x, y, z], { v, ry: ry ?? this.home(x, z) }); }
+  /** Two of them crossed, hooks outwards: x, z, and which way they face. Each breaks by itself. */
+  crossed(y: number, ...l: readonly (readonly [number, number, number?])[]) { for (const [x, z, ry = 0] of l) for (const s of [1, -1]) this.w.spawn('xmas_cane', [x + (-s * 0.29) * Math.cos(ry) + s * 0.05 * Math.sin(ry), y - 0.02, z + s * 0.29 * Math.sin(ry) + s * 0.05 * Math.cos(ry)], { ry: ry + (s > 0 ? 0 : Math.PI), rz: -0.36 }); }
   canes(y: number, ...l: readonly (readonly [number, number, number?])[]) { for (const [x, z, ry] of l) this.put('xmas_cane', [x, y, z], { ry: ry ?? 0 }); }
   /** Whatever hangs on a thing comes down with it. Finds out by itself what that is, by feeling for what is behind it: the scenery stays, and so does what hangs there. */
   hold() {
@@ -76,7 +78,7 @@ const DRESS: Record<LevelId, (f: Festoon) => void> = {
     f.kinds = [0, 2, 3]; f.tree('m', [-4.5, 0, 1.7], 0, 5, { snow: 0.5 }); f.tree('l', [7.6, 0, f.act < 3 ? -1.4 : -2], 3, 3, { snow: 0.6 }); f.men([4.7, 0, 3.7, 0], [6, 0, 3.9, 1], [7.2, 0, 4.3, 2]);
     if (f.calm) { f.put('xmas_sleigh', [-11.4, 0, 4.6], { ry: 1.9 }); }
     f.wreath([-16.94, 1.05, 0.2], E, 0); f.lights(0.96, -3.5, 2.08, 0, 2.08); f.lights(0.96, 0, 2.08, 3.5, 2.08);
-    f.canes(0, [-1, 5.9, PI], [1, 5.9], [-1, 4.4, PI], [1, 4.4]); f.drifts([[-4.5, 0, 1.9, 1.7], [6, 0, 3.8, 2], [7.6, 0, -1.4, 2.2], [-11.4, 0, 4.4, 2], [2.6, 0, 9.2, 1.4], [-8, 0, -20, 1.8], [10, 0, -15, 2.2], [-12, 0, -3, 1.5]]); f.snowfall({ n: 900 });
+    f.canes(0, [-1.5, 5.7, PI], [1.5, 5.7]); f.crossed(0, [-2.9, 4.3], [2.8, 4.3]); f.drifts([[-4.5, 0, 1.9, 1.7], [6, 0, 3.8, 2], [7.6, 0, -1.4, 2.2], [-11.4, 0, 4.4, 2], [2.6, 0, 9.2, 1.4], [-8, 0, -20, 1.8], [10, 0, -15, 2.2], [-12, 0, -3, 1.5]]); f.snowfall({ n: 900 });
   },
   // Glass balls, in a china shop.
   china_shop(f) {
@@ -86,12 +88,12 @@ const DRESS: Record<LevelId, (f: Festoon) => void> = {
   // The sleigh takes premium.
   gas_station(f) {
     f.kinds = [3, 4, 0]; f.tree('l', [1.5, 5.45, -2.6], 3); f.tree('m', [-0.9, 0, 3.2], 2, 5); f.put('xmas_sleigh', [-4.05, 0, 0.7], { ry: 0.08 + PI }); f.men([-5.4, 0, 7.4, 2]); if (f.calm) f.men([-13.4, 0, 11.6, 0]);
-    f.wreath([-7.4, 2.6, -0.67], 0); f.wreath([-0.6, 2.6, -0.67], 0); for (let i = 0; i < 3; i++) f.lights(4.86, -10.6 + i * 4.5, 0.24, -6.1 + i * 4.5, 0.24); f.canes(0, [-3.2, 6.1], [-0.6, 6.1, PI]);
+    f.wreath([-7.4, 2.6, -0.67], 0); f.wreath([-0.6, 2.6, -0.67], 0); for (let i = 0; i < 3; i++) f.lights(4.86, -10.6 + i * 4.5, 0.24, -6.1 + i * 4.5, 0.24); f.canes(0, [-3.2, 6.1], [-0.6, 6.1, PI]); f.crossed(0, [-7.4, 7.4]);
   },
   // A tradition from somewhere else meets a tradition from somewhere else.
   pinata_shop(f) {
     f.kinds = [6, 2, 0]; if (f.calm) f.tree('l', [-2.9, 0, 1], 2, 7); f.tree('m', f.calm ? [3, 0, 8.7] : [-1.95, 0, 5.6], 0, f.calm ? 5 : 0); if (!f.calm) f.heap([3, 0, 8.7], 5); if (f.calm) { f.put('xmas_sleigh', [3.6, 0, -11.4], { ry: -0.7 }); f.men([-1.4, 0, -12.2, 1]); }
-    for (const x of [-6.4, 6.4]) { f.wreath([x, 2.5, 6.1], 0, 1); f.lights(3.5, x, 5.94, x, -1.34); } f.canes(0, [-1.6, 7.6, PI], [1.4, 7.6]);
+    for (const x of [-6.4, 6.4]) { f.wreath([x, 2.5, 6.1], 0, 1); f.lights(3.5, x, 5.94, x, -1.34); } f.crossed(0, [-2.6, 7.6], [1.6, 7.6]);
   },
   // Contemporary wing.
   museum(f) {
@@ -111,11 +113,11 @@ const DRESS: Record<LevelId, (f: Festoon) => void> = {
   // Closed on public holidays since the year 900.
   mayan_ruins(f) {
     f.kinds = [2, 4, 6]; f.tree('l', [8.3, 0, 16.2], 2, 5); f.tree('m', [-2.75, 0, 18.15], 0); f.heap([-3.9, 0, 21], 4); f.men([-9.6, 0, 16.2, 1]); if (f.calm) { f.put('xmas_sleigh', [-19.5, 0, -12], { ry: 0 }); f.tree('m', [-4.2, 6, -8.8], 3, 0); }
-    f.wreath([0, 7.35, -10.9], 0, 0, 1); f.canes(0, [-1.7, 21.4, PI], [1.7, 21.4]);
+    f.wreath([0, 7.35, -10.9], 0, 0, 1); f.crossed(0, [-1.9, 21.4], [1.9, 21.4]);
   },
   // No naked flames. The candles are electric, he says.
   fireworks_factory(f) {
-    f.kinds = [0, 2]; f.tree('m', f.act < 3 ? [-1.3, 0, 8.7] : [1.4, 0, 9], 3); if (f.act < 3) f.tree('l', [-10.9, 0, -20.6], 2, 4); f.wreath([-3.68, 1.35, -1.1], 0, 0, 0.6); f.wreath([-11, 4.9, -16.84], 0, 1, 1.5); f.wreath([11, 4.9, -16.84], 0, 1, 1.5); f.canes(0, [-2.6, 13, PI], [2.6, 13]);
+    f.kinds = [0, 2]; f.tree('m', f.act < 3 ? [-1.3, 0, 8.7] : [1.4, 0, 9], 3); if (f.act < 3) f.tree('l', [-10.9, 0, -20.6], 2, 4); f.wreath([-3.68, 1.35, -1.1], 0, 0, 0.6); f.wreath([-11, 4.9, -16.84], 0, 1, 1.5); f.wreath([11, 4.9, -16.84], 0, 1, 1.5); f.canes(0, [-2.6, 13, PI], [2.6, 13]); f.crossed(0, [-4.2, 12.4]);
     if (f.calm) { f.put('xmas_sleigh', [10.8, 0, -29.6], { ry: -0.5 }); f.men([-1.6, 0, -22.3, 2]); }
   },
   // Step 4: wrap it.
@@ -136,7 +138,7 @@ const DRESS: Record<LevelId, (f: Festoon) => void> = {
   // You must be this jolly to ride.
   amusement_park(f) {
     f.kinds = [0, 6, 2, 3]; f.tree('l', [2.7, 0, 10.5], 2, 6); f.tree('m', [-2.6, 0, 5.2], 0, 0); f.men([-2.5, 0, 13.7, 1]); if (f.calm) { f.put('xmas_sleigh', [-2, 0, -2.4], { ry: 0.2 }); f.men([17.6, 0, 11.4, 0]); }
-    f.canes(0, [-1.7, 15, PI], [-3, 9.4], [3, 7.6, PI]); for (const x of [-4.28, 4.28]) f.wreath([x, 2, 15.6], x < 0 ? E : W, 0); f.snowfall({ n: 700 });
+    f.canes(0, [-1.7, 15, PI], [3, 7.6, PI]); f.crossed(0, [-3.1, 9.4]); for (const x of [-4.28, 4.28]) f.wreath([x, 2, 15.6], x < 0 ? E : W, 0); f.snowfall({ n: 700 });
   },
   // 000 seconds without incident.
   oil_refinery(f) {
@@ -146,7 +148,7 @@ const DRESS: Record<LevelId, (f: Festoon) => void> = {
   // Double parked.
   downtown(f) {
     f.kinds = [0, 2, 3]; f.tree('l', [9.3, 0.15, 8.75], 3, 0, { snow: 0.4, s: 0.85 }); f.tree('m', [2.4, 0, 12.4], 0, 4, { snow: 0.3 }); f.tree('s', [-4.6, 1.45, 16.75], 1); if (f.act < 3) f.tree('l', [17.4, 0.15, -19.5], 0, 6, { snow: 0.4, s: 1.35 }); f.put('xmas_sleigh', [-5, 0, 11.6], { ry: PI }); f.men([-8.6, 0.15, 17.6, 0], [8.3, 0.15, 15.4, 1]);
-    f.wreath([-11, 1.9, 12], E); f.wreath([-6.9, 3.2, 15.67], 0, 1); f.wreath([6.9, 3.2, 15.67], 0, 1); f.canes(0.15, [7, 11.4, W], [7, 14.8, W]); f.drifts([[9.5, 0.15, 8.8, 2], [17.2, 0.15, -19, 3], [-8.4, 0.15, 18.4, 1.5], [-20, 0.15, -8.6, 1.8], [2, 0, 27, 2]]); f.snowfall();
+    f.wreath([-11, 1.9, 12], E); f.wreath([-6.9, 3.2, 15.67], 0, 1); f.wreath([6.9, 3.2, 15.67], 0, 1); f.canes(0.15, [7, 11.4, W]); f.crossed(0.15, [7.1, 14.8, W]); f.drifts([[9.5, 0.15, 8.8, 2], [17.2, 0.15, -19, 3], [-8.4, 0.15, 18.4, 1.5], [-20, 0.15, -8.6, 1.8], [2, 0, 27, 2]]); f.snowfall();
   },
   // Two moons, no chimneys.
   mars(f) {

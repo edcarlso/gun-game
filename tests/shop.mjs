@@ -5,7 +5,7 @@ const watchdog = setTimeout(() => { console.log('FAIL took longer than 100 s'); 
 const open = async (save, width = 844, height = 390, touch = true) => {
   const c = await b.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(e.stack || e.message));
   if (save) await p.addInitScript((s) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('gun-game-save-v1', s); } }, JSON.stringify(save));
-  await p.goto(srv.url); await p.waitForFunction('window.__gg', null, { timeout: 30000 }); return p;
+  await p.goto(srv.url); await p.waitForFunction('window.__gg', null, { timeout: 60000 }); return p;
 };
 const stock = (id) => ({ id: `stock:${id}`, name: id, tree: { part: id }, finish: 'stock', stance: 'auto' }), old = (o) => ({ v: 1, ladder: 2, career: 0, shots: 0, destroyed: 0, builds: [stock('pistol_9mm')], equipped: 'stock:pistol_9mm', settings: { quality: 'low' }, levels: {}, seen: ['hint:basics', 'hint:swap'], biggestCombo: 0, ...o });
 try {

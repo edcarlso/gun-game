@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, makeRng, rand, TAU } from '../core/math';
 import { mats } from '../core/mats';
 import { sculpt, type Sculpt } from '../core/sculpt';
 import type { Sprites, Style } from './sprites';
 
 export type SolidId =
-  | 'glass' | 'chip' | 'plate' | 'goldPlate' | 'splinter' | 'paper' | 'bill' | 'feather' | 'chunk' | 'gloss' | 'coin' | 'sweet' | 'popcorn' | 'ball' | 'toast'
+  | 'glass' | 'chip' | 'plate' | 'goldPlate' | 'splinter' | 'paper' | 'bill' | 'feather' | 'chunk' | 'gloss' | 'coin' | 'sweet' | 'popcorn' | 'ball' | 'toast' | 'stick'
   | 'brass' | 'shell' | 'board';
 interface Phys { cap: number; g: number; drag: number; bounce: number; flat: boolean; flutter: number; life: [number, number]; spin: number; rest: number }
 const P = (o: Partial<Phys> = {}): Phys => ({ cap: 110, g: -12, drag: 0.35, bounce: 0.34, flat: false, flutter: 0, life: [2.2, 4.6], spin: 14, rest: 0.4, ...o });
@@ -33,6 +34,12 @@ function lump(seed: number, jag: number): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(0.5, 1), p = g.attributes.position!, r = makeRng(seed), m = new Map<string, number>();
   for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map((q) => q.toFixed(2)).join(), s = m.get(k) ?? 1 - r() * jag; m.set(k, s); p.setXYZ(i, p.getX(i) * s, p.getY(i) * s * 0.85, p.getZ(i) * s); }
   g.deleteAttribute('uv'); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(p.count * 3).fill(1), 3)); g.computeVertexNormals(); return g;
+}
+/** A metre of candy cane, a metre thick: striped all round, and the ends are white. */
+function stick(): THREE.BufferGeometry {
+  const g = mergeGeometries([new THREE.CylinderGeometry(0.5, 0.5, 1, 10, 6, true).rotateZ(Math.PI / 2).toNonIndexed(), ...[-1, 1].map((s) => new THREE.CircleGeometry(0.5, 10).rotateY((s * Math.PI) / 2).translate(s / 2, 0, 0).toNonIndexed())])!, p = g.attributes.position!, c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i += 3) { let x = 0, y = 0, z = 0; for (let q = i; q < i + 3; q++) { x += p.getX(q) / 3; y += p.getY(q) / 3; z += p.getZ(q) / 3; } const red = Math.abs(x) < 0.499 && ((((x * 1.5 + Math.atan2(z, y) / TAU) % 1) + 1) % 1) < 0.5; for (let q = i; q < i + 3; q++) c.set(red ? [0.63, 0.007, 0.014] : [0.92, 0.89, 0.83], q * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
 }
 function billTexture() {
   const c = document.createElement('canvas'); c.width = 128; c.height = 56; const g = c.getContext('2d')!;
@@ -67,6 +74,7 @@ function defs(): Record<SolidId, [() => THREE.BufferGeometry, THREE.Material, Ph
     chunk: [() => lump(3, 0.45), matte, P({ cap: 170, bounce: 0.22 })],
     gloss: [() => lump(9, 0.42), gloss, P({ cap: 170, bounce: 0.42 })],
     coin: [() => geoOf(sculpt().cyl(['gold', '#ffc83a'], 0.5, 0.5, 0.16, undefined, 'y', 14).cyl(['gold', '#ffe28a'], 0.34, 0.34, 0.19, undefined, 'y', 10)), gold, P({ cap: 130, bounce: 0.5, flat: true, spin: 22, rest: 0.09, life: [3, 5.5] })],
+    stick: [stick, glaze, P({ cap: 90, bounce: 0.4, spin: 9, life: [3, 5.5], rest: 0.5 })],
     sweet: [() => geoOf(sculpt().sphere(['paint', '#fff'], 0.3, { s: [1.15, 1, 1] }, 10).cyl(['paint', '#ddd'], 0.27, 0.05, 0.24, { p: [0.42, 0, 0] }, 'x', 8).cyl(['paint', '#ddd'], 0.05, 0.27, 0.24, { p: [-0.42, 0, 0] }, 'x', 8).torus(['paint', '#fff8e8'], 0.302, 0.035, { r: [0, Math.PI / 2, 0] }, TAU, 10)), gloss, P({ cap: 120, bounce: 0.45, life: [3, 5.5], rest: 0.3 })],
     popcorn: [() => geoOf(sculpt().ico(['matte', '#fff6d8'], 0.28, 1, { p: [0.16, 0.05, 0] }).ico(['matte', '#fffdf0'], 0.26, 1, { p: [-0.15, 0.1, 0.1] }).ico(['matte', '#ffeeb8'], 0.24, 1, { p: [0, -0.1, -0.17] }).ico(['matte', '#d9902c'], 0.13, 0, { p: [0.02, -0.22, 0.12] })), matte, P({ cap: 120, g: -9, drag: 0.8, bounce: 0.4, rest: 0.3 })],
     ball: [() => geoOf(sculpt().sphere(['paint', '#fff'], 0.5, undefined, 12)), gloss, P({ cap: 140, g: -13, drag: 0.1, bounce: 0.68, rest: 0.5, life: [3.5, 6] })],

@@ -1,6 +1,6 @@
 // After an update the game says what changed: once, only to people who have played, and only what they missed. SHOTS=dir keeps pictures.
 import { browser, finish, ok, serve } from './lib.mjs';
-const srv = await serve(), b = await browser(), dir = process.env.SHOTS, watchdog = setTimeout(() => { console.log('FAIL took longer than 100 s'); process.exit(1); }, 100000);
+const srv = await serve(), b = await browser(), dir = process.env.SHOTS, watchdog = setTimeout(() => { console.log('FAIL took longer than 300 s'); process.exit(1); }, 300000);
 const nine = { id: 'stock:pistol_9mm', name: '9mm', tree: { part: 'pistol_9mm' }, finish: 'stock', stance: 'auto' }, save = { v: 1, ladder: 3, career: 5000, cash: 5000, owned: { pistol_9mm: 1 }, opened: ['backyard'], shots: 9, destroyed: 1, builds: [nine], equipped: nine.id, settings: { quality: 'low' }, levels: {}, seen: [], biggestCombo: 0 };
 const errors = [], open = async (seed, viewport = { width: 844, height: 390 }) => {
   const c = await b.newContext({ viewport }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(e.message));

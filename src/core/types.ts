@@ -208,7 +208,7 @@ export interface ViewModelApi {
 export type ExplosionStyle = 'fuel' | 'propane' | 'he' | 'electric' | 'confetti' | 'firework' | 'toxic' | 'water' | 'nuke' | 'small' | 'candy' | 'rocket' /* somebody else's, near you: all bang, and the smoke is gone before the next one */ | 'spore' /* a puffball going off: wet pop, dust ring, no fire */ | 'powder' /* a snowman: big, soft, white, and gone */;
 export type BurstKind =
   | 'sparks' | 'confetti' | 'candy' | 'feathers' | 'coins' | 'cash' | 'bubbles' | 'water' | 'foam' | 'popcorn' | 'gumballs' | 'juice' | 'paint'
-  | 'cake' | 'paper' | 'dust' | 'steam' | 'embers' | 'toast' | 'soda' | 'spores' /* glowing dust that hangs about */ | 'goo' /* wet, violet and ochre */ | 'soil' /* clods coming up out of the ground */ | 'snow' /* powder and lumps */ | 'needles' /* off a fir */;
+  | 'cake' | 'paper' | 'dust' | 'steam' | 'embers' | 'toast' | 'soda' | 'spores' /* glowing dust that hangs about */ | 'goo' /* wet, violet and ochre */ | 'soil' /* clods coming up out of the ground */ | 'snow' /* powder and lumps */ | 'needles' /* off a fir */ | 'cane' /* lengths of candy cane, as thick as the cane */;
 export interface FxHandle { stop(): void; move?(p: THREE.Vector3): void }
 /** `r` metres, on fire or only wet, and how much time it has left: 1 fresh, 0 gone. */
 export interface PuddleFx { set(r: number, lit: boolean, left: number): void; stop(): void }
@@ -439,7 +439,7 @@ export interface DebrisOpts {
   /** The show depends on it: goes only when there is nothing else left to clear away. At most 6 at once, the oldest becomes ordinary. */ keep?: boolean;
   onUpdate?(o: THREE.Object3D, dt: number): void;
 }
-export interface SpawnOpts { ry?: number; variant?: number; scale?: number; asleep?: boolean; state?: Record<string, any> }
+export interface SpawnOpts { ry?: number; /** Leaning over sideways, after `ry`. */ rz?: number; variant?: number; scale?: number; asleep?: boolean; state?: Record<string, any> }
 export interface WorldApi {
   readonly scene: THREE.Scene; readonly time: number;
   readonly fx: FxApi; readonly audio: AudioApi;
