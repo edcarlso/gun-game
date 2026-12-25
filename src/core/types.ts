@@ -20,8 +20,8 @@ export type MaterialKind =
   | 'fabric' | 'electronics' | 'cake' | 'gold' | 'water' | 'fungus' | 'fir' /* needles: a bullet goes on through */;
 
 // ───────────────────────── Guns ─────────────────────────
-export type SocketType = 'rail' | 'muzzle' | 'mag' | 'stock';
-export type PartKind = 'weapon' | 'optic' | 'laser' | 'muzzle' | 'mag' | 'grip' | 'stock' | 'mount' | 'bling';
+export type SocketType = 'rail' | 'muzzle' | 'mag' | 'stock' | 'ammo' /* what bullets it is fed: on the left flank of every gun that fires any */;
+export type PartKind = 'weapon' | 'optic' | 'laser' | 'muzzle' | 'mag' | 'grip' | 'stock' | 'ammo' | 'mount' | 'bling';
 
 /** Serializable recursive gun: any weapon can sit on any rail of any other weapon. */
 export interface GunNode { part: PartId; kids?: Record<string /* socket id */, GunNode> }
@@ -64,18 +64,19 @@ export interface WeaponStats {
   casing: CasingKind;
   tracer: number;          // colour
   incendiary?: boolean;
+  /** Tracer rounds: the colour every one of them burns in. See guns/perks.ts. */ glow?: number;
 }
 /** Attachments modify the weapon they are (transitively) attached to. Multipliers default 1. */
 export interface StatMods {
   damage?: number; rpm?: number; spread?: number; recoil?: number; mag?: number; reload?: number;
-  loudness?: number; flash?: number; pierce?: number; incendiary?: boolean; suppressed?: boolean;
+  loudness?: number; flash?: number; pierce?: number; incendiary?: boolean; suppressed?: boolean; tracer?: boolean;
 }
 
 export interface SocketDef {
   id: string; type: SocketType;
   /** Position on the surface where the attachment base touches, in part space. */
   p: V3;
-  /** Outward direction for rails: 'up' | 'down' | 'left' | 'right'. Muzzle sockets face -Z, stock sockets face +Z. */
+  /** Outward direction for rails and ammunition: 'up' | 'down' | 'left' | 'right'. Muzzle sockets face -Z, stock sockets face +Z. */
   face?: 'up' | 'down' | 'left' | 'right';
   label: string;
   /** Usable length along Z for this rail; purely informational. */
@@ -105,6 +106,7 @@ export interface PartBuildCtx {
   /** Finish-aware surfaces. Use these for the main body so finishes work; use explicit Surf for details. */
   body: Surf; accent: Surf; furniture: Surf; dark: Surf;
   sculpt: (name?: string) => Sculpt;
+  /** Ammunition only: the gun it is for, and where on it. */ host?: { def: PartDef; at: SocketDef };
 }
 export interface PartDef {
   id: PartId; name: string; tagline: string; kind: PartKind;
@@ -223,6 +225,7 @@ export interface FxApi {
   /** space 'view' = coordinates in the viewmodel scene; 'world' otherwise. */
   muzzleFlash(p: THREE.Vector3, dir: THREE.Vector3, size: number, color: number, space: 'view' | 'world', /** Party colours: every piece of the flash takes the next one, and the main part takes `color`. */ kit?: readonly number[]): void;
   tracer(from: THREE.Vector3, to: THREE.Vector3, color: number, width?: number, /** Solid colour, no white-hot core. */ pure?: boolean): void;
+  /** Tracer rounds: fat, slow enough to follow, and they leave a line. Gives back the seconds until it is there. `late`: it is a ricochet that starts then, and burns out on the way. */ glow(from: THREE.Vector3, to: THREE.Vector3, color: number, width?: number, late?: number): number;
   beam(from: THREE.Vector3, to: THREE.Vector3, color: number, width: number, life: number): void; // straight glowing line
   casing(p: THREE.Vector3, vel: THREE.Vector3, kind: CasingKind): void;
   impact(p: THREE.Vector3, n: THREE.Vector3, m: MaterialKind, power: number): void; // particles + bullet hole decal

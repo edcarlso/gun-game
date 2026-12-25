@@ -18,6 +18,8 @@ export const ATTACHMENT_IDS = [
   'grip_vertical', 'grip_angled', 'bipod',
   // mags
   'mag_extended', 'mag_drum', 'mag_double_drum', 'mag_belt_box',
+  // ammunition
+  'tracers',
   // stocks
   'stock_tactical', 'stock_wood', 'stock_folding',
   // mounts (these add more sockets)
@@ -123,7 +125,7 @@ export const PRICES: Record<PartId, number> = {
   bazooka: 45000, sniper_50: 50000, flamethrower: 55000, hmg_50: 70000, minigun: 90000, mk19: 100000, recoilless: 110000, davy_junior: 120000, quad_rocket: 140000, gau8: 200000, davy_crockett: 300000,
   red_dot: 500, holo: 1500, scope_sniper: 2000, acog: 2500, scope_huge: 8000, scope_thermal: 12000, laser_red: 400, flashlight: 800, laser_green: 3000,
   suppressor: 2000, brake: 2000, bayonet: 1500, duckbill: 4000, dragon_breath: 8000, grip_vertical: 1000, grip_angled: 1500, bipod: 2500,
-  mag_extended: 1500, mag_drum: 5000, mag_double_drum: 12000, mag_belt_box: 15000, stock_wood: 800, stock_folding: 2000, stock_tactical: 3000,
+  tracers: 1800, mag_extended: 1500, mag_drum: 5000, mag_double_drum: 12000, mag_belt_box: 15000, stock_wood: 800, stock_folding: 2000, stock_tactical: 3000,
   mount_riser: 1000, mount_y: 4000, mount_t: 8000, mount_hydra: 25000, fuzzy_dice: 300, rubber_duck: 500, cup_holder: 700, flag: 1000, eagle: 1776, flag_usa: 1776, apple_pie: 700,
 };
 /** Places are never bought. The next one opens the moment you three-star the one before it, or once you have earned this much in all, spent or not. */
