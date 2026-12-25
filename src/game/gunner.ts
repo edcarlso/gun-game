@@ -1,7 +1,7 @@
-import { knell } from '../props/steel';
+import { knell, type Bell } from '../props/steel';
 import * as THREE from 'three';
 import type { Engine } from '../core/engine';
-import type { AltKind, AudioApi, BuiltGun, FireGroup, FxApi, HitInfo, LoopHandle, MountedWeapon, ViewModelApi } from '../core/types';
+import type { AltKind, AudioApi, BuiltGun, FireGroup, FxApi, HitInfo, LoopHandle, MountedWeapon, ViewModelApi, WeaponStats } from '../core/types';
 import { altOf, JET } from '../core/jet';
 import { clamp, damp, DEG, rand } from '../core/math';
 import { carries, GLORY } from '../guns/perks';
@@ -11,7 +11,7 @@ import type { Projectiles } from './projectiles';
 import { Beats, SCENERY, type Beat } from './tally';
 
 /** How far the small shot carries, and where its rays write. */
-const DUST = 14, /** What it does to what grows. */ HUSK = { damage: 0 }, SPECK: RayHit = { point: new THREE.Vector3(), normal: new THREE.Vector3(), dist: 0, surf: null!, body: null };
+const DUST = 14, /** What it does to what grows. */ HUSK = { damage: 0 }, /** What a round comes off. */ HARD: ReadonlySet<string> = new Set(['metal', 'concrete', 'ceramic', 'gold']), SPECK: RayHit = { point: new THREE.Vector3(), normal: new THREE.Vector3(), dist: 0, surf: null!, body: null };
 
 /** A sign, for the books: a round on one is a hit like on any other scenery that breaks. */
 interface Slot { hand: 'right' | 'left'; gun: BuiltGun; i: number; mw: MountedWeapon; ammo: number; cd: number; spin: number; burst: number; dry: number; key: string; under: boolean; /** Seconds it has been empty. */ out: number; /** Old Glory is on it. */ usa: boolean; /** Flamethrower only. Rounds owed for globs that cost more than one, how far it is held above the crosshair, and whether it is running. */ owed: number; rise: number; on: '' | 'lit' | 'wet' }
@@ -138,7 +138,7 @@ export class Gunner {
     mz.updateWorldMatrix(true, false);
     const mv = mz.getWorldPosition(new THREE.Vector3()), mdir = new THREE.Vector3(0, 0, -1).applyQuaternion(mz.getWorldQuaternion(_q)), from = this.e.viewToWorld(mv.clone());
     if (!jet) this.audio.gun(st.sound, { suppressed: s.mw.suppressed, loudness: s.mw.loudness, pitch: rand(0.95, 1.05), gain: s.i ? 0.8 : 1 });
-    if (!jet) { const c = s.usa ? GLORY[++this.stripe % 3]! : 0; this.fx.muzzleFlash(mv, mdir, st.flash * this.vm.shrink * (st.auto ? 1 - 0.5 * aim01 : 1) /* what he is aiming at is behind it */, c || 0xffc46b, 'view', s.usa ? GLORY : undefined); this.fx.light(from, c || 0xffb060, 3 * st.flash, 9 + st.flash * 3, 0.06); }
+    if (!jet) { const c = s.usa ? GLORY[++this.stripe % 3]! : 0; this.fx.muzzleFlash(mv, mdir, st.flash * (st.glow === undefined ? 1 : 0.4) /* or one would see nothing of what comes out */ * this.vm.shrink * (st.auto ? 1 - 0.5 * aim01 : 1) /* what he is aiming at is behind it */, c || (st.glow ?? 0xffc46b), 'view', s.usa ? GLORY : undefined); this.fx.light(from, c || (st.glow ?? 0xffb060), 3 * st.flash, 9 + st.flash * 3, 0.06); }
     if (st.projectile === 'rocket' || st.projectile === 'nuke') { const back = from.clone().addScaledVector(cam.getWorldDirection(_a), -1.6); for (let k = 0; k < 6; k++) this.fx.smoke(back, _b.copy(_a).multiplyScalar(-rand(3, 8)).add({ x: rand(-1, 1), y: rand(-0.5, 1), z: rand(-1, 1) } as THREE.Vector3), rand(0.4, 0.9), 0xcccccc, 0.9); }
     if (st.casing !== 'none' && s.mw.built.ejector) {
       const ej = s.mw.built.ejector; ej.updateWorldMatrix(true, false); const p = this.e.viewToWorld(ej.getWorldPosition(new THREE.Vector3()));
@@ -155,7 +155,7 @@ export class Gunner {
     this.heat = Math.min(1, this.heat + 0.05 + rk * 0.03); this.hooks.shot();
 
     const spread = this.cone(st.spread, aim01), pat = rand(Math.PI * 2);
-    this.shotHit = 0; const beat = this.beats.shot(w.time, s.mw.def.id, s.gun.weapons.length), aim = this.spraying && !s.under ? { from: cam.position.clone(), dir: this.magnet?.clone() ?? pl.aimed(new THREE.Vector3()), hose: this.hosing } : undefined;
+    this.shotHit = 0; this.singed.clear(); const beat = this.beats.shot(w.time, s.mw.def.id, s.gun.weapons.length), aim = this.spraying && !s.under ? { from: cam.position.clone(), dir: this.magnet?.clone() ?? pl.aimed(new THREE.Vector3()), hose: this.hosing } : undefined;
     for (let k = 0; k < st.pellets; k++) {
       const d = this.spreadDir(cam, spread, st.pellets > 1 ? k : -1, st.pellets, pat); if (jet) { this.squirt(from, d, s, w, beat, aim, jet); continue; }
       if (st.projectile === 'bullet') this.hitscan(from, d, s, w, k, beat, aim);
@@ -199,7 +199,7 @@ export class Gunner {
   magnet: THREE.Vector3 | null = null;
 
   private hitscan(from: THREE.Vector3, d: THREE.Vector3, s: Slot, w: World, n: number, beat: Beat | null, aim: HitInfo['aim']) {
-    const st = s.mw.stats, o = this.e.camera.position.clone(), skip = new Set<PropImpl | Debris>(); let left = st.range, pierce = st.pierce ?? 0, end: THREE.Vector3 | null = null, dmg = st.damage, past = 0.1;
+    const st = s.mw.stats, o = this.e.camera.position.clone(), skip = new Set<PropImpl | Debris>(); let left = st.range, pierce = st.pierce ?? 0, end: THREE.Vector3 | null = null, dmg = st.damage, past = 0.1, wall: THREE.Vector3 | null = null;
     if (w.shoot(o, d, w.raycast(o, d, left)?.dist ?? left)) { this.shotHit = Math.max(this.shotHit, 1); this.beats.hit(beat); } // spat at you, and now not
     for (let k = 0; k < 24; k++) {
       const h: RayHit | null = w.raycast(o, d, left, skip); if (!h) break; end = h.point;
@@ -208,15 +208,24 @@ export class Gunner {
       if (h.surf.kind === 'debris') { h.body?.applyImpulseAtPoint(_b.copy(d).multiplyScalar(st.impulse), h.point, true); skip.add(h.surf.d); if (pierce-- <= 0) break; }
       else if (h.surf.kind === 'prop') {
         const p = h.surf.prop, air = w.airborne(p), give = aim?.hose && p.bot?.d.plate ? p.bot : null, shove = (k: number) => w.push(p, _b.copy(d).multiplyScalar(Math.min(st.impulse, p.mass * 7) * k), h.point); if (give) give.give = 1; else shove(1);
-        const bit = w.damage(p, { damage: dmg, point: h.point, normal: h.normal, dir: d.clone(), source: 'bullet', impulse: st.impulse, incendiary: st.incendiary, part: h.surf.part, air, aim, plain: this.plain && !s.under }); if (give) shove(give.give); this.beats.touch(beat, p, bit); if (bit) this.shotHit = Math.max(this.shotHit, p.alive ? 1 : 2); skip.add(p);
+        const bit = w.damage(p, { damage: dmg, point: h.point, normal: h.normal, dir: d.clone(), source: 'bullet', impulse: st.impulse, incendiary: st.incendiary, part: h.surf.part, air, aim, plain: this.plain && !s.under }); if (bit) this.singe(p, h.point, st, w); if (p.alive && HARD.has(m)) wall = h.normal; if (give) shove(give.give); this.beats.touch(beat, p, bit); if (bit) this.shotHit = Math.max(this.shotHit, p.alive ? 1 : 2); skip.add(p);
         const soft = m === 'glass' || m === 'paper' || m === 'fir' || p.def.hp <= 2; if (!soft && pierce-- <= 0) break; if (!soft) dmg *= 0.8;
-      } else { if (h.surf.kind === 'static' && h.surf.of) w.damage(h.surf.of, { damage: dmg, point: h.point, normal: h.normal, dir: d.clone(), source: 'bullet' }); const bell = h.surf.kind === 'static' ? h.surf.bell ?? w.bellAt(h.point, d) : undefined; if (bell) { const last = knell(bell, { point: h.point, normal: h.normal, dir: d.clone(), damage: dmg, source: 'bullet' }, w); if (st.incendiary) w.tinder.kindle(bell, h.point); this.beats.touch(beat, SCENERY, true); this.shotHit = Math.max(this.shotHit, last ? 2 : 1); break; } if (m === 'fungus') past = 0.9; if (Math.random() < 0.12 && m !== 'dirt' && m !== 'fungus') this.audio.play('ricochet', { pos: h.point, gain: 0.35, pitch: rand(0.8, 1.3) }); break; }
-      left -= h.dist; o.copy(h.point).addScaledVector(d, 0.01); end = null; if (left <= 0) break;
+      } else { if (HARD.has(m)) wall = h.normal; if (h.surf.kind === 'static' && h.surf.of) w.damage(h.surf.of, { damage: dmg, point: h.point, normal: h.normal, dir: d.clone(), source: 'bullet' }); const bell = h.surf.kind === 'static' ? h.surf.bell ?? w.bellAt(h.point, d) : undefined; if (bell) { const last = knell(bell, { point: h.point, normal: h.normal, dir: d.clone(), damage: dmg, source: 'bullet' }, w); if (st.incendiary) w.tinder.kindle(bell, h.point); else if (!last) this.singe(bell, h.point, st, w); this.beats.touch(beat, SCENERY, true); this.shotHit = Math.max(this.shotHit, last ? 2 : 1); break; } if (m === 'fungus') past = 0.9; if (Math.random() < 0.12 && m !== 'dirt' && m !== 'fungus') this.audio.play('ricochet', { pos: h.point, gain: 0.35, pitch: rand(0.8, 1.3) }); break; }
+      left -= h.dist; o.copy(h.point).addScaledVector(d, 0.01); end = wall = null; if (left <= 0) break;
     }
     const to = end ?? o.clone().addScaledVector(d, Math.min(left, 120));
-    if (st.pellets < 2 || Math.random() < 0.5) this.fx.tracer(from, to, s.usa ? GLORY[(this.stripe + n) % 3]! : st.tracer, clamp(st.damage / 60, s.usa ? 1.1 : 0.5, 2.5), s.usa);
+    if (st.glow !== undefined) { const c = s.usa ? GLORY[(this.stripe + n) % 3]! : st.glow, k = clamp(0.75 + st.damage / 160, 0.8, 2) * (st.pellets > 1 || st.rpm > 2000 ? 0.6 : 1), t = this.fx.glow(from, to, c, k); if (wall && end) this.carom(end, wall, d, w, c, k, t); }
+    else if (st.pellets < 2 || Math.random() < 0.5) this.fx.tracer(from, to, s.usa ? GLORY[(this.stripe + n) % 3]! : st.tracer, clamp(st.damage / 60, s.usa ? 1.1 : 0.5, 2.5), s.usa);
     /* a hair further than it got: shelves sit in the wall, and small ones in the foot of a giant */ _m.copy(this.e.camera.position); if (w.prune(_m, d, end ? end.distanceTo(_m) + past : st.range, { damage: st.damage, fire: st.incendiary })) this.beats.graze(beat);
     if (st.splash && st.projectile === 'bullet' && end) w.explode(end, { ...st.splash, gun: true, core: 0 });
   }
+  /** One tracer round in something. A load of buckshot is one round. */
+  private singe(on: PropImpl | Bell, at: THREE.Vector3, st: WeaponStats, w: World) { if (st.glow === undefined || st.incendiary || this.singed.has(on)) return; this.singed.add(on); w.singe(on, at, st.rpm); }
+  /** Off a hard wall some of them go on, the flatter they came in the more. Nothing but a light: it hits nothing and pays nothing. */
+  private carom(at: THREE.Vector3, n: THREE.Vector3, d: THREE.Vector3, w: World, color: number, width: number, late: number) {
+    const flat = 1 + d.dot(n); if ((this.skips += 0.15 + 0.55 * clamp(flat)) < 1) return; this.skips -= 1; const r = d.clone().addScaledVector(n, -(1.2 + 0.6 * Math.random()) * d.dot(n)); r.x += rand(-0.14, 0.14); r.y += rand(-0.05, 0.2); r.z += rand(-0.14, 0.14); r.addScaledVector(n, Math.max(0, 0.08 - r.dot(n))).normalize();
+    const o = at.clone().addScaledVector(n, 0.03), far = rand(9, 18); this.fx.glow(o, o.clone().addScaledVector(r, w.raycast(o, r, far)?.dist ?? far), color, width, late);
+  }
+  private skips = 0; /** What the shot being fired has had its tracer round of. */ private readonly singed = new Set<PropImpl | Bell>();
   stopLoops() { this.spinLoop?.stop(); this.flameLoop?.stop(); this.brrtLoop?.stop(); this.wetLoop?.stop(); this.spinLoop = this.flameLoop = this.brrtLoop = this.wetLoop = null; for (const s of this.slots) s.on = ''; }
 }

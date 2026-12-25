@@ -3,7 +3,7 @@ import { BORE, BRASS, CHROME, Gun, PI, STEEL, TAU, barrel, blade, engrave, paint
 
 const pistol_9mm: PartDef = {
   id: 'pistol_9mm', name: '9mm Pistol', tagline: 'Seventeen polite suggestions.', kind: 'weapon', fits: ['rail'], weight: 1, size: 'handgun',
-  sockets: [sock.muzzle(0.074, -0.158), sock.top(0.0935, -0.045, 0.05, 'Optic Plate'), sock.under(0.0345, -0.105, 0.055), sock.left(0.0138, 0.05, -0.09, 0.05), sock.right(0.0138, 0.05, -0.09, 0.05), sock.mag(-0.052, 0.022), sock.stock(-0.012, 0.047)],
+  sockets: [sock.muzzle(0.074, -0.158), sock.top(0.0935, -0.045, 0.05, 'Optic Plate'), sock.under(0.0345, -0.105, 0.055), sock.left(0.0138, 0.05, -0.09, 0.05), sock.right(0.0138, 0.05, -0.09, 0.05), sock.mag(-0.052, 0.022), sock.stock(-0.012, 0.047), sock.ammo(0.0138, 0.077, 0.018, 0.036)],
   weapon: { damage: 20, rpm: 420, auto: false, pellets: 1, spread: 0.55, range: 90, recoil: 1, magSize: 17, reloadTime: 1.15, reloadType: 'pistol_mag', projectile: 'bullet', impulse: 1.6, sound: 'pistol', flash: 1, casing: 'pistol', tracer: 0xffd27a },
   build(c) {
     const t = tones(c, { body: ['gunmetal', '#6a727d'], furniture: ['polymer', '#34373e'], accent: STEEL, dark: ['polymer', '#24262b'] }), g = new Gun(c, 'pistol_9mm'), b = g.body;
@@ -30,13 +30,13 @@ const pistol_9mm: PartDef = {
     g.node('mag', [0, -0.05, 0.022], (s) => { s.rbox(STEEL, 0.02, 0.05, 0.03, 0.003, { p: [0, 0.012, 0] }).rbox(t.dark, 0.027, 0.011, 0.054, 0.004, { p: [0, -0.0165, 0] }); }, { local: true, tilt: -0.24 });
     g.anchor('grip', [0, 0, 0.01], [-0.24, 0, 0]).anchor('support', [-0.012, -0.012, -0.012], [-0.24, 0, 0]).anchor('charge', [0, 0.082, 0.02], [0, 0, 0], 'slide').anchor('magwell', [0, -0.05, 0.022], [-0.24, 0, 0]);
     g.muzzle([0, 0.074, -0.158]).ejector([0.013, 0.086, -0.036]);
-    return g.done({ sight: [0.0985, 0.031], eyeBack: 0.42, kick: { slide: [0, 0, 0.038] }, rot: { trigger: [-0.35, 0, 0] }, lock: 'slide' });
+    return g.done({ sight: [0.0985, 0.031], eyeBack: 0.42, kick: { slide: [0, 0, 0.038] }, rot: { trigger: [-0.35, 0, 0] }, lock: 'slide', ride: { ammo: 'slide' } });
   },
 };
 
 const hand_cannon: PartDef = {
   id: 'hand_cannon', name: 'Desert Eagle .50', tagline: 'Bring a wrist brace.', kind: 'weapon', fits: ['rail'], weight: 2.4, size: 'handgun',
-  sockets: [sock.muzzle(0.098, -0.292), sock.top(0.138, -0.12, 0.13), sock.front(0.138, -0.235, 0.06), sock.under(0.043, -0.18, 0.1), sock.left(0.017, 0.098, -0.18, 0.1), sock.right(0.017, 0.098, -0.18, 0.1), sock.mag(-0.066, 0.03), sock.stock(-0.02, 0.058)],
+  sockets: [sock.muzzle(0.098, -0.292), sock.top(0.138, -0.12, 0.13), sock.front(0.138, -0.235, 0.06), sock.under(0.043, -0.18, 0.1), sock.left(0.017, 0.098, -0.18, 0.1), sock.right(0.017, 0.098, -0.18, 0.1), sock.mag(-0.066, 0.03), sock.stock(-0.02, 0.058), sock.ammo(0.019, 0.112, 0.014, 0.04)],
   weapon: { damage: 155, rpm: 240, auto: false, pellets: 1, spread: 0.6, range: 140, recoil: 3.4, magSize: 8, reloadTime: 1.5, reloadType: 'pistol_mag', projectile: 'bullet', pierce: 1, impulse: 14, sound: 'magnum', flash: 2.4, casing: 'big', tracer: 0xffb84a },
   build(c) {
     const t = tones(c, { body: CHROME, furniture: wood('#7a2f1c'), accent: ['gold', '#ffc64a'], dark: ['gunmetal', '#4b5059'] }), g = new Gun(c, 'hand_cannon'), b = g.body;
@@ -64,13 +64,13 @@ const hand_cannon: PartDef = {
     g.node('mag', [0, -0.07, 0.03], (s) => { s.rbox(t.dark, 0.024, 0.06, 0.044, 0.003, { p: [0, 0.018, 0] }).rbox(t.accent, 0.033, 0.013, 0.07, 0.004, { p: [0, -0.012, 0] }); }, { local: true, tilt: -0.22 });
     g.anchor('grip', [0, -0.002, 0.012], [-0.22, 0, 0]).anchor('support', [-0.014, -0.014, -0.014], [-0.22, 0, 0]).anchor('charge', [0, 0.115, 0.035], [0, 0, 0], 'slide').anchor('magwell', [0, -0.07, 0.03], [-0.22, 0, 0]);
     g.muzzle([0, 0.098, -0.294]).ejector([0.018, 0.122, -0.036]);
-    return g.done({ sight: [0.1465, 0.045], eyeBack: 0.44, kick: { slide: [0, 0, 0.05] }, rot: { trigger: [-0.3, 0, 0], hammer: [0.7, 0, 0] }, lock: 'slide' });
+    return g.done({ sight: [0.1465, 0.045], eyeBack: 0.44, kick: { slide: [0, 0, 0.05] }, rot: { trigger: [-0.3, 0, 0], hammer: [0.7, 0, 0] }, lock: 'slide', ride: { ammo: 'slide' } });
   },
 };
 
 const revolver_357: PartDef = {
   id: 'revolver_357', name: '.357 Magnum', tagline: 'Six shots. No committee.', kind: 'weapon', fits: ['rail'], weight: 1.5, size: 'handgun',
-  sockets: [sock.muzzle(0.09, -0.252), sock.top(0.1155, -0.1, 0.12), sock.under(0.056, -0.17, 0.07), sock.left(0.0135, 0.085, -0.17, 0.1), sock.right(0.0135, 0.085, -0.17, 0.1), sock.stock(-0.02, 0.06)],
+  sockets: [sock.muzzle(0.09, -0.252), sock.top(0.1155, -0.1, 0.12), sock.under(0.056, -0.17, 0.07), sock.left(0.0135, 0.085, -0.17, 0.1), sock.right(0.0135, 0.085, -0.17, 0.1), sock.stock(-0.02, 0.06), sock.ammo(0.0135, 0.068, 0.012, 0.04)],
   weapon: { damage: 65, rpm: 210, auto: false, pellets: 1, spread: 0.4, range: 130, recoil: 2.2, magSize: 6, reloadTime: 1.7, reloadType: 'revolver', projectile: 'bullet', pierce: 1, impulse: 6, sound: 'magnum', flash: 1.8, casing: 'none', tracer: 0xffc060 },
   build(c) {
     const t = tones(c, { body: ['steel', '#c9ced6'], furniture: wood('#8c4a22'), accent: BRASS, dark: ['gunmetal', '#59606b'] }), g = new Gun(c, 'revolver_357'), b = g.body, CY = 0.074, CZ = -0.047;

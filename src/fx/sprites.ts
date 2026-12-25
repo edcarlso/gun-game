@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, TAU } from '../core/math';
 import { ATLAS_UV } from './atlas';
+import { GLOWS } from './glow';
 
 export type RGB = readonly [number, number, number];
 /** Shared look and behaviour of a kind of sprite. Sizes are half extents in metres, multiplied per particle. */
@@ -49,6 +50,7 @@ void main(){
     // Puffs the camera is inside of cost the most fill and only blind the player.
     if(puff>.5&&uWorld>.5) fade=smoothstep(.55,1.7,dist/size);
   }
+  if(i2.w<0.) q.y*=1.+i2.w;
   vUv=atlasUv(i2.x,q*.5+.5); vN=vec2(c,s); vC=i1; vC.a*=fade; vM=vec4(i2.x,i2.z,i2.w,i3.w);
   vG=vec2(p.y, uWorld>.5&&puff>.5 ? min(size*.55,.6) : 0.);
   vec3 lit=vec3(0.); if(i2.x<3.5&&uWorld>.5) for(int i=0;i<${MAX_LIGHTS};i++){ vec3 d=uL[i].xyz-i0.xyz; float k=clamp(1.-dot(d,d)/(uL[i].w*uL[i].w+.01),0.,1.); lit+=uLC[i]*k*k; } vLit=lit;
@@ -94,7 +96,7 @@ export class Sprites {
   private bucket = new Int32Array(BUCKETS + 1); private key: Int16Array; private cursor = 0; private written = 0;
   private geo = new THREE.InstancedBufferGeometry();
   constructor(map: THREE.Texture, private cap: number, private world: boolean) {
-    this.limit = cap; this.d = new Float32Array(cap * S); this.st = new Array(cap); this.key = new Int16Array(cap); this.out = new Float32Array((cap + EXTRA) * 16);
+    this.limit = cap; this.d = new Float32Array(cap * S); this.st = new Array(cap); this.key = new Int16Array(cap); this.out = new Float32Array((cap + EXTRA + GLOWS) * 16);
     this.buf = new THREE.InstancedInterleavedBuffer(this.out, 16); this.buf.setUsage(THREE.DynamicDrawUsage);
     this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); this.geo.setIndex([0, 1, 2, 0, 2, 3]);
     for (let i = 0; i < 4; i++) this.geo.setAttribute('i' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4));
@@ -173,15 +175,15 @@ export class Sprites {
   }
   /** Immediate-mode extras, valid for this frame only. Call between build() and flush(). */
   line(ax: number, ay: number, az: number, bx: number, by: number, bz: number, width: number, r: number, g: number, b: number, a: number, spr: number, pure = false) { this.seg(ax, ay, az, bx, by, bz, width, r, g, b, a, spr, pure ? 0.25 : 1, pure ? -1 : 0); }
-  /** The same with the last two words left to you: `add` and `heat` as in Style. A negative width mirrors the picture. */
-  seg(ax: number, ay: number, az: number, bx: number, by: number, bz: number, width: number, r: number, g: number, b: number, a: number, spr: number, add: number, heat: number) {
-    if (this.written >= this.cap + EXTRA) return; const u = this.out, w = this.written++ * 16;
+  /** The same with the last two words left to you: `add` and `heat` as in Style. A negative width mirrors the picture. `cut`: this much of its two ends is left off, for one that starts right in front of him: of thirty metres he sees the first two. */
+  seg(ax: number, ay: number, az: number, bx: number, by: number, bz: number, width: number, r: number, g: number, b: number, a: number, spr: number, add: number, heat: number, cut = 0) {
+    if (this.written >= this.cap + EXTRA + GLOWS) return; const u = this.out, w = this.written++ * 16;
     u[w] = (ax + bx) / 2; u[w + 1] = (ay + by) / 2; u[w + 2] = (az + bz) / 2; u[w + 3] = width; u[w + 4] = r; u[w + 5] = g; u[w + 6] = b; u[w + 7] = a;
-    u[w + 8] = spr; u[w + 9] = 0; u[w + 10] = add; u[w + 11] = 0; u[w + 12] = (bx - ax) / 2; u[w + 13] = (by - ay) / 2; u[w + 14] = (bz - az) / 2; u[w + 15] = heat;
+    u[w + 8] = spr; u[w + 9] = 0; u[w + 10] = add; u[w + 11] = -cut; u[w + 12] = (bx - ax) / 2; u[w + 13] = (by - ay) / 2; u[w + 14] = (bz - az) / 2; u[w + 15] = heat;
   }
-  point(x: number, y: number, z: number, size: number, r: number, g: number, b: number, a: number, spr: number, rot = 0) {
-    if (this.written >= this.cap + EXTRA) return; const u = this.out, w = this.written++ * 16;
-    u[w] = x; u[w + 1] = y; u[w + 2] = z; u[w + 3] = size; u[w + 4] = r; u[w + 5] = g; u[w + 6] = b; u[w + 7] = a; u[w + 8] = spr; u[w + 9] = rot; u[w + 10] = 1; u[w + 11] = u[w + 12] = u[w + 13] = u[w + 14] = u[w + 15] = 0;
+  point(x: number, y: number, z: number, size: number, r: number, g: number, b: number, a: number, spr: number, rot = 0, add = 1) {
+    if (this.written >= this.cap + EXTRA + GLOWS) return; const u = this.out, w = this.written++ * 16;
+    u[w] = x; u[w + 1] = y; u[w + 2] = z; u[w + 3] = size; u[w + 4] = r; u[w + 5] = g; u[w + 6] = b; u[w + 7] = a; u[w + 8] = spr; u[w + 9] = rot; u[w + 10] = add; u[w + 11] = u[w + 12] = u[w + 13] = u[w + 14] = u[w + 15] = 0;
   }
   flush(warm = false) {
     if (warm && !this.written) this.point(0, 0, 0, 0, 0, 0, 0, 0, 8);

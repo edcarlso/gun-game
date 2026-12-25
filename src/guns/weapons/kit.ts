@@ -168,6 +168,7 @@ export const sock = {
   muzzle: (y: number, z: number): SocketDef => ({ id: 'muzzle', type: 'muzzle', p: [0, y, z], label: 'Muzzle' }),
   mag: (y: number, z: number): SocketDef => ({ id: 'mag', type: 'mag', p: [0, y, z], label: 'Magazine' }),
   stock: (y: number, z: number): SocketDef => ({ id: 'stock', type: 'stock', p: [0, y, z], label: 'Stock' }),
+  /** Spare rounds strapped to the left flank, on a flat bit of it this long that neither a hand nor anything else he can buy gets in the way of. */ ammo: (x: number, y: number, z: number, len = 0.045): SocketDef => ({ id: 'ammo', type: 'ammo', face: 'left', p: [-x, y, z], label: 'Ammo', len }),
   front: (y: number, z: number, len = 0.1): SocketDef => ({ id: 'top_front', type: 'rail', face: 'up', p: [0, y, z], label: 'Forward Top Rail', len }),
   at: (id: string, face: Face, p: V3, label: string, len = 0.1): SocketDef => ({ id, type: 'rail', face, p, label, len }),
 };

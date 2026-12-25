@@ -22,7 +22,7 @@ function spades(g: Gun, y: number, wood: Surf, metal: Surf) {
 
 const lmg_belt: PartDef = {
   id: 'lmg_belt', name: 'M249 SAW', tagline: 'Two hundred rounds of making a point.', kind: 'weapon', fits: ['rail'], weight: 6, size: 'heavy',
-  sockets: [sock.muzzle(0.084, -0.735), sock.top(0.142, -0.05, 0.2), sock.front(0.1295, -0.34, 0.16), sock.under(0.038, -0.36, 0.12), sock.left(0.0345, 0.082, -0.35, 0.14), sock.right(0.0345, 0.082, -0.35, 0.14), sock.at('right_rear', 'right', [0.0275, 0.08, 0.02], 'Right Rear', 0.1), sock.mag(0.032, -0.12), sock.stock(0.078, 0.11)],
+  sockets: [sock.muzzle(0.084, -0.735), sock.top(0.142, -0.05, 0.2), sock.front(0.1295, -0.34, 0.16), sock.under(0.038, -0.36, 0.12), sock.left(0.0345, 0.082, -0.35, 0.14), sock.right(0.0345, 0.082, -0.35, 0.14), sock.at('right_rear', 'right', [0.0275, 0.08, 0.02], 'Right Rear', 0.1), sock.mag(0.032, -0.12), sock.stock(0.078, 0.11), sock.ammo(0.0262, 0.08, -0.02, 0.06)],
   weapon: { damage: 42, rpm: 850, auto: true, pellets: 1, spread: 1.3, range: 220, recoil: 1.35, magSize: 200, reloadTime: 3.2, reloadType: 'belt', projectile: 'bullet', pierce: 2, impulse: 4.5, sound: 'lmg', flash: 2.2, casing: 'rifle', tracer: 0xff7a4a },
   build(c) {
     const t = tones(c, { body: ['gunmetal', '#4a4f56'], furniture: ['polymer', '#5c6244'], accent: STEEL, dark: ['gunmetal', '#2a2d32'] }), g = new Gun(c, 'lmg_belt'), b = g.body, Y = 0.084;
@@ -52,7 +52,7 @@ const lmg_belt: PartDef = {
 
 const hmg_50: PartDef = {
   id: 'hmg_50', name: 'M2 Browning .50', tagline: 'Designed in 1918. Nobody has found the off switch.', kind: 'weapon', fits: ['rail'], weight: 11, size: 'heavy',
-  sockets: [sock.top(0.128, -0.17, 0.2), sock.front(0.118, -0.72, 0.18), sock.at('top_mid', 'up', [0, 0.128, -0.42], 'Middle Top Rail', 0.14), sock.left(0.0465, 0.06, -0.46, 0.12), sock.right(0.0465, 0.06, -0.4, 0.16), sock.at('left_front', 'left', [-0.0415, 0.075, -0.72], 'Left Jacket Rail', 0.14), sock.at('right_front', 'right', [0.0415, 0.075, -0.72], 'Right Jacket Rail', 0.14), sock.under(0.002, -0.42, 0.14), sock.at('under_front', 'down', [0, 0.034, -0.72], 'Under Jacket', 0.14), sock.muzzle(0.075, -1.4)],
+  sockets: [sock.top(0.128, -0.17, 0.2), sock.front(0.118, -0.72, 0.18), sock.at('top_mid', 'up', [0, 0.128, -0.42], 'Middle Top Rail', 0.14), sock.left(0.0465, 0.06, -0.46, 0.12), sock.right(0.0465, 0.06, -0.4, 0.16), sock.at('left_front', 'left', [-0.0415, 0.075, -0.72], 'Left Jacket Rail', 0.14), sock.at('right_front', 'right', [0.0415, 0.075, -0.72], 'Right Jacket Rail', 0.14), sock.under(0.002, -0.42, 0.14), sock.at('under_front', 'down', [0, 0.034, -0.72], 'Under Jacket', 0.14), sock.muzzle(0.075, -1.4), sock.ammo(0.0438, 0.048, -0.098, 0.09)],
   weapon: { damage: 210, rpm: 520, auto: true, pellets: 1, spread: 0.9, range: 420, recoil: 2.9, magSize: 100, reloadTime: 3.4, reloadType: 'belt', projectile: 'bullet', pierce: 3, impulse: 24, sound: 'hmg', flash: 3.8, casing: 'big', tracer: 0xff6a3a },
   build(c) {
     const t = tones(c, { body: ['gunmetal', '#50565e'], furniture: ['wood', '#5c2c16'], accent: STEEL, dark: ['gunmetal', '#30353c'] }), g = new Gun(c, 'hmg_50'), b = g.body, Y = 0.075;

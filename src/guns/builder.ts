@@ -4,6 +4,7 @@ import type { BuiltGun, BuiltPart, GunBuild, GunNode, MountedWeapon, PartBuildCt
 import { kilos } from '../core/heft';
 import { getPart } from './index';
 import { partCtx } from './finishes';
+import { glowOf } from './perks';
 import { bracket, Field, settle } from './weapons/fit';
 import { Motion } from './weapons/motion';
 import type { GunMeta } from './weapons/kit';
@@ -27,7 +28,7 @@ function cloneBuilt(b: BuiltPart): BuiltPart {
 /** Parts that animate themselves close over their own objects, so they cannot be cloned and are built fresh. */
 const solo = new Set<string>();
 function instance(def: PartDef, ctx: PartBuildCtx, owned: THREE.BufferGeometry[]): BuiltPart {
-  const key = `${def.id}|${ctx.finish}`, hit = protos.get(key);
+  const key = `${def.id}|${ctx.finish}${ctx.host ? `|${ctx.host.def.id}` : ''}`, hit = protos.get(key);
   if (hit) { protos.delete(key); protos.set(key, hit); return cloneBuilt(hit.built); }
   const built = def.build(ctx);
   // Parts may hand back loose locator frames; give them a parent so they travel with the part.
@@ -53,7 +54,7 @@ function assemble(node: GunNode, def: PartDef, path: string, depth: number, owne
   } else if (def.mods && t.weapons[own]) {
     const w = t.weapons[own]!, s = w.stats, m = def.mods;
     s.damage *= m.damage ?? 1; if (s.splash) { s.splash.damage *= m.damage ?? 1; } s.rpm *= m.rpm ?? 1; s.spread *= m.spread ?? 1; s.recoil *= m.recoil ?? 1; s.magSize = Math.max(1, Math.round(s.magSize * (m.mag ?? 1))); s.reloadTime *= m.reload ?? 1; s.flash *= m.flash ?? 1;
-    if (m.pierce) s.pierce = (s.pierce ?? 0) + m.pierce; if (m.incendiary) s.incendiary = true; if (m.suppressed) w.suppressed = true; w.loudness *= m.loudness ?? 1;
+    if (m.pierce) s.pierce = (s.pierce ?? 0) + m.pierce; if (m.incendiary) s.incendiary = true; if (m.tracer && s.projectile === 'bullet') s.glow = glowOf(s.tracer); if (m.suppressed) w.suppressed = true; w.loudness *= m.loudness ?? 1;
   }
   if (built.optic) t.optics.push({ path, eye: built.optic.eye, zoom: built.optic.zoom, overlay: built.optic.overlay });
   if (built.laser) t.lasers.push(built.laser);
@@ -63,7 +64,7 @@ function assemble(node: GunNode, def: PartDef, path: string, depth: number, owne
   const order = [...def.sockets].sort((a, b) => rank(a) - rank(b));
   for (const sd of order) {
     const sp = path ? `${path}/${sd.id}` : sd.id, mount = new THREE.Group(); mount.name = `#${sp}`; mount.position.set(...(sd.p as [number, number, number]));
-    if (sd.type === 'rail') mount.rotation.z = FACE_Z[sd.face ?? 'up'];
+    if (sd.type === 'rail' || sd.type === 'ammo') mount.rotation.z = FACE_Z[sd.face ?? 'up'];
     const rider = meta.ride?.[sd.id], host = rider ? built.rig?.[rider] : undefined;
     g.add(mount); if (host) { g.updateWorldMatrix(true, true); host.attach(mount); }
     const marker = new THREE.Object3D(); if (sd.type === 'muzzle') marker.rotation.x = -Math.PI / 2; else if (sd.type === 'stock') marker.rotation.x = Math.PI / 2; else if (sd.type === 'mag') marker.rotation.x = Math.PI; mount.add(marker);
@@ -73,10 +74,10 @@ function assemble(node: GunNode, def: PartDef, path: string, depth: number, owne
     if (!kd.fits.includes(sd.type)) continue;
     if (depth + 1 > MAX_DEPTH || (kd.weapon && t.weapons.length >= MAX_WEAPONS)) continue;
     inst.part = kd.id as PartId;
-    const q = quat.clone(); if (sd.type === 'rail') q.multiply(new THREE.Quaternion().setFromAxisAngle(Z, FACE_Z[sd.face ?? 'up']));
+    const q = quat.clone(); if (sd.type === 'rail' || sd.type === 'ammo') q.multiply(new THREE.Quaternion().setFromAxisAngle(Z, FACE_Z[sd.face ?? 'up']));
     if (kd.weapon) mountWeapon(kid, kd, sp, depth + 1, own, q, ctx, t, mount, g, kd.underslung && sd.face === 'down');
     else {
-      const sights = t.optics.length, b = assemble(kid, kd, sp, depth + 1, own, q, ctx, t);
+      const sights = t.optics.length, b = assemble(kid, kd, sp, depth + 1, own, q, kd.kind === 'ammo' ? { ...ctx, host: { def, at: sd } } : ctx, t);
       if (sd.face === 'up' && def.weapon && t.optics.length > sights) { const r = g.children.find((c) => c.name === 'irons0'); if (r) r.visible = false; }
       if (sd.type === 'mag' && built.rig?.mag) { const mag = built.rig.mag; for (const c of [...mag.children]) if (!c.name.startsWith('@')) c.visible = false; mag.add(b.group); }
       else { mount.add(b.group); if (sd.type === 'stock') { const st = g.children.find((c) => c.name === 'stock0'); if (st) st.visible = false; } }

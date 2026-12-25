@@ -12,7 +12,7 @@ import { PRESETS } from './ideas';
 import { blockOf, gunCount, isWeapon, MAX_DEPTH, depthOf, nodeAt, twinPath, walk } from './tree';
 
 export type View = { k: 'none' } | { k: 'fit' | 'part' | 'move'; path: string } | { k: 'base' | 'armoury' | 'finish' | 'stance' | 'presets' | 'flair' };
-export const TABS: [PartKind, string][] = [['weapon', 'Guns'], ['mount', 'Mounts'], ['optic', 'Optics'], ['laser', 'Lasers'], ['muzzle', 'Muzzle'], ['mag', 'Mags'], ['grip', 'Grips'], ['stock', 'Stocks'], ['bling', 'Trinkets']];
+export const TABS: [PartKind, string][] = [['weapon', 'Guns'], ['mount', 'Mounts'], ['optic', 'Optics'], ['laser', 'Lasers'], ['muzzle', 'Muzzle'], ['mag', 'Mags'], ['grip', 'Grips'], ['stock', 'Stocks'], ['ammo', 'Ammo'], ['bling', 'Trinkets']];
 const pct = (m: number) => `${m > 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
 
 function chips(d: PartDef, s: Smith) {
@@ -22,7 +22,7 @@ function chips(d: PartDef, s: Smith) {
   if (d.kind === 'mount') add(rails === 1 ? '1 raised rail' : `Turns 1 rail into ${rails}`, 'g');
   if (m) {
     const r = (v: number | undefined, name: string, lowGood: boolean) => { if (v && Math.abs(v - 1) > 0.015) add(`${name} ${pct(v)}`, v < 1 === lowGood ? 'g' : 'r'); };
-    if (m.suppressed) add('Suppressed', 'g'); if (m.incendiary) add('Sets fires', 'w'); if (m.mag) add(`Ammo ×${m.mag}`, 'g'); if (m.spread) add(`Accuracy ${m.spread < 1 ? '+' : '−'}${Math.round(Math.abs(1 / m.spread - 1) * 100)}%`, m.spread < 1 ? 'g' : 'r');
+    if (m.suppressed) add('Suppressed', 'g'); if (m.incendiary) add('Sets fires', 'w'); if (m.tracer) { add('Every round glows', 'g'); add('Lights wood in a few hits', 'w'); } if (m.mag) add(`Ammo ×${m.mag}`, 'g'); if (m.spread) add(`Accuracy ${m.spread < 1 ? '+' : '−'}${Math.round(Math.abs(1 / m.spread - 1) * 100)}%`, m.spread < 1 ? 'g' : 'r');
     r(m.recoil, 'Recoil', true); r(m.damage, 'Damage', false); r(m.rpm, 'Fire rate', false); r(m.reload, 'Reload time', true); if (m.loudness && m.loudness > 1.1) add('Louder', 'w');
   }
   if (d.perk) add(d.id === 'apple_pie' && !s.game.save.invasion.seen ? 'Good for your health' /* nothing has hurt him yet, and nobody is to say so */ : d.perk, 'g'); else if (d.kind === 'bling') add('Purely decorative'); return c;

@@ -3,7 +3,7 @@ import { BLUED, BORE, BRASS, COPPER, Gun, PI, STEEL, TAU, banana, barrel, blade,
 
 const rifle_22: PartDef = {
   id: 'rifle_22', name: '.22 Hunting Rifle', tagline: 'Has never once started an argument with a can and lost.', kind: 'weapon', fits: ['rail'], weight: 2.2, size: 'longarm',
-  sockets: [sock.muzzle(0.074, -0.665), sock.top(0.0965, -0.075, 0.12), sock.front(0.083, -0.34, 0.08), sock.under(0.0165, -0.29, 0.1), sock.left(0.0205, 0.042, -0.27, 0.1), sock.right(0.0205, 0.042, -0.27, 0.1), sock.mag(0.012, -0.125), sock.stock(-0.004, 0.085)],
+  sockets: [sock.muzzle(0.074, -0.665), sock.top(0.0965, -0.075, 0.12), sock.front(0.083, -0.34, 0.08), sock.under(0.0165, -0.29, 0.1), sock.left(0.0205, 0.042, -0.27, 0.1), sock.right(0.0205, 0.042, -0.27, 0.1), sock.mag(0.012, -0.125), sock.stock(-0.004, 0.085), sock.ammo(0.0185, 0.037, -0.023, 0.045)],
   weapon: { damage: 17, rpm: 95, auto: false, pellets: 1, spread: 0.06, range: 180, recoil: 0.55, magSize: 10, reloadTime: 1.5, reloadType: 'bolt', projectile: 'bullet', pierce: 1, impulse: 1.6, sound: 'plink22', flash: 0.6, casing: 'pistol', tracer: 0xffe2a0 },
   build(c) {
     const t = tones(c, { body: ['gunmetal', '#4a5464'], furniture: wood('#8a5026'), accent: STEEL, dark: ['gunmetal', '#323a47'] }), g = new Gun(c, 'rifle_22'), b = g.body, Y = 0.074;
@@ -35,7 +35,7 @@ const rifle_22: PartDef = {
 
 const lever_action: PartDef = {
   id: 'lever_action', name: "Mare's Leg .44", tagline: 'Spin it once and you own a motorcycle now.', kind: 'weapon', fits: ['rail'], weight: 1.9, size: 'longarm',
-  sockets: [sock.muzzle(0.083, -0.435), sock.top(0.107, -0.085, 0.09), sock.front(0.0965, -0.33, 0.08), sock.under(0.038, -0.25, 0.1), sock.left(0.0205, 0.066, -0.25, 0.1), sock.right(0.0205, 0.066, -0.25, 0.1), sock.stock(0.0, 0.06)],
+  sockets: [sock.muzzle(0.083, -0.435), sock.top(0.107, -0.085, 0.09), sock.front(0.0965, -0.33, 0.08), sock.under(0.038, -0.25, 0.1), sock.left(0.0205, 0.066, -0.25, 0.1), sock.right(0.0205, 0.066, -0.25, 0.1), sock.stock(0.0, 0.06), sock.ammo(0.0165, 0.057, -0.017, 0.045)],
   weapon: { damage: 92, rpm: 130, auto: false, pellets: 1, spread: 0.35, range: 150, recoil: 2.3, magSize: 9, reloadTime: 2.1, reloadType: 'lever', projectile: 'bullet', pierce: 1, impulse: 8, sound: 'magnum', flash: 2, casing: 'pistol', tracer: 0xffc060 },
   build(c) {
     const t = tones(c, { body: BRASS, furniture: wood('#64301a'), accent: STEEL, dark: BLUED }), g = new Gun(c, 'lever_action'), b = g.body;
@@ -68,7 +68,7 @@ const lever_action: PartDef = {
 
 const rifle_ar: PartDef = {
   id: 'rifle_ar', name: 'M4 Carbine', tagline: 'Comes with rails. Rails come with ideas.', kind: 'weapon', fits: ['rail'], weight: 3, size: 'longarm',
-  sockets: [sock.muzzle(0.078, -0.598), sock.top(0.119, -0.075, 0.2), sock.front(0.119, -0.29, 0.18), sock.under(0.037, -0.29, 0.18), sock.left(0.0335, 0.078, -0.29, 0.16), sock.right(0.0335, 0.078, -0.29, 0.16), sock.mag(0.022, -0.098), sock.stock(0.075, 0.062)],
+  sockets: [sock.muzzle(0.078, -0.598), sock.top(0.119, -0.075, 0.2), sock.front(0.119, -0.29, 0.18), sock.under(0.037, -0.29, 0.18), sock.left(0.0335, 0.078, -0.29, 0.16), sock.right(0.0335, 0.078, -0.29, 0.16), sock.mag(0.022, -0.098), sock.stock(0.075, 0.062), sock.ammo(0.0175, 0.073, -0.016, 0.055)],
   weapon: { damage: 34, rpm: 780, auto: true, pellets: 1, spread: 0.7, range: 180, recoil: 1.05, magSize: 30, reloadTime: 1.7, reloadType: 'rifle_mag', projectile: 'bullet', pierce: 1, impulse: 3, sound: 'rifle', flash: 1.6, casing: 'rifle', tracer: 0xffdf8a },
   build(c) {
     const t = tones(c, { body: ['gunmetal', '#4d535c'], furniture: ['polymer', '#94774e'], accent: STEEL, dark: ['polymer', '#26282d'] }), g = new Gun(c, 'rifle_ar'), b = g.body, Y = 0.078;
@@ -107,7 +107,7 @@ const rifle_ar: PartDef = {
 
 const rifle_ak: PartDef = {
   id: 'rifle_ak', name: 'AK-47', tagline: 'Assembled by people in mittens. Works better in mud.', kind: 'weapon', fits: ['rail'], weight: 3.4, size: 'longarm',
-  sockets: [sock.muzzle(0.072, -0.626), sock.top(0.1235, -0.05, 0.16), sock.front(0.119, -0.27, 0.1), sock.under(0.031, -0.27, 0.12), sock.left(0.0245, 0.062, -0.27, 0.12), sock.right(0.0245, 0.062, -0.27, 0.12), sock.mag(0.03, -0.108), sock.stock(0.06, 0.07)],
+  sockets: [sock.muzzle(0.072, -0.626), sock.top(0.1235, -0.05, 0.16), sock.front(0.119, -0.27, 0.1), sock.under(0.031, -0.27, 0.12), sock.left(0.0245, 0.062, -0.27, 0.12), sock.right(0.0245, 0.062, -0.27, 0.12), sock.mag(0.03, -0.108), sock.stock(0.06, 0.07), sock.ammo(0.0172, 0.061, 0.029, 0.05)],
   weapon: { damage: 46, rpm: 600, auto: true, pellets: 1, spread: 1.05, range: 170, recoil: 1.5, magSize: 30, reloadTime: 1.8, reloadType: 'rifle_mag', projectile: 'bullet', pierce: 2, impulse: 4.5, sound: 'ak', flash: 1.9, casing: 'rifle', tracer: 0xa8ff8a },
   build(c) {
     const t = tones(c, { body: ['gunmetal', '#474c55'], furniture: wood('#74341a'), accent: STEEL, dark: ['gunmetal', '#2e3238'] }), g = new Gun(c, 'rifle_ak'), b = g.body, Y = 0.072;

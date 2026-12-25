@@ -29,6 +29,7 @@ const NEAR_ENOUGH = Math.tan(1 * DEG), CLOSE = 0.1, ROOMY = 0.35;
 /** A hose has to stay on a soft spot this long before it counts, and may be off it this long without starting again: what sweeps past or climbs past was not aimed. What it does to plate hardly staggers anybody. Seconds, seconds, share. */
 const HOLD = 0.13, LAPSE = 0.12, HOSED = 0.3;
 /** Fire out of the flamethrower goes this many things further, and never has more than so many burning at once: a match is not to win a shop. */
+/** So long after the last tracer round it has gone out again, seconds: longer than any gun takes to reload two. */ const COLD = 5, DRY: ReadonlySet<string> = new Set(['paper', 'fabric', 'fir']);
 const HOPS = 2, LIT = 12, /** What grows burns better. After plate, or plate would eat it. */ DRY_ROT = 1.6;
 /** His own far-off blasts take this much of a healthy plated thing at most, and as much again every so many seconds. What is soft has been let off already (muffle), so there one shell is always one shell, and only a stream of them runs dry. */
 const FAR = 0.65, FAR_REFILL = 1, SHELL = 84;
@@ -411,6 +412,16 @@ export class World implements LevelBuilder {
   /** So many things are burning because of fuel. */ private get matches() { let n = 0; for (const q of this.burningSet) if (q.hops !== undefined && !q.def.extra /* his furniture does not use up the matches */) n++; return n; }
   /** Room for one more sign on fire. They have matches of their own: they light nothing, and nobody holds a jet on a board because a shelf is burning. */ get spare() { return this.tinder.lit < LIT; }
   /** And for more flames on the screen. */ get drawable() { return this.burningSet.size + this.tinder.drawn < 14; }
+  /**
+   * A tracer round in something that burns, out of a gun that fires `rpm`. Three hits light it, two if it is paper, cloth or fir; anything faster than a machine gun
+   * needs as many as it fires in a tenth of a second, or a minigun would be a flamethrower. The choke lights it with one, whatever it is.
+   */
+  singe(on: PropImpl | Bell, at: THREE.Vector3, rpm: number) {
+    const p = on instanceof PropImpl ? on : null, m = p ? p.def.material : (on as Bell).sheet.o.dull; if (p ? !p.alive || p.burning || !p.def.burns || p.def.material === 'metal' : !this.tinder.burns(on as Bell)) return;
+    const x = this.warmth.get(on), n = (x && this.time - x.at < COLD ? x.n : 0) + 1 / Math.max(DRY.has(m!) ? 2 : 3, rpm / 600); if (n < 1 - 1e-6) { this.warmth.set(on, { n, at: this.time }); return; }
+    this.warmth.delete(on); if (p) this.ignite(p); else this.tinder.kindle(on as Bell, at);
+  }
+  private warmth = new WeakMap<object, { n: number; at: number }>();
   /** `hops`: fuel did it, that many things away. */
   ignite(prop: Prop, hops = this.hop) {
     const p = prop as PropImpl; if (!p.alive || p.burning) return; if (hops !== undefined && (hops > HOPS || this.matches >= LIT)) return; if (p.def.festive) hops = Math.max(hops ?? 0, 1); /* a Christmas tree lights its neighbours and theirs, not the level */

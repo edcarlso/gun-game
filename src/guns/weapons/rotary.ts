@@ -19,7 +19,7 @@ function chute(s: Sculpt, path: readonly (readonly [number, number])[], z: numbe
 
 const minigun: PartDef = {
   id: 'minigun', name: 'M134 Minigun', tagline: 'Mini compared to what? Keep going, you will find out.', kind: 'weapon', fits: ['rail'], weight: 12, size: 'heavy',
-  sockets: [sock.top(0.198, -0.13, 0.12), sock.front(0.186, -0.36, 0.1), sock.left(0.0745, 0.1, -0.19, 0.16), sock.right(0.0745, 0.1, -0.12, 0.08), sock.under(0.0225, -0.35, 0.1), sock.at('right_front', 'right', [0.0635, 0.1, -0.35], 'Right Front', 0.08), sock.at('left_front', 'left', [-0.0635, 0.1, -0.35], 'Left Front', 0.08)],
+  sockets: [sock.top(0.198, -0.13, 0.12), sock.front(0.186, -0.36, 0.1), sock.left(0.0745, 0.1, -0.19, 0.16), sock.right(0.0745, 0.1, -0.12, 0.08), sock.under(0.0225, -0.35, 0.1), sock.at('right_front', 'right', [0.0635, 0.1, -0.35], 'Right Front', 0.08), sock.at('left_front', 'left', [-0.0635, 0.1, -0.35], 'Left Front', 0.08), sock.ammo(0.058, 0.1, -0.085, 0.06)],
   weapon: { damage: 52, rpm: 3000, auto: true, pellets: 1, spread: 1.7, range: 260, recoil: 0.95, magSize: 500, reloadTime: 3.4, reloadType: 'belt', projectile: 'bullet', pierce: 2, spinup: 0.55, impulse: 6, sound: 'minigun', flash: 2.6, casing: 'rifle', tracer: 0xff7a3a },
   build(c) {
     const t = tones(c, { body: ['gunmetal', '#59606a'], furniture: ['polymer', '#25272b'], accent: STEEL, dark: ['gunmetal', '#2f343b'] }), g = new Gun(c, 'minigun'), b = g.body, Y = 0.1;
@@ -50,7 +50,7 @@ const minigun: PartDef = {
 
 const gau8: PartDef = {
   id: 'gau8', name: 'GAU-8/A Avenger', tagline: 'They built an entire aeroplane just to carry it. You have hands.', kind: 'weapon', fits: ['rail'], weight: 20, size: 'heavy',
-  sockets: [sock.top(0.31, -0.2, 0.2), sock.front(0.31, -0.5, 0.2), sock.left(0.131, 0.15, -0.3, 0.2), sock.right(0.131, 0.15, -0.44, 0.2), sock.at('left_front', 'left', [-0.127, 0.15, -0.62], 'Left Front', 0.14), sock.at('right_front', 'right', [0.127, 0.15, -0.62], 'Right Front', 0.14), sock.under(0.02, -0.64, 0.14)],
+  sockets: [sock.top(0.31, -0.2, 0.2), sock.front(0.31, -0.5, 0.2), sock.left(0.131, 0.15, -0.3, 0.2), sock.right(0.131, 0.15, -0.44, 0.2), sock.at('left_front', 'left', [-0.127, 0.15, -0.62], 'Left Front', 0.14), sock.at('right_front', 'right', [0.127, 0.15, -0.62], 'Right Front', 0.14), sock.under(0.02, -0.64, 0.14), sock.ammo(0.084, 0.149, -0.068, 0.085)],
   weapon: { damage: 320, rpm: 3900, auto: true, pellets: 1, spread: 1.1, range: 500, recoil: 5, magSize: 390, reloadTime: 3.5, reloadType: 'drum', projectile: 'bullet', splash: { radius: 1.6, damage: 150, force: 7, style: 'small' }, pierce: 2, spinup: 0.55, impulse: 60, sound: 'gau8', flash: 6.5, casing: 'big', tracer: 0xffa040 },
   build(c) {
     const t = tones(c, { body: ['steel', '#8d949b'], furniture: ['polymer', '#25272b'], accent: ['gold', '#c9973a'], dark: ['gunmetal', '#3a4048'] }), g = new Gun(c, 'gau8'), b = g.body, Y = 0.15, stock = c.finish === 'stock';

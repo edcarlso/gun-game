@@ -3,7 +3,7 @@ import { BORE, COPPER, Gun, PI, STEEL, TAU, blade, engrave, notch, paint, post, 
 
 const sniper_bolt: PartDef = {
   id: 'sniper_bolt', name: 'AWM Sniper Rifle', tagline: 'For things that thought they were far enough away.', kind: 'weapon', fits: ['rail'], weight: 4.2, size: 'longarm',
-  sockets: [sock.muzzle(0.082, -0.83), sock.top(0.119, -0.09, 0.2), sock.front(0.101, -0.36, 0.1), sock.under(0.012, -0.33, 0.12), sock.left(0.0275, 0.05, -0.3, 0.14), sock.right(0.0275, 0.05, -0.3, 0.14), sock.mag(0.012, -0.128), sock.stock(0.02, 0.1)],
+  sockets: [sock.muzzle(0.082, -0.83), sock.top(0.119, -0.09, 0.2), sock.front(0.101, -0.36, 0.1), sock.under(0.012, -0.33, 0.12), sock.left(0.0275, 0.05, -0.3, 0.14), sock.right(0.0275, 0.05, -0.3, 0.14), sock.mag(0.012, -0.128), sock.stock(0.02, 0.1), sock.ammo(0.027, 0.04, -0.058, 0.05)],
   weapon: { damage: 260, rpm: 58, auto: false, pellets: 1, spread: 0.03, range: 400, recoil: 3.2, magSize: 5, reloadTime: 2.2, reloadType: 'bolt', projectile: 'bullet', pierce: 3, impulse: 16, sound: 'sniper', flash: 2.4, casing: 'rifle', tracer: 0xffe9b0 },
   build(c) {
     const t = tones(c, { body: ['gunmetal', '#3f444c'], furniture: ['polymer', '#4c5a30'], accent: STEEL, dark: ['polymer', '#24262a'] }), g = new Gun(c, 'sniper_bolt'), b = g.body, Y = 0.082;
@@ -39,7 +39,7 @@ const sniper_bolt: PartDef = {
 
 const sniper_50: PartDef = {
   id: 'sniper_50', name: 'M82 .50 Cal', tagline: 'Technically for engine blocks. Emotionally for everything.', kind: 'weapon', fits: ['rail'], weight: 7.5, size: 'longarm',
-  sockets: [sock.muzzle(0.09, -1.105), sock.top(0.142, -0.13, 0.24), sock.front(0.142, -0.4, 0.16), sock.under(0.0305, -0.4, 0.14), sock.left(0.03, 0.085, -0.34, 0.18), sock.right(0.03, 0.085, -0.4, 0.14), sock.mag(0.022, -0.15), sock.stock(0.075, 0.1)],
+  sockets: [sock.muzzle(0.09, -1.105), sock.top(0.142, -0.13, 0.24), sock.front(0.142, -0.4, 0.16), sock.under(0.0305, -0.4, 0.14), sock.left(0.03, 0.085, -0.34, 0.18), sock.right(0.03, 0.085, -0.4, 0.14), sock.mag(0.022, -0.15), sock.stock(0.075, 0.1), sock.ammo(0.0247, 0.078, 0.004, 0.08)],
   weapon: { damage: 460, rpm: 105, auto: false, pellets: 1, spread: 0.05, range: 500, recoil: 4.4, magSize: 10, reloadTime: 2.4, reloadType: 'rifle_mag', projectile: 'bullet', pierce: 5, impulse: 42, sound: 'fifty', flash: 4.2, casing: 'big', tracer: 0xffc36a },
   build(c) {
     const t = tones(c, { body: ['gunmetal', '#5b5f60'], furniture: ['paint', '#a89468'], accent: STEEL, dark: ['gunmetal', '#2a2d32'] }), g = new Gun(c, 'sniper_50'), b = g.body, Y = 0.09;

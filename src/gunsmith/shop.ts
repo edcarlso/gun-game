@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Sculpt, type Surf } from '../core/sculpt';
 import { makeRng, TAU } from '../core/math';
 
@@ -107,3 +108,14 @@ export class Flashes {
   update(dt: number) { for (const f of this.pool) if (f.t > 0) { f.t -= dt; if (f.t <= 0) f.g.removeFromParent(); else f.g.scale.setScalar(f.s * (0.7 + f.t * 8)).z *= f.l; } }
   clear() { for (const f of this.pool) { f.t = 0; f.g.removeFromParent(); } }
 }
+
+/** Tracer rounds on the bench: a bar of light goes out over the edge of the table. The wall can take it. */
+export class Streaks {
+  readonly group = new THREE.Group(); private readonly pool: { m: THREE.Mesh; v: THREE.Vector3; t: number }[] = []; private readonly tint = new Map<number, THREE.Material>();
+  constructor(n = 24) { const g = new THREE.PlaneGeometry(0.075, 0.42); g.rotateX(-Math.PI / 2); g.translate(0, 0, -0.12); const h = g.clone().rotateZ(Math.PI / 2), thin = (q: THREE.BufferGeometry) => q.clone().scale(0.35, 0.35, 0.95), both = mergeGeometries([g, h, thin(g), thin(h), thin(g), thin(h)])! /* the hot wire is laid on twice */; for (let i = 0; i < n; i++) { const m = new THREE.Mesh(both); m.visible = false; m.renderOrder = 6; this.group.add(m); this.pool.push({ m, v: new THREE.Vector3(), t: 0 }); } }
+  private in_(c: number) { let m = this.tint.get(c); if (!m) { const x = new THREE.MeshBasicMaterial({ map: glowTex(), transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }); x.color.set(c).multiplyScalar(2.2).addScalar(0.05); this.tint.set(c, (m = x)); } return m; }
+  fire(p: THREE.Vector3, d: THREE.Vector3, color: number, pellets: number) { for (let k = Math.min(5, pellets); k--;) { const f = this.pool.reduce((a, b) => (b.t < a.t ? b : a)); f.t = 0.3; f.m.material = this.in_(color); f.m.visible = true; f.v.copy(d); if (pellets > 1) f.v.add(_s.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.22)).normalize(); f.m.position.copy(p); f.m.quaternion.setFromUnitVectors(_s.set(0, 0, -1), f.v); f.v.multiplyScalar(1.3); } }
+  update(dt: number) { for (const f of this.pool) if (f.t > 0) { f.t -= dt; f.m.position.addScaledVector(f.v, dt); if (f.t <= 0) f.m.visible = false; } }
+  clear() { for (const f of this.pool) { f.t = 0; f.m.visible = false; } }
+}
+const _s = new THREE.Vector3();

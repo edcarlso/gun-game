@@ -5,6 +5,7 @@ import { makeAtlas, SPR } from './atlas';
 import { burstFx, impactFx, shatterFx } from './bits';
 import { col, dir, type Ctx } from './ctx';
 import { Decals } from './decals';
+import { Glow } from './glow';
 import { BOOM_FX } from './explosions';
 import { Nukes } from './nuke';
 import { Nukelets } from './nukelet';
@@ -45,7 +46,7 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
     floor: (x, y, z) => (stand > 0.4 && y > stand - 0.1 && (x - c.cam.x) ** 2 + (z - c.cam.z) ** 2 < 64 ? stand : 0),
   };
 
-  const rope = new Rope(c, sp.uniforms.uAmb); host.add(rope.mesh);
+  const glow = new Glow(c), rope = new Rope(c, sp.uniforms.uAmb); host.add(rope.mesh);
 
   // Pooled long-lived things
   const tr = new Float32Array(NT * 13); let trI = 0;           // from3 dir3 len head speed width rgb
@@ -91,6 +92,7 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
     }
   }
   function drawLines(dt: number) {
+    glow.draw(dt);
     for (let i = 0; i < NT; i++) {
       const o = i * 13; if (!tr[o + 6]) continue; const len = tr[o + 6]!, w = Math.abs(tr[o + 9]!), pure = tr[o + 9]! < 0, tail = Math.min(len * 0.7, 5 + w * 4), h0 = tr[o + 7]!, head = Math.min(h0, len), t0 = Math.max(0, h0 - tail);
       if (t0 >= len) { tr[o + 6] = 0; continue; } tr[o + 7] = h0 + tr[o + 8]! * dt;
@@ -145,6 +147,7 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
       for (let i = 0, n = size > 2.5 ? 3 : 1; i < n; i++) s.emit(ST.mzSmoke, x, y, z, _d.x * k * 5 + rand(-k, k) * 2, _d.y * k * 5 + k * rand(1, 3), _d.z * k * 5, rand(0.3, 0.6), k * rand(0.9, 1.4), 0.8, 0.79, 0.78, life * 0.5);
       if (space === 'view') { gunLight.position.set(p.x, p.y + 0.06, p.z + 0.02); gunLight.color.setRGB(r, g, b); gunI = clamp(1.1 * size, 0.4, 5); gunT = 1; }
     },
+    glow: (a, b, color, width = 1, late) => glow.add(a, b, color, width, late),
     tracer(a, b, color, width = 1, pure = false) {
       const o = trI * 13; trI = (trI + 1) % NT; _d.subVectors(b, a); const l = _d.length(); if (l < 1.2) return; _d.multiplyScalar(1 / l); const h = col(color);
       tr[o] = a.x; tr[o + 1] = a.y; tr[o + 2] = a.z; tr[o + 3] = _d.x; tr[o + 4] = _d.y; tr[o + 5] = _d.z; tr[o + 6] = l; tr[o + 7] = Math.min(l * 0.5, 4 + rand(5)); tr[o + 8] = 260 + width * 40; tr[o + 9] = clamp(width, 0.35, 3) * (pure ? -1 : 1); tr[o + 10] = h.r; tr[o + 11] = h.g; tr[o + 12] = h.b;
@@ -192,7 +195,7 @@ export function createFx(host: THREE.Scene, view: THREE.Scene): FxApi {
     },
     setQuality(q) { rope.setQuality(q); c.q = q === 'high' ? 1 : q === 'medium' ? 0.7 : 0.4; sp.puffScale = q === 'high' ? 1 : q === 'medium' ? 1.08 : 1.28; sp.setLimit(q === 'high' ? 2400 : q === 'medium' ? 1500 : 800); so.setScale(q === 'high' ? 1 : q === 'medium' ? 0.7 : 0.36); },
     clear() {
-      sp.clear(); vs.clear(); so.clear(); de.clear(); nukes.clear(); lets.clear(); rope.clear(); tr.fill(0); bm.fill(0); lsOn.fill(0); for (const f of fires) { f.on = false; f.gen++; } for (const j of jets) { j.on = false; j.gen++; }
+      sp.clear(); vs.clear(); so.clear(); de.clear(); nukes.clear(); lets.clear(); rope.clear(); glow.clear(); tr.fill(0); bm.fill(0); lsOn.fill(0); for (const f of fires) { f.on = false; f.gen++; } for (const j of jets) { j.on = false; j.gen++; }
       for (const l of lights) { l.i = 0; l.age = 1; l.life = 1; l.l.intensity = 0; } gunT = 0; gunLight.intensity = 0; litParent = null; stand = 0;
     },
   };

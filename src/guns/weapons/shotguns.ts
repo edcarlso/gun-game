@@ -11,7 +11,7 @@ function shell(s: Sculpt, x: number, y: number, z: number, r: number, len: numbe
 
 const shotgun_pump: PartDef = {
   id: 'shotgun_pump', name: 'Pump-Action 12 Gauge', tagline: 'The sound alone has ended meetings.', kind: 'weapon', fits: ['rail'], weight: 3.2, size: 'longarm',
-  sockets: [sock.muzzle(0.084, -0.655), sock.top(0.117, -0.09, 0.12), sock.front(0.0975, -0.42, 0.1), sock.under(0.0265, -0.49, 0.06), sock.left(0.0195, 0.074, -0.14, 0.05), sock.right(0.0195, 0.057, -0.06, 0.05), sock.stock(0.04, 0.075)],
+  sockets: [sock.muzzle(0.084, -0.655), sock.top(0.117, -0.09, 0.12), sock.front(0.0975, -0.42, 0.1), sock.under(0.0265, -0.49, 0.06), sock.left(0.0195, 0.074, -0.14, 0.05), sock.right(0.0195, 0.057, -0.06, 0.05), sock.stock(0.04, 0.075), sock.ammo(0.0195, 0.068, -0.0698, 0.086)],
   weapon: { damage: 19, rpm: 78, auto: false, pellets: 9, spread: 4, range: 60, recoil: 2.6, magSize: 7, reloadTime: 2.6, reloadType: 'shells', projectile: 'bullet', impulse: 3.6, sound: 'shotgun', flash: 2.5, casing: 'shell', tracer: 0xffd27a },
   build(c) {
     const t = tones(c, { body: BLUED, furniture: wood('#7a4320'), accent: BRASS, dark: ['gunmetal', '#2b313b'] }), g = new Gun(c, 'shotgun_pump'), b = g.body, Y = 0.084;
@@ -37,7 +37,7 @@ const shotgun_pump: PartDef = {
 
 const shotgun_db: PartDef = {
   id: 'shotgun_db', name: 'Sawed-Off Double Barrel', tagline: 'Someone lost patience with the other two feet.', kind: 'weapon', fits: ['rail'], weight: 2.1, size: 'longarm',
-  sockets: [sock.muzzle(0.079, -0.405), sock.top(0.0985, -0.06, 0.05), sock.at('top_front', 'up', [0, 0.0975, -0.24], 'Barrel Rib', 0.14), sock.under(0.0355, -0.21, 0.1), sock.left(0.0285, 0.072, -0.2, 0.12), sock.right(0.0285, 0.072, -0.2, 0.12)],
+  sockets: [sock.muzzle(0.079, -0.405), sock.top(0.0985, -0.06, 0.05), sock.at('top_front', 'up', [0, 0.0975, -0.24], 'Barrel Rib', 0.14), sock.under(0.0355, -0.21, 0.1), sock.left(0.0285, 0.072, -0.2, 0.12), sock.right(0.0285, 0.072, -0.2, 0.12), sock.ammo(0.0225, 0.061, -0.036, 0.06)],
   weapon: { damage: 21, rpm: 320, auto: false, pellets: 12, spread: 6.2, range: 45, recoil: 3.3, magSize: 2, reloadTime: 1.5, reloadType: 'break', projectile: 'bullet', impulse: 4.6, sound: 'shotgun', flash: 3.2, casing: 'none', tracer: 0xffc46a },
   build(c) {
     const t = tones(c, { body: ['steel', '#a9a294'], furniture: wood('#6a3214'), accent: BRASS, dark: ['gunmetal', '#39404c'] }), g = new Gun(c, 'shotgun_db'), b = g.body, Y = 0.079, X = 0.0132;
@@ -63,7 +63,7 @@ const shotgun_db: PartDef = {
 
 const shotgun_auto: PartDef = {
   id: 'shotgun_auto', name: 'AA-12 Auto Shotgun', tagline: 'Thirty-two arguments, one very long sentence.', kind: 'weapon', fits: ['rail'], weight: 5.2, size: 'longarm',
-  sockets: [sock.muzzle(0.074, -0.605), sock.top(0.1435, -0.06, 0.16), sock.front(0.1155, -0.35, 0.1), sock.under(0.024, -0.33, 0.12), sock.left(0.0285, 0.076, -0.29, 0.16), sock.right(0.0285, 0.076, -0.33, 0.12), sock.mag(0.016, -0.128), sock.stock(0.07, 0.13)],
+  sockets: [sock.muzzle(0.074, -0.605), sock.top(0.1435, -0.06, 0.16), sock.front(0.1155, -0.35, 0.1), sock.under(0.024, -0.33, 0.12), sock.left(0.0285, 0.076, -0.29, 0.16), sock.right(0.0285, 0.076, -0.33, 0.12), sock.mag(0.016, -0.128), sock.stock(0.07, 0.13), sock.ammo(0.0255, 0.069, -0.01, 0.08)],
   weapon: { damage: 26, rpm: 300, auto: true, pellets: 9, spread: 4.4, range: 60, recoil: 2.3, magSize: 32, reloadTime: 2.4, reloadType: 'drum', projectile: 'bullet', impulse: 4.4, sound: 'shotgun', flash: 2.8, casing: 'shell', tracer: 0xffc46a },
   build(c) {
     const t = tones(c, { body: ['polymer', '#3b3f45'], furniture: ['polymer', '#5a604a'], accent: STEEL, dark: ['polymer', '#212327'] }), g = new Gun(c, 'shotgun_auto'), b = g.body, Y = 0.074;
@@ -99,7 +99,7 @@ const scroll = (g: CanvasRenderingContext2D, w: number, h: number) => {
 };
 const elephant_gun: PartDef = {
   id: 'elephant_gun', name: '.700 Nitro Elephant Gun', tagline: 'A crashing bore. Mostly the crashing.', kind: 'weapon', fits: ['rail'], weight: 6.5, size: 'longarm',
-  sockets: [sock.muzzle(0.09, -0.785), sock.top(0.118, -0.075, 0.05), sock.front(0.1175, -0.36, 0.2), sock.under(0.026, -0.27, 0.12), sock.left(0.037, 0.08, -0.3, 0.16), sock.right(0.037, 0.08, -0.3, 0.16), sock.stock(0.0, 0.1)],
+  sockets: [sock.muzzle(0.09, -0.785), sock.top(0.118, -0.075, 0.05), sock.front(0.1175, -0.36, 0.2), sock.under(0.026, -0.27, 0.12), sock.left(0.037, 0.08, -0.3, 0.16), sock.right(0.037, 0.08, -0.3, 0.16), sock.stock(0.0, 0.1), sock.ammo(0.0302, 0.066, -0.035, 0.056)],
   weapon: { damage: 720, rpm: 110, auto: false, pellets: 1, spread: 0.3, range: 260, recoil: 6.2, magSize: 2, reloadTime: 2.6, reloadType: 'break', projectile: 'bullet', pierce: 3, impulse: 95, sound: 'fifty', flash: 5.5, casing: 'none', tracer: 0xffb03a },
   build(c) { return elephant(c); },
 };
