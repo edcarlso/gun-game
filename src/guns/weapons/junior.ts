@@ -6,9 +6,9 @@ import { BORE, BRASS, Gun, PI, RUBBER, STEEL, TAU, blade, notch, paint, post, ra
 const N = 10, /** Ring the warheads sit on. */ RB = 0.0925, RW = 0.0268;
 /** The M29 again, sawn off, on the receiver of a grenade machine gun. The warheads are footballs now, and there are ten of them in a drum. */
 export const davy_junior: PartDef = {
-  id: 'davy_junior', name: 'M29A10 Davy Junior', tagline: 'Sixty nukes a minute. Holds ten. Nobody asked for the other fifty.', kind: 'weapon', fits: ['rail'], weight: 13, size: 'heavy',
+  id: 'davy_junior', name: 'M29A10 Davy Junior', tagline: 'A hundred and twenty nukes a minute. Holds ten. You do the maths.', kind: 'weapon', fits: ['rail'], weight: 13, size: 'heavy',
   sockets: [sock.top(0.186, -0.16, 0.2), sock.front(0.186, -0.37, 0.12), sock.left(0.0515, 0.12, -0.37, 0.11), sock.right(0.0515, 0.12, -0.37, 0.11), sock.at('left_rear', 'left', [-0.0465, 0.115, 0.015], 'Left Rear', 0.1), sock.at('right_rear', 'right', [0.0465, 0.115, 0.015], 'Right Rear', 0.1), sock.under(0.068, -0.425, 0.06)],
-  weapon: { damage: 600, rpm: 60, auto: true, pellets: 1, spread: 0.7, range: 300, recoil: 5.4, magSize: N, reloadTime: 3.4, reloadType: 'drum', projectile: 'nukelet', speed: 48, splash: { radius: 4.4, damage: 2000, force: 18, style: 'nukelet' }, impulse: 40, sound: 'davy_jr', flash: 4.2, casing: 'none', tracer: 0xffd27a },
+  weapon: { damage: 600, rpm: 120, auto: true, pellets: 1, spread: 0.7, range: 300, recoil: 5.4, magSize: N, reloadTime: 3.4, reloadType: 'drum', projectile: 'nukelet', speed: 48, splash: { radius: 4.4, damage: 2000, force: 18, style: 'nukelet' }, impulse: 40, sound: 'davy_jr', flash: 4.2, casing: 'none', tracer: 0xffd27a },
   build(c) {
     const t = tones(c, { body: ['paint', '#4a5534'], furniture: ['polymer', '#24262a'], accent: BRASS, dark: ['gunmetal', '#33383c'] }), g = new Gun(c, 'davy_junior'), b = g.body, Y = 0.12, CY = Y - RB, W: Surf = c.finish === 'stock' ? paint('#5c6b3a') : t.body, YEL = paint('#e8c41c'), RED = paint('#c4261a');
     // Receiver: a block behind the drum, a block in front of it, and a bridge over the top.

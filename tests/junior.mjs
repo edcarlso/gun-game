@@ -1,4 +1,4 @@
-// Davy Junior: sixty a minute, clouds one can look over the top of, and none of what is reserved for his father.
+// Davy Junior: 120 a minute, clouds one can look over the top of, and none of what is reserved for his father.
 import { browser, finish, ok, serve } from './lib.mjs';
 const srv = await serve(), b = await browser(), errors = [], js = (x) => JSON.stringify(x), watchdog = setTimeout(() => { console.log('FAIL took longer than 170 s'); process.exit(1); }, 170000);
 try {
@@ -11,9 +11,9 @@ try {
   });
   const one = await p.evaluate(() => {
     const out = {}; g.equip('stock:davy_junior'); go(); g.player.pitch = -0.2; const s = g.gunner.slots[0]; out.mag = s.ammo; let slow = 0; const slowmo = g.world.hooks.slowmo; g.world.hooks.slowmo = (...a) => { slow++; slowmo?.(...a); }; g.input.fire = true; const at = []; let was = s.ammo, most = 0; for (let k = 0; k < 60 * 10 && s.ammo > 0; k++) { g.player.yaw += 0.006; run(1 / 60); if (s.ammo < was) { at.push(k / 60); was = s.ammo; } most = Math.max(most, lets().length); } g.input.fire = false; g.world.hooks.slowmo = slowmo;
-    out.gaps = at.slice(1).map((t, i) => +(t - at[i]).toFixed(2)); out.most = most; out.slow = slow; out.styles = [...new Set(blasts.filter(([, , o]) => o.gun).map(([k]) => k))]; run(1.3); out.high = lets().map((h) => +h.toFixed(2)); run(4); out.left = lets().length; return out;
+    out.gaps = at.slice(1).map((t, i) => +(t - at[i]).toFixed(2)); out.most = most; out.slow = slow; out.styles = [...new Set(blasts.filter(([, , o]) => o.gun).map(([k]) => k))]; run(1.8); out.high = lets().map((h) => +h.toFixed(2)); run(4); out.left = lets().length; return out;
   }); console.log('    ', js(one));
-  ok('ten rounds, one a second, for as long as he holds it', one.mag === 10 && one.gaps.length === 9 && one.gaps.every((x) => Math.abs(x - 1) < 0.03), js(one)); ok('about five feet high', one.high.length > 0 && one.high.every((h) => h > 1.3 && h < 1.7), js(one)); ok('a row of them stands, then none', one.most >= 3 && one.most <= 5 && one.left === 0, js(one)); ok('and it is never the big one', one.styles.join() === 'nukelet' && one.slow === 0, js(one));
+  ok('ten rounds, two a second, for as long as he holds it', one.mag === 10 && one.gaps.length === 9 && one.gaps.every((x) => Math.abs(x - 0.5) < 0.03), js(one)); ok('about five feet high', one.high.length > 0 && one.high.every((h) => h > 1.3 && h < 1.7), js(one)); ok('a row of them stands, then none', one.most >= 5 && one.most <= 9 && one.left === 0, js(one)); ok('and it is never the big one', one.styles.join() === 'nukelet' && one.slow === 0, js(one));
   const pair = await p.evaluate(() => [[0.05, 0.4], [0.05, 1.1]].map(([on, off]) => { put(N('davy_junior'), 'akimbo'); go(); for (let t = 0; t < 7; t += 1 / 60) { g.input.fire = t % (on + off) < on; run(1 / 60); } g.input.fire = false; return g.gunner.slots.map((s) => 10 - s.ammo); }));
   ok('one in each hand, tapped, they take turns', pair.every(([r, l]) => l > 2 && Math.abs(r - l) < 2 && r <= 8), js(pair));
   const house = await p.evaluate(() => { go('downtown'); const h = [...g.world.props.values()].filter((x) => x.def.id.startsWith('corner_')).map((x) => [x.def.id, x.hp, x.alive, x]); for (const [, , , x] of h) g.world.damage(x, { damage: 2000, source: 'blast', point: x.center.clone(), dir: new V(0, 0, 1), gun: true }); run(5); return h.map(([id, hp, , x]) => [id, x.alive, +((hp - x.hp) / hp).toFixed(3)]); });

@@ -6,7 +6,7 @@ import { grid, track, type Nukes, type Track } from './nuke';
 import { ST } from './styles';
 
 /**
- * The same cloud, 1.5 m high. One a second and sometimes six at once, so all of them are one draw call: a coarse stem and cap, instanced,
+ * The same cloud, 1.5 m high. Two a second and sometimes six at once, so all of them are one draw call: a coarse stem and cap, instanced,
  * with the shape in per-instance numbers worked out here. It borrows the relief and the light of the big one and nothing else: no flash
  * in the eyes, no vapour, no light of its own after the bang. The stem goes 30 cm into the floor, or it has air under one side on a slope.
  */
