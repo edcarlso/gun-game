@@ -1,6 +1,9 @@
 /** What players are told after an update. Newest first; the build refuses a package.json version that has no entry here. Big things only, in plain words. */
 export interface Release { v: string; title: string; items: [name: string, what: string][] }
 export const RELEASES: Release[] = [
+  { v: '2.23', title: 'TWICE AS MANY', items: [
+    ['M29A10 Davy Junior', 'Two mini nukes a second instead of one. The drum still holds ten, so that is five seconds of work.'],
+  ] },
   { v: '2.22', title: 'YOU CAN SEE IT COMING', items: [
     ['Tracer Rounds', 'Every round glows, all the way there. Red, or green from the AK. Three hits and wood is on fire. $1,800.'],
     ['Ammo', 'Has its own spot on every gun that fires bullets, so it goes with any magazine you like.'],

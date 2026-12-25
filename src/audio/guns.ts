@@ -152,16 +152,16 @@ export const GUNS: Recipes<GunBufferId> = {
     yield* landscape(k, a, [0.22, 0.7, 800], [[0.2, 0.2], [0.5, 0.17], [1, 0.12], [1.6, 0.07]]);
     return k.finish(k.sat(a, 1.6), 1, 0.7);
   }),
-  // His son. The same drainpipe sawn short, and in the quiet afterwards the drum comes round for the next one: that half of the second has to be worth hearing too.
+  // His son. The same drainpipe sawn short, and in the quiet afterwards the drum comes round for the next one: that quarter of a second has to be worth hearing too.
   davy_jr: R(4, 32000, function* (k) {
     const f = k.v(88, 0.025), a = k.buf(1.35), b = tube(k, 1.3, f, 2, 0.2); yield; k.mix(a, k.norm(b, 0.9));
     k.mix(a, k.blast(0.0045), 0, 1.5); k.mix(a, k.punch(1.1, 112, 33, 0.05, 0.22), 0, 1.25); k.mix(a, k.exp(k.fall(k.noise(0.7), 6000, 320, 0.07), 0.1, 0.0008, 0.02), 0, 1.4); k.sat(a, 6, 0.1); yield;
     for (const [m, q, g] of [[2.9, 5, 1.3], [4.8, 6, 0.8]] as const) k.mix(a, k.exp(k.bp(k.noise(0.7), f * m, q), 0.12, 0.002), 0, g); yield;
     yield* landscape(k, a, [0.14, 0.26, 900], [[0.17, 0.12]]); k.norm(a);
     // Tube back into battery; ratchet, ratchet, ratchet; and ten kilos of drum stops dead.
-    k.mix(a, clack(k, k.v(420), 1.6, 0.04), k.v(0.15, 0.03), 0.34); k.mix(a, k.exp(k.tone(0.2, 120, 62, 0.03), 0.05, 0.002), 0.15, 0.3);
-    for (let i = 0; i < 5; i++) k.mix(a, tick(k, k.v(1500 + i * 90, 0.05), 0.012), 0.36 + i * 0.05, 0.16 + i * 0.015); yield;
-    k.mix(a, clack(k, k.v(300), 2, 0.06), 0.64, 0.5); k.mix(a, clack(k, k.v(760), 1, 0.03), 0.655, 0.26); k.mix(a, k.exp(k.tone(0.25, 105, 52, 0.03), 0.06, 0.002), 0.64, 0.4);
+    k.mix(a, clack(k, k.v(420), 1.6, 0.04), k.v(0.09, 0.03), 0.34); k.mix(a, k.exp(k.tone(0.2, 120, 62, 0.03), 0.05, 0.002), 0.09, 0.3);
+    for (let i = 0; i < 5; i++) k.mix(a, tick(k, k.v(1500 + i * 90, 0.05), 0.012), 0.18 + i * 0.026, 0.18 + i * 0.017); yield;
+    k.mix(a, clack(k, k.v(300), 2, 0.06), 0.325, 0.54); k.mix(a, clack(k, k.v(760), 1, 0.03), 0.34, 0.28); k.mix(a, k.exp(k.tone(0.25, 105, 52, 0.03), 0.06, 0.002), 0.325, 0.42);
     return k.finish(k.sat(a, 1.4), 0.95, 0.25);
   }),
   // The rip itself lives in gau8.ts. This is only feed-chain rattle, because it gets called 65 times a second.
