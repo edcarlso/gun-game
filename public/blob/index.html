@@ -96,12 +96,12 @@ button.go{background:var(--sun);box-shadow:0 5px 0 #d59a16}button.go:hover{backg
   <p>Every blob born into your line looks like this, and partners wear your mark.</p>
   <div id="look"></div><button id="reroll">Show another look</button>
   <h2 class="ask">What do you eat?</h2>
-  <div class="row"><button class="diet" id="herb"><strong>Herbivore</strong>Eats berries and kelp. Hides in kelp even when big. Can't eat meat.</button><button class="diet" id="carn"><strong>Carnivore</strong>Eats bugs, meat and smaller snappers. Bites harder. Can't eat plants.</button></div>
+  <div class="row"><button class="diet" id="herb"><strong>Herbivore</strong>Eats berries and kelp. Hides in kelp even when big. Can't eat meat.</button><button class="diet" id="carn"><strong>Carnivore</strong>Eats bugs, meat, snappers and other blobs. Dash to bite. Can't eat plants.</button></div>
 </div>
 
 <div id="paused" class="over dim" hidden>
   <h2>Paused</h2>
-  <p>Snappers bigger than you will lunge and bite, so dash aside. Dash into one your own size to hurt it, or bump the ones that look scared. Meat eaters bite harder and swallow scared snappers whole. Plant eaters feed in kelp and hide there longer.</p>
+  <p>Snappers bigger than you will lunge and bite, so dash aside. Dash into one your own size to hurt it, or bump the ones that look scared. Meat eaters bite harder and swallow scared snappers whole. They can also dash into other blobs to eat them, but never their own family. Plant eaters feed in kelp and hide there longer. Watch out for wild carnivores: they hunt the young.</p>
   <div class="row"><button class="go" id="resume">Keep playing</button><button id="restart">Start a new family</button></div>
 </div>
 
@@ -148,8 +148,11 @@ function child(a, b, o) {
 const spot = (far = 0) => { for (let i = 0; i < 30; i++) { const p = { x: rnd(80, W - 80), y: rnd(80, W - 80) }; if (!far || dist(p, ME()) > far) return p } return { x: 90, y: 90 } };
 const berry = p => S.food.push({ ...(p || spot()), k: Math.floor(rnd(3)), v: 1 });
 const meat = (e, n) => { for (let i = 0; i < n; i++) S.food.push({ x: clamp(e.x + rnd(-40, 40), 30, W - 30), y: clamp(e.y + rnd(-40, 40), 30, W - 30), k: 3, v: 2.5 }) };
+/** Family, by blood or as a partner: never food for each other. */
+const ours = b => !!(b.fam || b.mark || b.mate);
+const canEat = (a, b) => a.diet === 'carn' && a !== b && !(b.egg > 0) && !b.safe && !(ours(a) && ours(b));
 const scrap = p => S.food.push({ ...(p || spot()), k: 3, v: 1.6 });
-const wild = far => blob({ ...spot(far), m: rnd(62, 120), age: rnd(20, 120) });
+const wild = far => blob({ ...spot(far), ...(rnd() < .35 ? { m: rnd(14, 50), age: rnd(5, 40) } : { m: rnd(62, 120), age: rnd(20, 120) }) });
 function snapper(far) {
   const me = ME(), top = Math.min(75 + S.gen * 14, 190), m = rnd() < .45 ? clamp(me.m * rnd(1, 1.7), 40, 320) : rnd(26, top);
   S.bad.push({ ...spot(far), vx: 0, vy: 0, kx: 0, ky: 0, m, hp: 60, tired: 0, chase: 0, bite: 0, hurt: 0, think: 0, tx: 0, ty: 0, face: 0, ph: rnd(9) });
@@ -163,7 +166,7 @@ function fresh() {
   for (let i = 0; i < 150; i++) berry();
   for (let i = 0; i < 14; i++) berry({ x: x + rnd(-300, 300), y: y + rnd(-260, 260) });
   for (let i = 0; i < 14; i++) S.bugs.push({ ...spot(), vx: 0, vy: 0, think: 0, tx: 0, ty: 0, face: 0 });
-  for (let i = 0; i < 8; i++) wild(500);
+  for (let i = 0; i < 11; i++) wild(500);
   for (let i = 0; i < 8; i++) snapper(800);
 }
 
@@ -260,11 +263,11 @@ function knock(e, from, v) { const d = dist(e, from) || 1; e.kx += (e.x - from.x
 
 function step(dt) {
   S.time += dt; S.nest = Math.max(0, S.nest - dt);
-  const me = ME(), dark = night(), young = !grown(me);
+  const me = ME(), dark = night(), young = !grown(me), hunters = S.blobs.filter(b => b.prey);
 
   for (const b of [...S.blobs]) {
     if (b.egg > 0) { if ((b.egg -= dt) <= 0) hatch(b); continue }
-    b.age += dt; for (const k of ['dash', 'cool', 'bite', 'hurt', 'safe']) b[k] = Math.max(0, b[k] - dt);
+    b.age += dt; for (const k of ['dash', 'cool', 'bite', 'hurt', 'safe', 'scare', 'rest']) b[k] = Math.max(0, (b[k] || 0) - dt);
     const sp = speedOf(b), mine = b === me;
     if (mine) {
       const [x, y] = wish(); steer(me, x, y, sp, dt);
@@ -276,8 +279,14 @@ function step(dt) {
       b.hp = Math.min(100, b.hp + dt * 2.2); if (!grown(b)) b.m += dt * .32 * b.grow;
       const parent = me.par.includes(b.id), mate = me.mate === b.id, ward = b.par.includes(me.id) ? me : b.par.map(byId).find(p => p && !p.egg);
       const babies = parent || mate ? S.blobs.filter(k => !k.egg && !grown(k) && k.par.includes(b.id)) : [];
-      const foe = closest(b, S.bad, 230), threat = (parent || mate) && b.hp > 30 ? S.bad.find(s => s.m < b.m * 1.9 && (dist(s, b) < 170 || mate && dist(s, me) < 210 || babies.some(k => dist(s, k) < 230))) : null;
+      const near = [...S.bad, ...hunters.filter(o => o.prey === b.id)], foe = closest(b, near, 230), threat = (parent || mate) && b.hp > 30 ? [...S.bad, ...hunters.filter(o => ours(byId(o.prey) || {}))].find(s => s.m < b.m * 1.9 && (dist(s, b) < 170 || mate && dist(s, me) < 210 || babies.some(k => dist(s, k) < 230))) : null;
+      // Grown carnivores hunt young blobs from other families, unless they have someone to look after.
+      const hunt = grown(b) && !b.rest && !b.scare && !b.love && !mate && !(parent && young) && b.diet === 'carn' ? closest(b, S.blobs, ours(b) ? 130 : 210, o => canEat(b, o) && !grown(o) && o.m * 1.25 < b.m && !hidden(o)) : null;
+      b.prey = hunt && !threat ? hunt.id : 0; b.chase = b.prey ? (b.chase || 0) + dt : 0; if (b.chase > 4.5) { b.rest = 9; b.prey = 0 }
+      const scary = b.scare || !ours(b) && !grown(b) && me.diet === 'carn' && me.m > b.m * 1.2 && dist(b, me) < 130;
       if (threat) go(b, threat, sp * 1.12, dt);
+      else if (scary && dist(b, me) < 420) flee(b, me, sp * (b.scare ? .95 : .8), dt);
+      else if (b.prey) go(b, hunt, sp * .9, dt);
       else if (foe && (foe.m > b.m * .7 || foe.chase > 0) && !hidden(b)) flee(b, foe, sp * 1.05, dt);
       else if (!young && !byId(me.mate) && single(b) && dist(b, me) < rad(b) + rad(me) + 110) go(b, me, sp * .35, dt, rad(b) + rad(me) + 12); // curious: waits for you
       else {
@@ -299,6 +308,25 @@ function step(dt) {
   // Everyone gives way to everyone; whoever is heavier moves less.
   const solid = S.blobs.filter(b => !b.egg);
   for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++) { const a = solid[i], b = solid[j], d = dist(a, b) || 1, gap = (rad(a) + rad(b)) * .9 - d; if (gap > 0) { const x = (b.x - a.x) / d * gap, y = (b.y - a.y) / d * gap, q = a.m / (a.m + b.m); b.x += x * q; b.y += y * q; a.x -= x * (1 - q); a.y -= y * (1 - q) } }
+
+  // Blobs eating blobs. You bite by dashing, so staying close to someone you like is safe.
+  const touch = (a, b) => dist(a, b) < (rad(a) + rad(b)) * .95 + 5;
+  if (me.dash > 0) for (const b of solid) {
+    if (b === me || ours(b) || !touch(me, b)) continue;
+    if (canEat(me, b)) {
+      if (me.m > b.m * 1.2) b.hp = 0; else b.hp -= 45 / b.tough;
+      b.hurt = .35; b.scare = 9; b.love = 0; snd.chomp(); puff(b.x, b.y, `hsl(${hueOf(b.c)} 90% 70%)`, 10);
+      if (b.hp <= 0) { b.cause = `was eaten by ${me.name}`; feed(me, clamp(b.m / 10, 2.5, 10)); S.ate++; say(`You ate ${b.name}`, 1.6) } else { knock(b, me, 300); me.dash = 0 }
+    } else if (b.prey) { knock(b, me, 420); b.prey = 0; b.rest = 7; me.dash = 0; snd.hurt() }
+  }
+  for (const h of solid) if (h.prey && h !== me) {
+    const guard = solid.find(b => (b.id === me.mate || me.par.includes(b.id)) && !b.bite && !ours(h) && touch(b, h));
+    if (guard) { guard.bite = .7; h.hp -= 24; h.hurt = .3; h.prey = 0; h.rest = 7; knock(h, guard, 420); if (h.hp <= 0) h.cause = `was beaten by ${guard.name}`; continue }
+    const b = byId(h.prey); if (!b || h.bite || b.safe || b.hp <= 0 || !touch(h, b)) continue;
+    h.bite = .9; b.hp -= (8 + 6 * clamp(h.m / b.m, 1, 3)) / b.tough; b.hurt = .35; knock(b, h, 330); puff(b.x, b.y, `hsl(${hueOf(b.c)} 90% 70%)`, 8);
+    if (b === me) { snd.hurt(); shake = calm ? 0 : 9; me.safe = .35 }
+    if (b.hp <= 0) { b.cause = `was eaten by ${h.name}`; feed(h, 3); h.prey = 0; h.rest = 14 }
+  }
 
   for (const s of [...S.bad]) {
     for (const k of ['bite', 'hurt', 'tired']) s[k] = Math.max(0, s[k] - dt);
@@ -349,9 +377,9 @@ function step(dt) {
   if (S.diet === 'carn' && rnd() < dt * 1.2 && S.food.filter(f => f.k === 3).length < 34) scrap();
   if (S.bugs.length < (S.diet === 'carn' ? 40 : 14) && rnd() < dt * (S.diet === 'carn' ? 1.5 : .5)) S.bugs.push({ ...spot(500), vx: 0, vy: 0, think: 0, tx: 0, ty: 0, face: 0 });
   if (S.bad.length < Math.min(9 + S.gen * 1.5 + dark * 4, 20) && rnd() < dt * .5) snapper(850);
-  if (S.blobs.filter(b => !b.fam && !b.mate).length < 7 && rnd() < dt * .3) wild(700);
+  if (S.blobs.filter(b => !b.fam && !b.mate).length < 11 && rnd() < dt * .3) wild(700);
 }
-const single = b => !b.fam && !b.mate && !b.egg && grown(b);
+const single = b => !b.scare && !b.prey && !b.fam && !b.mate && !b.egg && grown(b);
 function hatch(b) { b.egg = 0; b.safe = 5; puff(b.x, b.y, '#fff7dc', 12); snd.hatch(); say(`${b.name} hatched`, 2) }
 
 function died(me) {
@@ -444,6 +472,7 @@ function drawBlob(c, b, x, y, r, t) {
     if (L) { c.fillStyle = `hsl(${L.iris} 80% 42%)`; c.beginPath(); c.arc(px, py, er * .74, 0, TAU); c.fill() }
     c.fillStyle = '#17212f'; c.beginPath(); c.arc(px, py, er * (L ? .5 : .68), 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(px - er * .22, py - er * .28, er * .26, 0, TAU); c.fill();
   }
+  if (b.prey) { c.strokeStyle = '#17212f'; c.lineWidth = r * .1; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(lx + s * r * .1, ly - r * .3); c.lineTo(lx + s * r * .52, ly - r * .5); c.stroke() } }
   const mark = L || b.mark; if (mark) drawMark(c, mark.mark, 0, -r * (eyes === 1 && !grown(b) ? .66 : .57), r * .15, mark.hue);
   if (elder(b)) { c.strokeStyle = '#fff'; c.lineWidth = r * .11; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * r * .16 + lx, -r * .4 + ly); c.lineTo(s * r * .52 + lx, -r * .34 + ly); c.stroke() } }
   c.strokeStyle = '#17212f'; c.lineWidth = Math.max(1.5, r * .06); c.beginPath(); if (b.hurt || b.hp < 30) c.arc(lx, r * .44 + ly, r * .13, Math.PI, TAU); else c.arc(lx, r * .2 + ly, r * .16, 0, Math.PI); c.stroke();
@@ -525,6 +554,8 @@ function draw(t, dt) {
     const y = e.y - rad(e) * 1.5, tag = me.par.includes(e.id) ? 'parent' : me.mate === e.id ? 'partner' : e.par.includes(me.id) && !(e.egg > 0) ? 'kid' : '';
     if (tag) text(`${e.name}, ${tag}`, e.x, y, 14);
     if (e.hp < 99 && tag) { const w = 44 / Z; g.fillStyle = '#0b3b46'; g.fillRect(e.x - w / 2, y + 5 / Z, w, 5 / Z); g.fillStyle = '#ff5c86'; g.fillRect(e.x - w / 2, y + 5 / Z, w * clamp(e.hp / 100, 0, 1), 5 / Z) }
+    if (e.prey && !ours(e)) text('Hunting!', e.x, y, 14, '#ffd84d');
+    else if (canEat(me, e) && me.m > e.m * 1.2 && dist(e, me) < 340) drawMeat({ x: e.x + (looking && single(e) ? 30 / Z : 0), y: y - 4 / Z }, 0);
     if (looking && single(e)) {
       const q = 13 / Z; heartPath(g, e.x, y - 6 / Z, q); g.fillStyle = '#0b3b46aa'; g.fill(); g.save(); g.clip(); g.fillStyle = '#ff5c86'; g.fillRect(e.x - q * 2, y - 6 / Z + q * (1 - 2 * e.love), q * 4, q * 3); g.restore(); heartPath(g, e.x, y - 6 / Z, q); g.strokeStyle = '#fff'; g.lineWidth = 2.5 / Z; g.stroke();
       const best = [['fast', e.speed], ['tough', e.tough], ['grows quickly', e.grow]].sort((a, b) => b[1] - a[1])[0][0]; if (dist(e, me) < 340) text(`${e.name}, ${best}`, e.x, e.y + rad(e) + 22 / Z, 14);
@@ -555,7 +586,7 @@ const saveNow = () => { if (mode !== 'title' && mode !== 'choose') store.set(S) 
 /** A new family: see how it looks, then pick what it eats. */
 function choose() { wake(); fresh(); fx = []; cam.x = W / 2; cam.y = W / 2; showLook(); setMode('choose') }
 function showLook() { const [a, b] = S.blobs, all = [a, ME(), b]; $('look').replaceChildren(...all.map(o => face({ ...o, diet: '' }, o === b ? 96 : 130, o === b ? 100 : 130))) }
-function start(d) { setDiet(d); setMode('play'); say(d === 'carn' ? 'Catch bugs and grab meat' : 'Eat berries, and nibble kelp', 4) }
+function start(d) { setDiet(d); setMode('play'); say(d === 'carn' ? 'Catch bugs, or dash into smaller blobs' : 'Eat berries, and nibble kelp', 4) }
 $('play').onclick = $('again').onclick = $('restart').onclick = choose; $('reroll').onclick = () => { fresh(); showLook() };
 $('herb').onclick = () => start('herb'); $('carn').onclick = () => start('carn');
 $('cont').onclick = () => { wake(); S = saved; fx = []; const p = ME() || S.dead; cam.x = p.x; cam.y = p.y; S.dead ? showDeath() : setMode('play') };

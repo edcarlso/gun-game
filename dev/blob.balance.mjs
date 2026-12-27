@@ -6,7 +6,7 @@ await p.goto(url + 'blob/index.html'); await p.waitForFunction(() => window.blob
 for (let i = 0; i < 12; i++) {
   await p.evaluate((d) => { blobGame.setMode('paused'); document.getElementById('restart').click(); document.getElementById(d).click(); }, i % 2 ? 'carn' : 'herb');
   console.log(i % 2 ? 'carn' : 'herb', await p.evaluate(() => { const G = blobGame, cv = document.getElementById('c'); let up = 0;
-    while (G.mode === 'play' && G.S.time < 400) { const m = G.me(), r = 6 + Math.sqrt(m.m) * 3; let foe = null, fd = 170 + r; for (const s of G.S.bad) { const d = Math.hypot(s.x - m.x, s.y - m.y); if (d < fd && s.m * 1.2 > m.m) { fd = d; foe = s; } }
+    while (G.mode === 'play' && G.S.time < 400) { const m = G.me(), r = 6 + Math.sqrt(m.m) * 3; let foe = null, fd = 170 + r; for (const s of [...G.S.bad, ...G.S.blobs.filter((o) => o.prey === m.id).map((o) => ({ x: o.x, y: o.y, m: 999 }))]) { const d = Math.hypot(s.x - m.x, s.y - m.y); if (d < fd && s.m * 1.2 > m.m) { fd = d; foe = s; } }
       let g = null, gd = 1e9; const single = m.m >= 60 && !m.mate; for (const f of single ? G.S.blobs.filter((x) => !x.fam && !x.mate && x.m >= 60) : G.S.diet === 'carn' ? [...G.S.food.filter((f) => f.k === 3), ...G.S.bugs] : G.S.food.filter((f) => f.k < 3)) { const d = Math.hypot(f.x - m.x, f.y - m.y); if (d < gd) { gd = d; g = f; } }
       let dx = 0, dy = 0; if (foe) { dx = m.x - foe.x + (1600 - m.x) * .1; dy = m.y - foe.y + (1600 - m.y) * .1; } else if (g && !(single && gd < 90)) { dx = g.x - m.x; dy = g.y - m.y; }
       for (const [k, on] of [['KeyD', dx > 5], ['KeyA', dx < -5], ['KeyS', dy > 5], ['KeyW', dy < -5]]) window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: k }));

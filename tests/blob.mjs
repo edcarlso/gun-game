@@ -35,6 +35,17 @@ ok('no kids ends the family', await p.evaluate(() => blobGame.mode === 'over'));
 ok('a carnivore eats meat and not berries', await p.evaluate(() => { const G = blobGame, m = G.me(), a = { x: m.x, y: m.y, k: 3, v: 2 }, c = { x: m.x, y: m.y, k: 0, v: 1 }; G.S.food.push(a, c); G.step(1 / 30); return !G.S.food.includes(a) && G.S.food.includes(c); })); await shot('carn');
 await run(400); ok('six minutes of play stay sound', await p.evaluate(() => blobGame.S.blobs.every((x) => [x.x, x.y, x.m, x.hp].every(Number.isFinite))));
 
+await p.evaluate(() => { blobGame.setMode('paused'); for (const id of ['restart', 'carn']) document.getElementById(id).click(); });
+/** Puts a stranger beside you, dashes into it and says what became of it. */
+const meet = (o, dash = true) => p.evaluate(([o, dash]) => { const G = blobGame, S = G.S, m = G.me(); S.bad.length = 0; m.hp = 100; m.safe = 0; const b = S.blobs.find((x) => !x.fam && !x.mate && !x.mark); Object.assign(b, { x: m.x + 45, y: m.y, hp: 100, safe: 0, rest: 0, scare: 0, diet: 'herb' }, o); m.dash = dash ? 0.3 : 0; const was = m.m, id = b.id; for (let i = 0; i < 3; i++) G.step(1 / 30); return { gone: !S.blobs.some((x) => x.id === id), grew: m.m > was + 0.5, scare: b.scare > 0 }; }, [o, dash]);
+await p.evaluate(() => { blobGame.me().m = 100; for (const x of blobGame.S.blobs) if (blobGame.me().par.includes(x.id)) x.x = 200; });
+let e = await meet({ m: 40 }, false); ok('touching a blob does not eat it', !e.gone);
+e = await meet({ m: 40 }); ok('a carnivore dashes into a smaller blob and eats it', e.gone && e.grew, JSON.stringify(e));
+e = await meet({ m: 100 }); ok('one your own size is bitten and runs', !e.gone && e.scare, JSON.stringify(e));
+ok('family is never food', await p.evaluate(() => { const G = blobGame, m = G.me(), k = G.S.blobs.find((x) => m.par.includes(x.id)); Object.assign(k, { x: m.x + 45, y: m.y, m: 30, hp: 100 }); m.dash = 0.3; G.step(1 / 30); return G.S.blobs.includes(k) && k.hp === 100; }));
+await p.evaluate(() => { blobGame.S.diet = blobGame.me().diet = 'herb'; }); e = await meet({ m: 40 }); ok('a herbivore cannot eat blobs', !e.gone);
+const hunted = await p.evaluate(() => { const G = blobGame, S = G.S, m = G.me(); m.m = 20; m.hp = 100; for (const x of S.blobs) if (m.par.includes(x.id)) x.y = 200; const h = S.blobs.find((x) => !x.fam && !x.mate && !x.mark); Object.assign(h, { x: m.x + 120, y: m.y, m: 110, diet: 'carn', rest: 0, scare: 0, love: 0, hp: 100 }); m.x = h.x - 120; for (let i = 0; i < 60 && m.hp === 100; i++) { S.bad.length = 0; m.safe = 0; G.step(1 / 30); } return m.hp < 100; });
+ok('a wild carnivore hunts the young', hunted); await shot('hunt');
 // Saves from before looks and diets must still open.
 await p.evaluate(() => { blobGame.setMode('paused'); for (const id of ['restart', 'carn']) document.getElementById(id).click(); blobGame.setMode('paused'); const s = JSON.parse(localStorage.getItem('blob-family')); delete s.look; delete s.diet; for (const b of s.blobs) { delete b.look; delete b.mark; delete b.diet; } blobGame.setMode('title'); localStorage.setItem('blob-family', JSON.stringify(s)); });
 await p.reload(); await p.waitForFunction(() => window.blobGame?.S); await p.click('#cont'); ok('an old save opens and gets a look', await p.evaluate(() => blobGame.S.diet === 'herb' && blobGame.S.blobs.filter((x) => x.fam).every((x) => x.look)));
