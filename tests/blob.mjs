@@ -46,14 +46,26 @@ ok('family is never food', await p.evaluate(() => { const G = blobGame, m = G.me
 await p.evaluate(() => { blobGame.S.diet = blobGame.me().diet = 'herb'; }); e = await meet({ m: 40 }); ok('a herbivore cannot eat blobs', !e.gone);
 const hunted = await p.evaluate(() => { const G = blobGame, S = G.S, m = G.me(); m.m = 20; m.hp = 100; for (const x of S.blobs) if (m.par.includes(x.id)) x.y = 200; const h = S.blobs.find((x) => !x.fam && !x.mate && !x.mark); Object.assign(h, { x: m.x + 120, y: m.y, m: 110, diet: 'carn', rest: 0, scare: 0, love: 0, hp: 100 }); m.x = h.x - 120; for (let i = 0; i < 60 && m.hp === 100; i++) { S.bad.length = 0; m.safe = 0; G.step(1 / 30); } return m.hp < 100; });
 ok('a wild carnivore hunts the young', hunted); await shot('hunt');
+await p.evaluate(() => { blobGame.setMode('paused'); for (const id of ['restart', 'carn']) document.getElementById(id).click(); });
+ok('you cannot evolve on an empty bar', await p.evaluate(() => { blobGame.evolve(); return blobGame.mode === 'play'; }));
+await p.evaluate(() => { const G = blobGame, m = G.me(), o = G.S.blobs.find((x) => x.id === m.par[0]); G.S.blobs.push({ ...o, id: ++G.S.ids, par: [m.id, 0], m: 14, evo: {} }); for (let i = 0; i < 6; i++) G.feed(m, 3); G.S.bad.length = 0; });
+await shot('ready'); await p.keyboard.press('KeyQ'); await shot('evolve');
+ok('a full bar offers three evolutions', await p.evaluate(() => blobGame.mode === 'evolve' && document.querySelectorAll('#evos .kid').length === 3 && !document.querySelector('[data-evo=gut]')));
+const took = await p.evaluate(() => document.querySelector('#evos .kid').dataset.evo); await p.click('#evos .kid');
+ok('you and your kids get it', await p.evaluate((k) => { const G = blobGame; return G.mode === 'play' && G.me().evo[k] === 1 && G.S.blobs.filter((x) => x.par.includes(G.S.me)).every((x) => x.evo[k] === 1); }, took));
+const bitten = (evo) => p.evaluate((evo) => { const G = blobGame, m = G.me(), S = G.S; Object.assign(m, { evo, hp: 100, safe: 0, dash: 0, m: 60, tough: 1, x: 1600, y: 300 }); for (const x of S.blobs) if (x !== m) x.y = 2900; const s = { x: 1610, y: 300, vx: 0, vy: 0, kx: 0, ky: 0, m: 100, hp: 60, tired: 0, chase: 0, bite: 0, hurt: 0, think: 0, tx: 0, ty: 0, face: 0, ph: 1 }; S.bad = [s]; G.step(1 / 30); return { lost: 100 - m.hp, stung: 60 - s.hp }; }, evo);
+const bare = await bitten({}), tough = await bitten({ shell: 2, spikes: 2 });
+ok('a shell softens bites and spikes sting', bare.lost > 0 && tough.lost < bare.lost * 0.8 && !bare.stung && tough.stung >= 30, JSON.stringify([bare, tough]));
 // Saves from before looks and diets must still open.
-await p.evaluate(() => { blobGame.setMode('paused'); for (const id of ['restart', 'carn']) document.getElementById(id).click(); blobGame.setMode('paused'); const s = JSON.parse(localStorage.getItem('blob-family')); delete s.look; delete s.diet; for (const b of s.blobs) { delete b.look; delete b.mark; delete b.diet; } blobGame.setMode('title'); localStorage.setItem('blob-family', JSON.stringify(s)); });
+await p.evaluate(() => { blobGame.setMode('paused'); for (const id of ['restart', 'carn']) document.getElementById(id).click(); blobGame.setMode('paused'); const s = JSON.parse(localStorage.getItem('blob-family')); delete s.look; delete s.diet; delete s.dna; delete s.evos; for (const b of s.blobs) { delete b.look; delete b.mark; delete b.diet; delete b.evo; } blobGame.setMode('title'); localStorage.setItem('blob-family', JSON.stringify(s)); });
 await p.reload(); await p.waitForFunction(() => window.blobGame?.S); await p.click('#cont'); ok('an old save opens and gets a look', await p.evaluate(() => blobGame.S.diet === 'herb' && blobGame.S.blobs.filter((x) => x.fam).every((x) => x.look)));
 ok('no script errors', !errors.length, errors.join('\n'));
 
 if (process.env.SHOTS) {
   await p.evaluate(() => { const box = document.createElement('div'); box.id = 'sheet'; box.style.cssText = 'position:fixed;inset:0;z-index:9;background:#2bb3ad;display:flex;flex-wrap:wrap;gap:4px'; document.body.append(box); blobGame.setMode('paused'); document.getElementById('restart').click(); for (let i = 0; i < 21; i++) { document.getElementById('reroll').click(); box.append(...[...document.getElementById('look').children].slice(0, 2)); } });
   await p.screenshot({ path: `${process.env.SHOTS}/looks.png` });
+  await p.evaluate(() => { const box = document.getElementById('sheet'), G = blobGame; box.replaceChildren(); for (const n of [1, 3]) for (const k of ['fins', 'shell', 'spikes', 'jaws', 'glow', 'jet', 'camo', 'all']) { G.setMode('paused'); for (const id of ['restart', 'carn']) document.getElementById(id).click(); const m = G.me(); m.m = 90; m.evo = k === 'all' ? { fins: n, shell: n, spikes: n, jaws: n - 1, glow: n, jet: n, camo: n - 1 } : { [k]: n - 1 }; G.S.dna = 99; G.S.offer = [k === 'all' ? 'jaws' : k]; G.evolve(); box.append(document.querySelector('#evos canvas')); } for (const c of box.children) c.style.width = '280px'; });
+  await p.screenshot({ path: `${process.env.SHOTS}/evos.png` });
 }
 const m = await b.newPage({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true }); m.on('pageerror', (e) => errors.push(e.message));
 if (!process.env.SHOTS) await m.route('**/fonts.g*/**', (r) => r.abort()); await m.goto(url + 'blob/index.html'); await m.waitForFunction(() => window.blobGame?.S);

@@ -30,7 +30,7 @@ you full screen.
 
 A second, separate game in one file, `public/blob/index.html`, served at `blob/index.html` beside Gun Game. Pick a
 herbivore or carnivore family with a look of its own, then hatch as a blob with two parents, eat to grow, find a partner and raise kids; when you die you carry on as one of them. Move with
-the mouse, WASD or a drag; Space dashes, E makes a nest. `node tests/blob.mjs` tests it (`SHOTS=dir` keeps
+the mouse, WASD or a drag; Space dashes, E makes a nest, Q evolves. `node tests/blob.mjs` tests it (`SHOTS=dir` keeps
 pictures); `node dev/blob.balance.mjs` lets a simple bot play twelve lives to show how hard it is.
 
 ## Run it

@@ -10,7 +10,7 @@ for (let i = 0; i < 12; i++) {
       let g = null, gd = 1e9; const single = m.m >= 60 && !m.mate; for (const f of single ? G.S.blobs.filter((x) => !x.fam && !x.mate && x.m >= 60) : G.S.diet === 'carn' ? [...G.S.food.filter((f) => f.k === 3), ...G.S.bugs] : G.S.food.filter((f) => f.k < 3)) { const d = Math.hypot(f.x - m.x, f.y - m.y); if (d < gd) { gd = d; g = f; } }
       let dx = 0, dy = 0; if (foe) { dx = m.x - foe.x + (1600 - m.x) * .1; dy = m.y - foe.y + (1600 - m.y) * .1; } else if (g && !(single && gd < 90)) { dx = g.x - m.x; dy = g.y - m.y; }
       for (const [k, on] of [['KeyD', dx > 5], ['KeyA', dx < -5], ['KeyS', dy > 5], ['KeyW', dy < -5]]) window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: k }));
-      if (!up && m.m >= 60) up = Math.round(G.S.time); if (!G.noNest()) G.nest(); G.step(1 / 30); }
-    const d = G.S.dead; return JSON.stringify({ grownAt: up, end: Math.round(G.S.time), cause: d?.cause, size: Math.round((d || G.me()).m), kids: d ? G.S.blobs.filter((k) => k.par.includes(d.id)).length : null }); }));
+      if (!up && m.m >= 60) up = Math.round(G.S.time); if (!G.noNest()) G.nest(); if (G.canEvolve()) { G.evolve(); document.querySelector('#evos .kid').click(); } G.step(1 / 30); }
+    const d = G.S.dead; return JSON.stringify({ grownAt: up, end: Math.round(G.S.time), cause: d?.cause, evos: G.S.evos, size: Math.round((d || G.me()).m), kids: d ? G.S.blobs.filter((k) => k.par.includes(d.id)).length : null }); }));
 }
 await b.close(); await stop();
