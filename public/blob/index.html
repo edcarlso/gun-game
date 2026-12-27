@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Blob Family</title>
+<meta name="claude:search" content="Blob Family: a cute top-down survival game in a turquoise tide pool, for desktop and phone browsers. Hatch as a baby blob with two parents, eat berries to grow, dodge spiky snappers, find a partner, raise kids, and carry on as one of your kids when you die. An eat-and-grow life simulator with inherited looks and traits.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#1c9c9c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6c18 0 27 13 27 29S48 58 32 58 5 51 5 35 14 6 32 6z' fill='%23ff6f91'/%3E%3Ccircle cx='23' cy='32' r='6'/%3E%3Ccircle cx='42' cy='32' r='6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Chango&display=swap">
+<style>
+:root{--ink:#10313d;--foam:#f2fffb;--hot:#ff5c86;--sun:#ffd84d;--deep:#0c4a5a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#1c9c9c;color:var(--ink);font:600 17px/1.35 "Baloo 2","Trebuchet MS",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+h1,h2{font-family:Chango,"Arial Black",sans-serif;font-weight:400;line-height:1.05;margin:0}
+p{margin:0}
+[hidden]{display:none!important}
+button{font:800 18px/1 "Baloo 2","Trebuchet MS",sans-serif;color:var(--ink);background:var(--foam);border:0;border-radius:999px;min-height:48px;padding:10px 22px;cursor:pointer;touch-action:manipulation}
+button:hover{background:#fff}button:active{transform:translateY(2px)}
+button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
+button.go{background:var(--sun);box-shadow:0 5px 0 #d59a16}button.go:hover{background:#ffe47c}
+#hud{position:fixed;inset:0;pointer-events:none}
+#me{position:absolute;left:14px;top:12px;width:min(250px,56vw);color:var(--foam);text-shadow:0 1px 3px #0b3b46}
+#who{font:400 20px/1.1 Chango,"Arial Black",sans-serif}
+#stage{font-size:15px;margin-bottom:4px}
+.bar{display:grid;grid-template-columns:54px 1fr;align-items:center;gap:8px;font-size:14px;line-height:19px}
+.bar i{display:block;height:11px;border-radius:9px;background:#0b3b4699;overflow:hidden}
+.bar b{display:block;height:100%;width:50%;border-radius:9px}
+.low i{animation:low .5s infinite alternate}@keyframes low{to{box-shadow:0 0 0 3px #fff}}
+#top{position:absolute;right:12px;top:12px;display:flex;gap:8px;pointer-events:auto}
+#top button{padding:0 16px;font-size:16px;min-height:44px}
+#goal{position:absolute;left:50%;top:14px;transform:translateX(-50%);max-width:min(400px,40vw);text-align:center;background:#0b3b46cc;color:var(--foam);border-radius:18px;padding:8px 18px;font-size:16px}
+#say{position:absolute;left:50%;top:78px;transform:translateX(-50%);width:min(520px,90vw);text-align:center;color:#fff;font:400 22px/1.2 Chango,"Arial Black",sans-serif;text-shadow:0 2px 0 #0b3b46,0 0 12px #0b3b46;opacity:0;transition:opacity .3s}
+#acts{position:absolute;right:16px;bottom:20px;display:flex;gap:12px;align-items:flex-end;pointer-events:auto}
+#acts button{min-height:64px}
+#dash{width:92px;height:92px;padding:0}
+#nest{background:var(--hot);color:#2c0512}#nest:hover{background:#ff7d9f}
+.over{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 16px;overflow:auto;text-align:center}
+.dim{background:#083a47e0;color:var(--foam);justify-content:safe center}
+.dim h2{font-size:clamp(28px,6vw,44px)}.dim p{max-width:56ch}
+#title{justify-content:space-between;padding-block:6vh 5vh;color:var(--foam)}
+#title h1{font-size:clamp(46px,12vw,104px);color:#fff;text-shadow:0 5px 0 #0c4a5a,0 10px 24px #0c4a5a88}
+#title p{font-size:18px;max-width:44ch;text-shadow:0 1px 4px #0b3b46}
+#title .foot{display:grid;gap:14px;justify-items:center;background:#0b3b46cc;border-radius:26px;padding:18px 24px}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+#kids{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.kid{border-radius:26px;width:158px;padding:8px 14px 14px;display:block;text-align:left;line-height:1.2}
+.kid canvas{display:block;margin:0 auto;width:110px;height:96px}
+.kid strong{display:block;font:400 18px/1.2 Chango,"Arial Black",sans-serif;text-align:center}
+.kid small{display:block;font-size:14px;text-align:center;margin-bottom:6px;font-weight:600}
+.gene{display:grid;grid-template-columns:62px 1fr;font-size:14px;line-height:18px;align-items:center;font-weight:600}
+.gene i{height:8px;border-radius:9px;background:#10313d2b}.gene b{display:block;height:100%;border-radius:9px;background:#1c9c9c}
+#line{display:flex;gap:4px;max-width:100%;overflow-x:auto;padding:4px}
+#line figure{margin:0;flex:none;width:118px;font-size:14px;line-height:1.25}
+#line canvas{width:80px;height:70px}
+#line figcaption strong{display:block;font-size:16px}
+@media(max-width:760px){#goal{top:134px;left:14px;transform:none;max-width:calc(100vw - 28px);text-align:left;padding:5px 14px;font-size:15px}#say{top:190px}#top button{padding:0 13px}.kid{width:min(158px,44vw)}}
+@media(max-height:480px){#title{padding-block:10px}#title h1{font-size:44px}#title .foot{padding:10px 20px;gap:8px}#title p{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.low i{animation:none;box-shadow:0 0 0 2px #fff}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The tide pool"></canvas>
+
+<div id="hud" hidden>
+  <div id="me">
+    <div id="who"></div><div id="stage"></div>
+    <div class="bar" id="bHp">Health<i><b style="background:#ff5c86"></b></i></div>
+    <div class="bar" id="bFood">Food<i><b style="background:#ffd84d"></b></i></div>
+    <div class="bar" id="bAge">Age<i><b style="background:#d9f3ff"></b></i></div>
+  </div>
+  <div id="goal"></div>
+  <div id="say" role="status"></div>
+  <div id="top"><button id="mute">Sound on</button><button id="pause">Pause</button></div>
+  <div id="acts"><button id="nest" hidden>Make a nest</button><button id="dash">Dash</button></div>
+</div>
+
+<div id="title" class="over">
+  <h1>Blob Family</h1>
+  <div class="foot">
+    <p>Eat, grow up, start a family. When you die, you carry on as one of your kids.</p>
+    <div class="row"><button class="go" id="play">Hatch</button><button id="cont" hidden>Continue</button></div>
+    <p id="keys">Move with the mouse or WASD. Space to dash, E to make a nest.</p>
+  </div>
+</div>
+
+<div id="paused" class="over dim" hidden>
+  <h2>Paused</h2>
+  <p>Snappers bigger than you will lunge and bite, so dash aside. Dash into one your own size to hurt it, and eat the ones that look scared. Small blobs can hide in kelp.</p>
+  <div class="row"><button class="go" id="resume">Keep playing</button><button id="restart">Start a new family</button></div>
+</div>
+
+<div id="pick" class="over dim" hidden>
+  <h2 id="pickT"></h2><p id="pickP"></p><div id="kids"></div>
+</div>
+
+<div id="over" class="over dim" hidden>
+  <h2>The family ends here</h2><p id="overP"></p><div id="line"></div>
+  <button class="go" id="again">Start a new family</button>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id), cv = $('c'), g = cv.getContext('2d');
+const W = 3200, ADULT = 60, TAU = Math.PI * 2, SAVE = 'blob-family', DAY = 130;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, touch = matchMedia('(pointer:coarse)').matches;
+const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pickOf = a => a[Math.floor(Math.random() * a.length)];
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), rad = e => 6 + Math.sqrt(e.m) * 3;
+const hueOf = c => (212 + c * 255) % 360;           // looks run from blue through pink to lime, never the water's teal
+const store = { get() { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }, set(v) { try { localStorage.setItem(SAVE, JSON.stringify(v)) } catch {} } };
+
+/* ---------- state: plain JSON, so it can be saved whole. Blobs refer to each other by id. ---------- */
+let S, mode = 'title', muted = false, fx = [], shake = 0, saved = null;
+const cam = { x: W / 2, y: W / 2, z: 2 };
+const byId = id => S.blobs.find(b => b.id === id), ME = () => byId(S.me);
+const grown = b => b.m >= ADULT, elder = b => b.age > b.life * .8;
+const kidsOf = b => S.blobs.filter(k => k.par.includes(b.id));
+
+const nameOf = () => pickOf(['Mo','Bu','Wob','Pip','Glo','Lu','Do','Squi','Nub','Ji','Pud','Zo','Tof','Bim']) + pickOf(['mo','bly','p','do','bo','ggle','sy','ku','ni','dle','zzy','lo']);
+function blob(o) {
+  const b = { id: ++S.ids, name: nameOf(), x: W / 2, y: W / 2, vx: 0, vy: 0, kx: 0, ky: 0, m: 12, hp: 100, food: 80, age: 0, life: rnd(310, 360), par: [], mate: 0, fam: false,
+    c: rnd(), top: Math.floor(rnd(5)), pat: Math.floor(rnd(4)), speed: rnd(.8, 1.2), tough: rnd(.8, 1.2), grow: rnd(.8, 1.2), egg: 0, love: 0, dash: 0, cool: 0, bite: 0, hurt: 0, safe: 0, think: 0, tx: 0, ty: 0, face: 0, ph: rnd(9), ...o };
+  S.blobs.push(b); return b;
+}
+function child(a, b, o) {
+  const gene = k => clamp((rnd() < .5 ? a[k] : b[k]) * .6 + (a[k] + b[k]) * .2 + rnd(-.14, .16), .6, 1.7);
+  return blob({ par: [a.id, b.id], fam: true, c: clamp((a.c + b.c) / 2 + rnd(-.13, .13), 0, 1), top: (rnd() < .5 ? a : b).top, pat: (rnd() < .5 ? a : b).pat, speed: gene('speed'), tough: gene('tough'), grow: gene('grow'), ...o });
+}
+const spot = (far = 0) => { for (let i = 0; i < 30; i++) { const p = { x: rnd(80, W - 80), y: rnd(80, W - 80) }; if (!far || dist(p, ME()) > far) return p } return { x: 90, y: 90 } };
+const berry = p => S.food.push({ ...(p || spot()), k: Math.floor(rnd(3)), v: 1 });
+const meat = (e, n) => { for (let i = 0; i < n; i++) S.food.push({ x: clamp(e.x + rnd(-40, 40), 30, W - 30), y: clamp(e.y + rnd(-40, 40), 30, W - 30), k: 3, v: 2.5 }) };
+const wild = far => blob({ ...spot(far), m: rnd(62, 120), age: rnd(20, 120) });
+function snapper(far) {
+  const me = ME(), top = Math.min(75 + S.gen * 14, 190), m = rnd() < .45 ? clamp(me.m * rnd(1, 1.7), 40, 320) : rnd(26, top);
+  S.bad.push({ ...spot(far), vx: 0, vy: 0, kx: 0, ky: 0, m, hp: 60, tired: 0, chase: 0, bite: 0, hurt: 0, think: 0, tx: 0, ty: 0, face: 0, ph: rnd(9) });
+}
+function fresh() {
+  S = { ids: 0, me: 0, gen: 1, time: 0, blobs: [], bad: [], bugs: [], food: [], line: [], ate: 0, nest: 0, best: 12 };
+  const x = W / 2, y = W / 2;
+  const a = blob({ x: x - 88, y: y - 14, m: 125, age: 120, fam: true, c: rnd(0, .4) }), b = blob({ x: x + 86, y: y - 8, m: 105, age: 105, fam: true, c: rnd(.6, 1) });
+  a.mate = b.id; b.mate = a.id;
+  const me = child(a, b, { x, y: y + 22, safe: 6 }); S.me = me.id;
+  for (let i = 0; i < 150; i++) berry();
+  for (let i = 0; i < 14; i++) berry({ x: x + rnd(-300, 300), y: y + rnd(-260, 260) });
+  for (let i = 0; i < 14; i++) S.bugs.push({ ...spot(), vx: 0, vy: 0, think: 0, tx: 0, ty: 0, face: 0 });
+  for (let i = 0; i < 8; i++) wild(500);
+  for (let i = 0; i < 8; i++) snapper(800);
+}
+
+/* ---------- scenery, the same in every game ---------- */
+let seed = 7; const sr = (a, b) => (seed = (seed * 16807) % 2147483647, a + seed / 2147483647 * (b - a));
+const kelp = Array.from({ length: 17 }, () => ({ x: sr(200, W - 200), y: sr(200, W - 200), r: sr(85, 135) })).filter(k => Math.hypot(k.x - W / 2, k.y - W / 2) > 260);
+for (const k of kelp) k.f = Array.from({ length: Math.round(k.r / 3.6) }, () => { const a = sr(0, TAU), d = Math.sqrt(sr(0, 1)) * k.r; return { x: k.x + Math.cos(a) * d, y: k.y + Math.sin(a) * d, h: sr(34, 64), s: sr(0, 9), c: sr(0, 1) } }).sort((a, b) => a.y - b.y);
+const sand = Array.from({ length: 46 }, () => ({ x: sr(0, W), y: sr(0, W), r: sr(60, 210), q: sr(.45, .8), a: sr(0, 3) }));
+const decor = Array.from({ length: 210 }, () => ({ x: sr(20, W - 20), y: sr(20, W - 20), k: Math.floor(sr(0, 4)), r: sr(9, 24), a: sr(0, TAU), c: Math.floor(sr(0, 4)) }));
+const hidden = e => e.m < 100 && kelp.some(k => dist(e, k) < k.r);
+const night = () => { const t = S.time % DAY; return clamp(Math.min((t - 82) / 10, (DAY - t) / 8), 0, 1) };
+
+/* ---------- sound ---------- */
+let ac;
+function beep(f, to, len, type = 'sine', vol = .12, wait = 0) {
+  if (muted || !ac) return;
+  const o = ac.createOscillator(), v = ac.createGain(), t = ac.currentTime + wait;
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.0008, t + len); o.connect(v).connect(ac.destination); o.start(t); o.stop(t + len);
+}
+const snd = { eat: () => beep(rnd(320, 420), 760, .09), chomp: () => { beep(200, 80, .16, 'square', .07); beep(420, 820, .14, 'sine', .1, .06) }, hurt: () => beep(260, 70, .25, 'sawtooth', .1), dash: () => beep(180, 520, .16, 'triangle', .12),
+  love: () => [523, 659, 784, 1046].forEach((f, i) => beep(f, f, .22, 'sine', .1, i * .09)), hatch: () => [392, 587, 784].forEach((f, i) => beep(f, f * 1.1, .14, 'triangle', .12, i * .08)), die: () => [392, 330, 262, 196].forEach((f, i) => beep(f, f * .96, .35, 'triangle', .12, i * .2)) };
+const wake = () => { try { ac ??= new AudioContext(); if (ac.state === 'suspended') ac.resume() } catch {} };
+
+/* ---------- small effects ---------- */
+const puff = (x, y, col, n = 8, sp = 110) => { for (let i = 0; i < n && fx.length < 260; i++) { const a = rnd(TAU), v = rnd(.3, 1) * sp; fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, len: rnd(.35, .7), r: rnd(3, 7), col }) } };
+const heart = (x, y) => fx.push({ x: x + rnd(-16, 16), y, vx: rnd(-10, 10), vy: -46, t: 0, len: 1, r: rnd(7, 11), col: '#ff5c86', heart: true });
+let sayT = 0; const say = (s, t = 3) => { $('say').textContent = s; $('say').style.opacity = 1; sayT = t };
+
+/* ---------- input ---------- */
+const keys = new Set(), ptr = { on: false, x: 0, y: 0 }, joy = { id: null, x: 0, y: 0, dx: 0, dy: 0 }; let useKeys = false;
+const wish = () => {
+  const k = (...n) => n.some(x => keys.has(x)) ? 1 : 0; let x = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), y = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp');
+  if (x || y) { const d = Math.hypot(x, y); return [x / d, y / d] }
+  if (joy.id !== null) { const d = Math.hypot(joy.dx, joy.dy); return d < 8 ? [0, 0] : [joy.dx / d * Math.min(1, d / 46), joy.dy / d * Math.min(1, d / 46)] }
+  if (ptr.on && !useKeys) { const me = ME(); x = ptr.x - innerWidth / 2 - (me.x - cam.x) * cam.z; y = ptr.y - innerHeight / 2 - (me.y - cam.y) * cam.z; const d = Math.hypot(x, y), r = rad(me) * cam.z; return d < r * .6 ? [0, 0] : [x / d * Math.min(1, d / (r + 60)), y / d * Math.min(1, d / (r + 60))] }
+  return [0, 0];
+};
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey) return;
+  if (mode === 'play') {
+    if (/^(Key[WASD]|Arrow)/.test(e.code)) { keys.add(e.code); useKeys = true; e.preventDefault() }
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) dash() }
+    if (e.code === 'KeyE' && !e.repeat) nest();
+  }
+  if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) mode === 'play' ? setMode('paused') : mode === 'paused' && setMode('play');
+});
+addEventListener('keyup', e => keys.delete(e.code));
+cv.addEventListener('pointerdown', e => { wake(); if (e.pointerType === 'mouse') { ptr.on = true; useKeys = false; ptr.x = e.clientX; ptr.y = e.clientY; if (mode === 'play') dash() } else if (joy.id === null) { cv.setPointerCapture(e.pointerId); Object.assign(joy, { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }) } });
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { if (Math.hypot(e.movementX, e.movementY) > 2) useKeys = false; ptr.on = true; ptr.x = e.clientX; ptr.y = e.clientY } else if (e.pointerId === joy.id) { joy.dx = e.clientX - joy.x; joy.dy = e.clientY - joy.y; const d = Math.hypot(joy.dx, joy.dy); if (d > 60) { joy.x += joy.dx * (1 - 60 / d); joy.y += joy.dy * (1 - 60 / d) } } });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === joy.id) joy.id = null });
+const letGo = () => { keys.clear(); joy.id = null };
+addEventListener('blur', () => { letGo(); if (mode === 'play') setMode('paused') });
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') setMode('paused') });
+addEventListener('contextmenu', e => e.preventDefault());
+
+function dash() {
+  const me = ME(); if (mode !== 'play' || me.cool > 0) return;
+  let [x, y] = wish(); if (!x && !y) { x = Math.cos(me.face); y = Math.sin(me.face) }
+  const d = Math.hypot(x, y); me.kx = x / d * 560; me.ky = y / d * 560; me.dash = .3; me.cool = 1.3; me.food = Math.max(0, me.food - 2); snd.dash(); puff(me.x, me.y, '#e9fffb', 7, 70);
+}
+/** Why there can be no nest right now, or '' when there can. */
+function noNest() {
+  const me = ME(), mate = byId(me.mate); if (!mate) return 'no partner';
+  if (kidsOf(me).length >= 6) return 'Your family is full. Keep your kids safe';
+  if (S.nest > 0) return `You can make another nest in ${Math.ceil(S.nest)} seconds`;
+  if (me.food < 45) return 'Eat until your food bar is half full, then make a nest';
+  return dist(me, mate) > 260 ? `Go back to ${mate.name} to make a nest` : '';
+}
+function nest() {
+  if (mode !== 'play' || noNest()) return;
+  const me = ME(), mate = byId(me.mate), n = Math.min(rnd() < .35 ? 3 : 2, 6 - kidsOf(me).length);
+  me.food -= 30; S.nest = 35;
+  for (let i = 0; i < n; i++) child(me, mate, { x: clamp((me.x + mate.x) / 2 + (i - (n - 1) / 2) * 34, 40, W - 40), y: clamp((me.y + mate.y) / 2 + rnd(-8, 8), 40, W - 40), egg: 9 + i * .7 });
+  for (let i = 0; i < 9; i++) heart(me.x, me.y); snd.love(); say(`${n} eggs. They hatch soon`);
+}
+
+/* ---------- rules ---------- */
+function steer(e, x, y, sp, dt) { const f = Math.min(1, dt * 7); e.vx += (x * sp - e.vx) * f; e.vy += (y * sp - e.vy) * f; if (Math.hypot(e.vx, e.vy) > 12) { const a = Math.atan2(e.vy, e.vx); e.face += Math.atan2(Math.sin(a - e.face), Math.cos(a - e.face)) * f } }
+function go(e, p, sp, dt, near = 0) { const d = dist(e, p); d <= near + 2 ? steer(e, 0, 0, sp, dt) : steer(e, (p.x - e.x) / d, (p.y - e.y) / d, sp * Math.min(1, (d - near) / 40 + .2), dt) }
+function flee(e, p, sp, dt) { let x = e.x - p.x, y = e.y - p.y; const d = Math.hypot(x, y) || 1; x /= d; y /= d; if (e.x < 120) x += 1; if (e.x > W - 120) x -= 1; if (e.y < 120) y += 1; if (e.y > W - 120) y -= 1; const q = Math.hypot(x, y) || 1; steer(e, x / q, y / q, sp, dt) }
+function roam(e, home, range, sp, dt) { if ((e.think -= dt) < 0 || dist(e, { x: e.tx, y: e.ty }) < 20) { e.think = rnd(2, 5); e.tx = clamp(home.x + rnd(-range, range), 60, W - 60); e.ty = clamp(home.y + rnd(-range, range), 60, W - 60) } go(e, { x: e.tx, y: e.ty }, sp, dt) }
+function move(e, dt) { const r = rad(e) * .9; e.x = clamp(e.x + (e.vx + e.kx) * dt, r, W - r); e.y = clamp(e.y + (e.vy + e.ky) * dt, r, W - r); const f = Math.exp(-dt * 5); e.kx *= f; e.ky *= f }
+function closest(e, list, range, ok) { let best, bd = range; for (const o of list) { const d = dist(e, o); if (d < bd && o !== e && (!ok || ok(o))) { bd = d; best = o } } return best }
+const speedOf = b => 178 * b.speed * (1 - clamp((b.m - 40) / 1100, 0, .24)) * (elder(b) ? .88 : 1);
+function feed(b, v) { b.m += v * 1.35 * b.grow * 60 / (60 + b.m); b.food = Math.min(100, b.food + v * 7); b.hp = Math.min(100, b.hp + v * 1.5) }
+function knock(e, from, v) { const d = dist(e, from) || 1; e.kx += (e.x - from.x) / d * v; e.ky += (e.y - from.y) / d * v }
+
+function step(dt) {
+  S.time += dt; S.nest = Math.max(0, S.nest - dt);
+  const me = ME(), dark = night(), young = !grown(me);
+
+  for (const b of [...S.blobs]) {
+    if (b.egg > 0) { if ((b.egg -= dt) <= 0) hatch(b); continue }
+    b.age += dt; for (const k of ['dash', 'cool', 'bite', 'hurt', 'safe']) b[k] = Math.max(0, b[k] - dt);
+    const sp = speedOf(b), mine = b === me;
+    if (mine) {
+      const [x, y] = wish(); steer(me, x, y, sp, dt);
+      me.food = Math.max(0, me.food - dt * (1.2 + me.m / 200));
+      if (me.food <= 0) me.hp -= dt * 5; else if (me.food > 40) me.hp = Math.min(100, me.hp + dt * 1.6);
+      S.best = Math.max(S.best, me.m);
+    } else {
+      b.hp = Math.min(100, b.hp + dt * 2.2); if (!grown(b)) b.m += dt * .32 * b.grow;
+      const parent = me.par.includes(b.id), mate = me.mate === b.id, ward = b.par.includes(me.id) ? me : b.par.map(byId).find(p => p && !p.egg);
+      const babies = parent || mate ? S.blobs.filter(k => !k.egg && !grown(k) && k.par.includes(b.id)) : [];
+      const foe = closest(b, S.bad, 230), threat = (parent || mate) && b.hp > 30 ? S.bad.find(s => s.m < b.m * 1.9 && (dist(s, b) < 170 || mate && dist(s, me) < 210 || babies.some(k => dist(s, k) < 230))) : null;
+      if (threat) go(b, threat, sp * 1.12, dt);
+      else if (foe && (foe.m > b.m * .7 || foe.chase > 0) && !hidden(b)) flee(b, foe, sp * 1.05, dt);
+      else if (!young && !byId(me.mate) && single(b) && dist(b, me) < rad(b) + rad(me) + 110) go(b, me, sp * .35, dt, rad(b) + rad(me) + 12); // curious: waits for you
+      else {
+        const eat = closest(b, S.food, b.fam || mate ? 120 : 200), lead = mate ? me : !grown(b) && ward ? ward : parent && young ? me : null;
+        // Parents and partners leave the berries beside a hungry you alone.
+        const shy = eat && (parent || mate) && dist(eat, me) < 190;
+        if (lead && dist(b, lead) > rad(b) + rad(lead) + (parent ? 75 : 105)) go(b, lead, sp * 1.05, dt, rad(lead));
+        else if (eat && !shy) go(b, eat, sp * .8, dt);
+        else roam(b, lead || (b.fam ? me : b), lead ? 100 : b.fam ? 520 : 420, sp * .45, dt);
+        if (parent && young && me.food < 72 && dist(b, me) < 260 && (b.gift = (b.gift ?? 3) - dt) < 0) { b.gift = 5; for (let i = 0; i < 2; i++) berry({ x: clamp(me.x + rnd(-60, 60), 30, W - 30), y: clamp(me.y + rnd(-60, 60), 30, W - 30) }); heart(b.x, b.y - rad(b)); say(`${b.name} found you some food`, 2) }
+      }
+    }
+    move(b, dt);
+    const r = rad(b);
+    for (let i = S.food.length; i--;) { const f = S.food[i]; if (Math.abs(f.x - b.x) < r + 8 && dist(f, b) < r + 7) { S.food.splice(i, 1); feed(b, f.v); if (mine) { S.ate++; snd.eat(); puff(f.x, f.y, '#fff', 4, 60) } } }
+    for (let i = S.bugs.length; i--;) if (dist(S.bugs[i], b) < r + 5) { if (mine) { S.ate++; snd.chomp() } puff(S.bugs[i].x, S.bugs[i].y, '#ffb35c', 7); S.bugs.splice(i, 1); feed(b, 3) }
+  }
+
+  // Everyone gives way to everyone; whoever is heavier moves less.
+  const solid = S.blobs.filter(b => !b.egg);
+  for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++) { const a = solid[i], b = solid[j], d = dist(a, b) || 1, gap = (rad(a) + rad(b)) * .9 - d; if (gap > 0) { const x = (b.x - a.x) / d * gap, y = (b.y - a.y) / d * gap, q = a.m / (a.m + b.m); b.x += x * q; b.y += y * q; a.x -= x * (1 - q); a.y -= y * (1 - q) } }
+
+  for (const s of [...S.bad]) {
+    for (const k of ['bite', 'hurt', 'tired']) s[k] = Math.max(0, s[k] - dt);
+    const sp = 176 * (1 - clamp((s.m - 40) / 900, 0, .25)) * (1 + dark * .12), fear = closest(s, solid, 210, b => b.m > s.m * 1.2 && (b === me || b.fam));
+    const prey = s.tired ? null : closest(s, solid, 270 + dark * 90, b => b.m < s.m * 1.15 && !b.safe && (!hidden(b) || dist(b, s) < rad(b) + rad(s) + 14));
+    s.scared = !!fear && fear === me;
+    if (fear && !prey) { flee(s, fear, sp * .86, dt); s.chase = 0 }
+    else if (prey) { s.chase += dt; go(s, prey, sp, dt); const d = dist(s, prey); if (s.chase > .7 && d < 210 + rad(s) && !((s.leap = (s.leap ?? 0) - dt) > 0)) { s.leap = 2.4; s.kx = (prey.x - s.x) / d * 620; s.ky = (prey.y - s.y) / d * 620 } if (s.chase > 6) { s.tired = 4; s.chase = 0 } }
+    else { s.chase = 0; roam(s, s, 500, sp * .4, dt) }
+    move(s, dt);
+    for (const b of solid) {
+      if (b.hp <= 0 || dist(s, b) > rad(s) + rad(b) * .85) continue;
+      const hits = b === me ? me.dash > 0 : (b === byId(me.mate) || me.par.includes(b.id)) && !b.bite;
+      if (b === me && me.m > s.m * 1.2) { s.hp = 0; feed(me, clamp(s.m / 12, 3, 12)); s.eaten = true; snd.chomp(); break }
+      if (hits) { s.hp -= b === me ? 34 : 24; s.hurt = .3; b.bite = .7; if (b === me) me.dash = 0; knock(s, b, 420); s.tired = 1.6; puff(s.x, s.y, '#8b2b57', 6); if (b === me) snd.chomp(); if (s.hp <= 0) break }
+      else if (!s.bite && !b.safe && s.m > b.m * .75) {
+        s.bite = .85; const hit = (9 + 8 * clamp(s.m / b.m, .6, 3)) / b.tough; b.hp -= hit; b.hurt = .35; knock(b, s, 330); puff(b.x, b.y, `hsl(${hueOf(b.c)} 90% 70%)`, 8);
+        if (b === me) { snd.hurt(); shake = calm ? 0 : 9; me.safe = .35 }
+        if (b.hp <= 0) b.cause = 'was eaten by a snapper';
+      }
+    }
+    if (s.hp <= 0) { S.bad.splice(S.bad.indexOf(s), 1); puff(s.x, s.y, '#8b2b57', 18, 170); if (!s.eaten) meat(s, clamp(Math.round(s.m / 16), 3, 9)) }
+  }
+
+  for (const u of S.bugs) { const foe = closest(u, solid, 130); foe ? flee(u, foe, 150, dt) : roam(u, u, 260, 55, dt); u.x = clamp(u.x + u.vx * dt, 20, W - 20); u.y = clamp(u.y + u.vy * dt, 20, W - 20) }
+
+  // Falling in love: stay close to a grown blob from outside the family.
+  if (!young && !byId(me.mate)) for (const b of solid) if (single(b)) {
+    const close = dist(b, me) < rad(b) + rad(me) + 80; b.love = clamp(b.love + (close ? dt / 3.6 : -dt / 8), 0, 1);
+    if (close) { if (rnd() < dt * 4) heart(b.x, b.y - rad(b)) }
+    if (b.love >= 1) { me.mate = b.id; b.mate = me.id; b.age = Math.min(b.age, 110); b.love = 0; S.nest = 0; snd.love(); for (let i = 0; i < 12; i++) heart((b.x + me.x) / 2, (b.y + me.y) / 2); say(`${b.name} is your partner now`); break }
+  }
+
+  for (const b of [...S.blobs]) {
+    if (b.egg > 0) continue;
+    if (b.age > b.life) { b.hp = 0; b.cause = 'died of old age' }
+    if (b.hp > 0) continue;
+    b.cause ??= 'starved'; puff(b.x, b.y, `hsl(${hueOf(b.c)} 90% 70%)`, 22, 170);
+    if (b === me) return died(me);
+    const who = me.mate === b.id ? 'Your partner ' : me.par.includes(b.id) ? 'Your parent ' : b.par.includes(me.id) ? 'Your kid ' : '';
+    if (who) { say(`${who}${b.name} ${b.cause}`, 4); snd.die() }
+    if (me.mate === b.id) me.mate = 0;
+    S.blobs.splice(S.blobs.indexOf(b), 1);
+  }
+
+  // Keep the pool stocked. Later generations and nights are harder.
+  if (S.food.length < 175 - Math.min(S.gen * 7, 60) && rnd() < dt * 5) berry();
+  if (S.bugs.length < 14 && rnd() < dt * .5) S.bugs.push({ ...spot(500), vx: 0, vy: 0, think: 0, tx: 0, ty: 0, face: 0 });
+  if (S.bad.length < Math.min(9 + S.gen * 1.5 + dark * 4, 20) && rnd() < dt * .5) snapper(850);
+  if (S.blobs.filter(b => !b.fam && !b.mate).length < 7 && rnd() < dt * .3) wild(700);
+}
+const single = b => !b.fam && !b.mate && !b.egg && grown(b);
+function hatch(b) { b.egg = 0; b.safe = 5; puff(b.x, b.y, '#fff7dc', 12); snd.hatch(); say(`${b.name} hatched`, 2) }
+
+function died(me) {
+  const mate = byId(me.mate); snd.die();
+  S.line.push({ ...me, mateName: mate?.name, kids: kidsOf(me).length });
+  S.blobs.splice(S.blobs.indexOf(me), 1); if (mate) mate.mate = 0;
+  S.dead = me; saveNow(); showDeath();
+}
+function showDeath() {
+  const me = S.dead, kids = S.blobs.filter(k => k.par.includes(me.id));
+  if (!kids.length) {
+    $('overP').textContent = `${me.name} ${me.cause} with no kids to carry on. Your family lasted ${S.gen} generation${S.gen > 1 ? 's' : ''} and ${clock(S.time)}, and you ate ${S.ate} things.`;
+    $('line').replaceChildren(...S.line.map((b, i) => { const f = document.createElement('figure'), c = document.createElement('figcaption'), n = document.createElement('strong'); n.textContent = b.name; c.append(n, `Generation ${i + 1}, ${b.cause}`); f.append(face(b, 80, 70), c); return f }));
+    return setMode('over');
+  }
+  $('pickT').textContent = `${me.name} ${me.cause}`; $('pickP').textContent = 'Your family goes on. Which kid will you be?';
+  $('kids').replaceChildren(...kids.map(k => {
+    const b = document.createElement('button'); b.className = 'kid'; b.append(face(k, 110, 96));
+    b.insertAdjacentHTML('beforeend', `<strong>${k.name}</strong><small>${k.egg > 0 ? 'Still an egg' : grown(k) ? 'Grown up' : 'Young'}</small>` + [['Speed', k.speed], ['Tough', k.tough], ['Growth', k.grow]].map(([n, v]) => `<span class="gene">${n}<i><b style="width:${clamp((v - .4) / 1.3, .05, 1) * 100}%"></b></i></span>`).join(''));
+    b.onclick = () => become(k); return b;
+  }));
+  setMode('pick');
+}
+function become(k) {
+  S.me = k.id; S.gen++; S.dead = null; S.nest = 0; if (k.egg > 0) hatch(k);
+  k.safe = 5; k.hp = 100; k.food = Math.max(k.food, 75); k.love = 0;
+  for (const b of S.blobs) b.love = 0;
+  for (const s of S.bad) if (dist(s, k) < 600) Object.assign(s, spot(850), { chase: 0 });
+  const left = k.par.map(byId).find(Boolean); // the parent who is still here comes to look after you
+  if (left && dist(left, k) > 500) { left.x = clamp(k.x + 90, 60, W - 60); left.y = k.y }
+  setMode('play'); say(`You are ${k.name}, generation ${S.gen}`, 4); saveNow();
+}
+const clock = t => t < 60 ? `${Math.floor(t)} seconds` : `${Math.floor(t / 60)} min ${Math.floor(t % 60)} s`;
+
+/* ---------- drawing ---------- */
+function heartPath(c, x, y, r) { c.beginPath(); c.moveTo(x, y + r); c.bezierCurveTo(x - r * 1.7, y - r * .2, x - r * .8, y - r * 1.3, x, y - r * .4); c.bezierCurveTo(x + r * .8, y - r * 1.3, x + r * 1.7, y - r * .2, x, y + r) }
+function drawBlob(c, b, x, y, r, t) {
+  const h = hueOf(b.c);
+  if (b.egg > 0) {
+    c.save(); c.translate(x, y); if (b.egg < 3 && !calm) c.rotate(Math.sin(t * 22) * .12);
+    c.fillStyle = '#fff3d6'; c.strokeStyle = '#b98d55'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(0, 0, r * .8, r, 0, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = `hsl(${h} 80% 66%)`; for (const [a, d] of [[-.3, -.4], [.32, -.05], [-.22, .35]]) { c.beginPath(); c.arc(a * r, d * r, r * .17, 0, TAU); c.fill() } c.restore(); return;
+  }
+  const v = Math.hypot(b.vx + b.kx, b.vy + b.ky), st = clamp(v / 1500, 0, .22), dir = v > 20 ? Math.atan2(b.vy + b.ky, b.vx + b.kx) : 0, wob = calm ? .012 : .035;
+  c.save(); c.translate(x, y);
+  c.fillStyle = '#0b3b4640'; c.beginPath(); c.ellipse(0, r * .82, r * .95, r * .32, 0, 0, TAU); c.fill();
+  const P = []; for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, q = a - dir, k = r * (1 + wob * Math.sin(a * 3 + t * 4 + b.ph) + wob * Math.sin(a * 2 - t * 3)) * (1 + st * Math.cos(2 * q)); P.push([Math.cos(a) * k, Math.sin(a) * k * (Math.sin(a) > 0 ? .9 : 1)]) }
+  const body = new Path2D(); for (let i = 0; i < 14; i++) { const p = P[i], n = P[(i + 1) % 14], mx = (p[0] + n[0]) / 2, my = (p[1] + n[1]) / 2; if (!i) { const l = P[13]; body.moveTo((l[0] + p[0]) / 2, (l[1] + p[1]) / 2) } body.quadraticCurveTo(p[0], p[1], mx, my) } body.closePath();
+  // What grows on top is inherited from one parent.
+  c.lineCap = c.lineJoin = 'round'; c.strokeStyle = `hsl(${h} 70% 32%)`; c.fillStyle = `hsl(${(h + 40) % 360} 95% 66%)`; c.lineWidth = Math.max(2, r * .075);
+  const sway = Math.sin(t * 3 + b.ph) * r * .08;
+  if (b.top === 0) for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * r * .3, -r * .8); c.quadraticCurveTo(s * r * .35, -r * 1.2, s * r * .5 + sway, -r * 1.35); c.stroke(); c.beginPath(); c.arc(s * r * .5 + sway, -r * 1.38, r * .13, 0, TAU); c.fill(); c.stroke() }
+  if (b.top === 1) { c.beginPath(); c.moveTo(0, -r * .85); c.quadraticCurveTo(-r * .55 + sway, -r * 1.15, -r * .38 + sway, -r * 1.42); c.quadraticCurveTo(r * .02, -r * 1.3, 0, -r * .85); c.quadraticCurveTo(r * .05, -r * 1.3, r * .5 + sway, -r * 1.3); c.quadraticCurveTo(r * .45, -r * .95, 0, -r * .85); c.fill(); c.stroke() }
+  if (b.top === 2) for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * r * .72, -r * .55); c.lineTo(s * r * .75, -r * 1.18); c.lineTo(s * r * .25, -r * .88); c.closePath(); c.fill(); c.stroke() }
+  if (b.top === 3) { c.beginPath(); c.moveTo(-r * .4, -r * .82); for (let i = 0; i < 3; i++) { c.lineTo((-.36 + i * .36) * r + sway, -r * (i === 1 ? 1.4 : 1.22)); c.lineTo((-.16 + i * .3) * r, -r * .92) } c.closePath(); c.fill(); c.stroke() }
+  if (b.top === 4) { c.beginPath(); c.arc(sway, -r * 1.08, r * .26, 0, TAU); c.fill(); c.stroke() }
+  const f = c.createRadialGradient(-r * .3, -r * .4, r * .1, 0, 0, r * 1.15); f.addColorStop(0, `hsl(${h} 100% ${b.hurt ? 94 : 82}%)`); f.addColorStop(.55, `hsl(${h} 92% ${b.hurt ? 84 : 65}%)`); f.addColorStop(1, `hsl(${h} 78% ${b.hurt ? 74 : 50}%)`);
+  c.fillStyle = f; c.fill(body);
+  c.save(); c.clip(body); c.fillStyle = `hsl(${(h + 40) % 360} 95% 74% / .75)`;
+  if (b.pat === 1) for (const [a, d, q] of [[-.65, -.45, .2], [.6, -.6, .16], [.78, .1, .2], [-.8, .2, .15], [-.1, -.8, .15]]) { c.beginPath(); c.arc(a * r, d * r, q * r, 0, TAU); c.fill() }
+  if (b.pat === 2) for (const s of [-1, 1]) for (const d of [-.45, 0]) { c.beginPath(); c.moveTo(s * r * 1.2, d * r - r * .1); c.lineTo(s * r * .58, d * r + r * .04); c.lineTo(s * r * 1.2, d * r + r * .16); c.fill() }
+  if (b.pat === 3) { c.beginPath(); c.ellipse(0, r * .72, r * .62, r * .46, 0, 0, TAU); c.fill() }
+  c.restore(); c.stroke(body);
+  c.fillStyle = '#ffffffb0'; c.beginPath(); c.ellipse(-r * .42, -r * .58, r * .2, r * .1, -.6, 0, TAU); c.fill();
+  const lx = v > 20 ? Math.cos(b.face) * r * .13 : 0, ly = v > 20 ? Math.sin(b.face) * r * .1 : 0, er = r * (grown(b) ? .19 : .26), blink = !b.hurt && Math.sin(t * .9 + b.ph * 3) > .985;
+  for (const s of [-1, 1]) {
+    const ex = s * r * .33 + lx, ey = -r * .1 + ly;
+    if (blink) { c.lineWidth = r * .07; c.strokeStyle = '#17212f'; c.beginPath(); c.moveTo(ex - er, ey); c.lineTo(ex + er, ey); c.stroke(); continue }
+    c.fillStyle = '#fff'; c.beginPath(); c.ellipse(ex, ey, er, er * 1.12, 0, 0, TAU); c.fill(); c.fillStyle = '#17212f'; c.beginPath(); c.arc(ex + lx * .6, ey + ly * .6, er * .68, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(ex + lx * .6 - er * .22, ey + ly * .6 - er * .28, er * .26, 0, TAU); c.fill();
+  }
+  if (elder(b)) { c.strokeStyle = '#fff'; c.lineWidth = r * .11; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * r * .16 + lx, -r * .4 + ly); c.lineTo(s * r * .52 + lx, -r * .34 + ly); c.stroke() } }
+  c.strokeStyle = '#17212f'; c.lineWidth = Math.max(1.5, r * .06); c.beginPath(); if (b.hurt || b.hp < 30) c.arc(lx, r * .44 + ly, r * .13, Math.PI, TAU); else c.arc(lx, r * .2 + ly, r * .16, .15 * Math.PI, .85 * Math.PI); c.stroke();
+  c.restore();
+}
+function drawBad(c, s, t) {
+  const r = rad(s), n = 13, v = Math.hypot(s.vx, s.vy); c.save(); c.translate(s.x, s.y);
+  c.fillStyle = '#0b3b4640'; c.beginPath(); c.ellipse(0, r * .85, r, r * .3, 0, 0, TAU); c.fill();
+  c.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i / n / 2 * TAU + Math.sin(t * 2 + s.ph) * .05, q = r * (i % 2 ? .9 : 1.24 + .05 * Math.sin(t * 9 + i)); c.lineTo(Math.cos(a) * q, Math.sin(a) * q) } c.closePath();
+  c.fillStyle = s.hurt ? '#ff9db9' : s.scared ? '#a8668c' : '#5a1238'; c.strokeStyle = '#2b0519'; c.lineWidth = 3; c.lineJoin = 'round'; c.fill(); c.stroke();
+  c.fillStyle = s.scared ? '#c48aac' : '#7d2350'; c.beginPath(); c.arc(-r * .15, -r * .2, r * .62, 0, TAU); c.fill();
+  const lx = v > 12 ? Math.cos(s.face) * r * .16 : 0, ly = v > 12 ? Math.sin(s.face) * r * .12 : 0;
+  for (const k of [-1, 1]) { const ex = k * r * .36 + lx, ey = -r * .2 + ly, er = r * (s.scared ? .25 : .21); c.fillStyle = s.scared ? '#fff' : '#ffd84d'; c.beginPath(); c.arc(ex, ey, er, 0, TAU); c.fill(); c.fillStyle = '#2b0519'; c.beginPath(); c.arc(ex + lx * .4, ey + ly * .4, er * (s.scared ? .35 : .5), 0, TAU); c.fill(); if (!s.scared) { c.lineWidth = r * .13; c.beginPath(); c.moveTo(ex - k * er * 1.3, ey - er * .55); c.lineTo(ex + k * er * 1.1, ey - er * 1.35); c.stroke() } }
+  if (s.scared) { c.lineWidth = r * .07; c.beginPath(); c.arc(lx, r * .45 + ly, r * .16, Math.PI, TAU); c.stroke() }
+  else { const o = s.chase > 0 ? .3 + .1 * Math.sin(t * 14) : .17, my = r * .3 + ly; c.fillStyle = '#2b0519'; c.beginPath(); c.ellipse(lx, my, r * .48, r * o, 0, 0, TAU); c.fill(); c.fillStyle = '#fff'; for (let i = -2; i < 3; i++) for (const d of [-1, 1]) { const a = r * o * d * Math.sqrt(1 - (i / 3.2) ** 2); c.beginPath(); c.moveTo(lx + (i * .17 - .08) * r, my + a); c.lineTo(lx + (i * .17 + .08) * r, my + a); c.lineTo(lx + i * .17 * r, my + a * .25); c.fill() } }
+  c.restore();
+}
+function face(b, w, h) { const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const x = c.getContext('2d'); x.scale(2, 2); drawBlob(x, { ...b, vx: 0, vy: 0, kx: 0, ky: 0, hurt: 0, hp: 100 }, w / 2, h * .6, h * (grown(b) ? .36 : .3), 1.4); return c }
+
+// Light on the water: one repeating tile, drawn twice, drifting.
+const tile = document.createElement('canvas'); tile.width = tile.height = 420; { const x = tile.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 3; x.lineJoin = 'round'; const n = 5, u = 84, p = Array.from({ length: n * n }, () => [sr(.12, .88) * u, sr(.12, .88) * u]), at = (i, j) => { const q = p[(j + n) % n * n + (i + n) % n]; return [i * u + q[0], j * u + q[1]] }; for (let i = -1; i <= n; i++) for (let j = -1; j <= n; j++) { const a = at(i, j); for (const b of [at(i + 1, j), at(i, j + 1)]) { x.beginPath(); x.moveTo(...a); x.quadraticCurveTo((a[0] + b[0]) / 2 + (b[1] - a[1]) * .16, (a[1] + b[1]) / 2 - (b[0] - a[0]) * .16, ...b); x.stroke() } } }
+const ripple = g.createPattern(tile, 'repeat'), shade = document.createElement('canvas'), sg = shade.getContext('2d');
+const berryCol = ['#ff4778', '#ffcf33', '#ff8a3c', '#c9548a'], coral = ['#ff8f7d', '#ffc65c', '#f7a6cf', '#fff0cf'];
+function drawDecor(d) {
+  g.save(); g.translate(d.x, d.y); g.rotate(d.k === 3 ? 0 : d.a); const r = d.r; g.fillStyle = coral[d.c]; g.strokeStyle = '#0b3b4655'; g.lineWidth = 2;
+  if (d.k === 0) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, q = i % 2 ? r * .42 : r; g.lineTo(Math.cos(a) * q, Math.sin(a) * q) } g.closePath(); g.lineJoin = 'round'; g.fill(); g.stroke() }
+  else if (d.k === 1) { g.beginPath(); g.moveTo(0, r * .7); g.arc(0, 0, r * .85, Math.PI * .95, Math.PI * 2.05); g.closePath(); g.fill(); g.stroke(); g.beginPath(); for (let i = -2; i < 3; i++) { g.moveTo(0, r * .7); g.lineTo(i * r * .33, -r * .66 + Math.abs(i) * r * .12) } g.stroke() }
+  else if (d.k === 2) { g.fillStyle = ['#2b7f8b', '#3a8c90', '#5aa39c', '#26707f'][d.c]; g.beginPath(); g.ellipse(0, 0, r, r * .72, 0, 0, TAU); g.fill(); g.fillStyle = '#ffffff30'; g.beginPath(); g.ellipse(-r * .2, -r * .2, r * .5, r * .28, 0, 0, TAU); g.fill() }
+  else { g.strokeStyle = coral[d.c]; g.lineCap = 'round'; g.lineWidth = r * .24; g.beginPath(); for (const s of [-.8, -.35, .1, .55, .95]) { g.moveTo(0, r * .6); g.quadraticCurveTo(s * r * .4, -r * .1, s * r, -r * (1 - Math.abs(s) * .5)) } g.stroke() }
+  g.restore();
+}
+let VW = 0, VH = 0, DPR = 1;
+function size() { DPR = Math.min(devicePixelRatio || 1, 2); VW = innerWidth; VH = innerHeight; cv.width = VW * DPR; cv.height = VH * DPR; shade.width = Math.ceil(VW / 3); shade.height = Math.ceil(VH / 3) }
+addEventListener('resize', size); size();
+
+function draw(t, dt) {
+  const me = ME() || S.dead, small = Math.min(VW, VH), title = mode === 'title', k = 1 - Math.exp(-dt * 5);
+  const z = title ? clamp(Math.min(VW / 400, VH / 420), .9, 2.3) : clamp(small / 640, .72, 1.35) * clamp(1.45 - rad(me) / 95, .72, 1.3);
+  cam.x += (me.x - cam.x) * k; cam.y += (me.y + (title ? 20 : 0) - cam.y) * k; cam.z += (z - cam.z) * Math.min(1, dt * 2);
+  shake *= Math.exp(-dt * 9); const ox = VW / 2 - cam.x * cam.z + rnd(-shake, shake), oy = VH / 2 - cam.y * cam.z + rnd(-shake, shake), Z = cam.z;
+  const L = -ox / Z, T = -oy / Z, R = L + VW / Z, B = T + VH / Z, see = (e, r) => e.x > L - r && e.x < R + r && e.y > T - r && e.y < B + r;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = '#0d5b6e'; g.fillRect(0, 0, VW, VH);
+  g.setTransform(DPR * Z, 0, 0, DPR * Z, ox * DPR, oy * DPR);
+  g.save(); g.beginPath(); g.roundRect(-30, -30, W + 60, W + 60, 120); g.lineWidth = 34; g.strokeStyle = '#e8d09a'; g.stroke(); g.fillStyle = '#2bb3ad'; g.fill(); g.clip();
+  g.fillStyle = '#62c9b4'; for (const s of sand) if (see(s, s.r)) { g.beginPath(); g.ellipse(s.x, s.y, s.r, s.r * s.q, s.a, 0, TAU); g.fill() }
+  for (const d of decor) if (see(d, 30)) drawDecor(d);
+  g.globalAlpha = .13; g.fillStyle = ripple; for (const s of [1, -1]) { const x = calm ? 0 : Math.sin(t * .13 * s) * 60 + t * 5 * s % 420, y = calm ? 0 : Math.cos(t * .11) * 50 * s; g.save(); g.translate(x, y); if (s < 0) g.scale(1.35, 1.35); const q = s < 0 ? 1.35 : 1; g.fillRect((L - x) / q, (T - y) / q, (R - L) / q, (B - T) / q); g.restore() } g.globalAlpha = 1; g.restore();
+
+  for (const f of S.food) if (see(f, 12)) { const y = f.y + (calm ? 0 : Math.sin(t * 2.5 + f.x) * 1.5), r = f.k === 3 ? 8 : 6.5; g.fillStyle = '#0b3b4640'; g.beginPath(); g.ellipse(f.x, f.y + 7, 6, 2.5, 0, 0, TAU); g.fill(); g.fillStyle = berryCol[f.k]; g.strokeStyle = '#5a1a3c'; g.lineWidth = 1.6; g.beginPath(); g.arc(f.x, y, r, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#ffffffc0'; g.beginPath(); g.arc(f.x - 2, y - 2.4, 1.9, 0, TAU); g.fill(); if (f.k < 3) { g.strokeStyle = '#1f6b45'; g.lineWidth = 2; g.beginPath(); g.moveTo(f.x, y - 6); g.lineTo(f.x + 3, y - 10); g.stroke() } }
+  for (const u of S.bugs) if (see(u, 20)) { g.save(); g.translate(u.x, u.y); g.rotate(u.face); g.strokeStyle = '#a83c1c'; g.lineWidth = 1.5; const w = Math.sin(t * 20) * 2; g.beginPath(); for (const i of [-5, 0, 5]) { g.moveTo(i, -4); g.lineTo(i - 3 + w, -9); g.moveTo(i, 4); g.lineTo(i - 3 - w, 9) } g.moveTo(8, -2); g.lineTo(16, -5); g.moveTo(8, 2); g.lineTo(16, 5); g.stroke(); g.fillStyle = '#ff9450'; g.beginPath(); g.ellipse(0, 0, 10, 5.5, 0, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#2b0519'; g.beginPath(); g.arc(6, -2.5, 1.3, 0, TAU); g.arc(6, 2.5, 1.3, 0, TAU); g.fill(); g.restore() }
+
+  const all = [...S.blobs, ...S.bad].filter(e => see(e, rad(e) * 1.6)).sort((a, b) => a.y - b.y), text = (s, x, y, px, col = '#fff') => { g.font = `800 ${px / Z}px "Baloo 2","Trebuchet MS",sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 4 / Z; g.strokeStyle = '#0b3b46'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y) };
+  for (const e of all) {
+    if (!e.par) { drawBad(g, e, t); continue }
+    if (e === me && !title) { g.strokeStyle = '#ffffffd0'; g.lineWidth = 3 / Z; g.setLineDash([8, 7]); g.lineDashOffset = calm ? 0 : -t * 14; g.beginPath(); g.ellipse(e.x, e.y + rad(e) * .15, rad(e) * 1.35, rad(e) * 1.25, 0, 0, TAU); g.stroke(); g.setLineDash([]) }
+    g.globalAlpha = e.safe > .4 && !title && Math.sin(t * 16) > .3 ? .6 : 1; drawBlob(g, e, e.x, e.y, e.egg > 0 ? 15 : rad(e), t); g.globalAlpha = 1;
+  }
+  for (const kp of kelp) if (see(kp, kp.r + 60)) { g.globalAlpha = me && dist(me, kp) < kp.r + 20 ? .55 : .93; g.lineCap = 'round'; for (const f of kp.f) { const w = calm ? 0 : Math.sin(t * 1.6 + f.s) * 9; g.strokeStyle = f.c < .5 ? '#156b4a' : '#239158'; g.lineWidth = 9 + f.c * 5; g.beginPath(); g.moveTo(f.x, f.y); g.quadraticCurveTo(f.x - w, f.y - f.h * .5, f.x + w, f.y - f.h); g.stroke() } g.globalAlpha = 1 }
+  for (const p of fx) { g.globalAlpha = 1 - p.t / p.len; g.fillStyle = p.col; if (p.heart) heartPath(g, p.x, p.y, p.r); else { g.beginPath(); g.arc(p.x, p.y, p.r * (1 - p.t / p.len * .6), 0, TAU) } g.fill() } g.globalAlpha = 1;
+
+  const n = title ? 0 : night();
+  if (n > 0) {
+    const w = shade.width, h = shade.height; sg.globalCompositeOperation = 'source-over'; sg.clearRect(0, 0, w, h); sg.fillStyle = `rgba(18,14,62,${n * .74})`; sg.fillRect(0, 0, w, h); sg.globalCompositeOperation = 'destination-out';
+    for (const b of S.blobs) if (b === me || b.fam || b.mate === me.id) { const x = (b.x * Z + ox) / 3, y = (b.y * Z + oy) / 3, r = (b === me ? 270 : 130) * Z / 3; if (x < -r || y < -r || x > w + r || y > h + r) continue; const q = sg.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, '#000000e0'); q.addColorStop(.5, '#00000090'); q.addColorStop(1, '#00000000'); sg.fillStyle = q; sg.fillRect(x - r, y - r, r * 2, r * 2) }
+    g.setTransform(DPR, 0, 0, DPR, 0, 0); g.drawImage(shade, 0, 0, VW, VH); g.setTransform(DPR * Z, 0, 0, DPR * Z, ox * DPR, oy * DPR);
+    for (const s of S.bad) if (!s.scared && see(s, 40)) { const r = rad(s), lx = Math.cos(s.face) * r * .16, ly = Math.sin(s.face) * r * .12; g.globalAlpha = n; g.fillStyle = '#ffd84d'; for (const q of [-1, 1]) { g.beginPath(); g.arc(s.x + q * r * .36 + lx, s.y - r * .2 + ly, r * .13, 0, TAU); g.fill() } g.globalAlpha = 1 }
+  }
+  if (title || !me) return;
+
+  const looking = grown(me) && !byId(me.mate);
+  for (const e of all) if (e.par && e !== me) {
+    const y = e.y - rad(e) * 1.5, tag = me.par.includes(e.id) ? 'parent' : me.mate === e.id ? 'partner' : e.par.includes(me.id) && !(e.egg > 0) ? 'kid' : '';
+    if (tag) text(`${e.name}, ${tag}`, e.x, y, 14);
+    if (e.hp < 99 && tag) { const w = 44 / Z; g.fillStyle = '#0b3b46'; g.fillRect(e.x - w / 2, y + 5 / Z, w, 5 / Z); g.fillStyle = '#ff5c86'; g.fillRect(e.x - w / 2, y + 5 / Z, w * clamp(e.hp / 100, 0, 1), 5 / Z) }
+    if (looking && single(e)) {
+      const q = 13 / Z; heartPath(g, e.x, y - 6 / Z, q); g.fillStyle = '#0b3b46aa'; g.fill(); g.save(); g.clip(); g.fillStyle = '#ff5c86'; g.fillRect(e.x - q * 2, y - 6 / Z + q * (1 - 2 * e.love), q * 4, q * 3); g.restore(); heartPath(g, e.x, y - 6 / Z, q); g.strokeStyle = '#fff'; g.lineWidth = 2.5 / Z; g.stroke();
+      const best = [['fast', e.speed], ['tough', e.tough], ['grows quickly', e.grow]].sort((a, b) => b[1] - a[1])[0][0]; if (dist(e, me) < 340) text(`${e.name}, ${best}`, e.x, e.y + rad(e) + 22 / Z, 14);
+    }
+  }
+  // Pointers at the edge of the screen to people you may be looking for.
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const near = looking && closest(me, S.blobs, 9999, single), want = S.blobs.filter(b => !(b.egg > 0) && (b === near || b.id === me.mate || b.par.includes(me.id) || !grown(me) && me.par.includes(b.id)));
+  for (const b of want) { const x = b.x * Z + ox, y = b.y * Z + oy; if (x > 0 && y > 0 && x < VW && y < VH) continue; const a = Math.atan2(y - VH / 2, x - VW / 2), c = Math.cos(a), s = Math.sin(a), q = Math.min((VW / 2 - 30) / Math.abs(c || 1e-6), (VH / 2 - 30) / Math.abs(s || 1e-6)), px = VW / 2 + c * q, py = VH / 2 + s * q; g.fillStyle = `hsl(${hueOf(b.c)} 92% 65%)`; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 13, 0, TAU); g.fill(); g.stroke(); g.save(); g.translate(px, py); g.rotate(a); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(25, 0); g.lineTo(16, -7); g.lineTo(16, 7); g.fill(); g.restore(); if (b === near || b.id === me.mate) { heartPath(g, px, py, 6); g.fill() } }
+  if (joy.id !== null && mode === 'play') { g.strokeStyle = '#ffffff90'; g.lineWidth = 4; g.beginPath(); g.arc(joy.x, joy.y, 52, 0, TAU); g.stroke(); g.fillStyle = '#ffffffb0'; g.beginPath(); g.arc(joy.x + joy.dx * .8, joy.y + joy.dy * .8, 22, 0, TAU); g.fill() }
+}
+
+/* ---------- panels ---------- */
+function hud() {
+  const me = ME(); if (!me) return; const mate = byId(me.mate), kids = kidsOf(me), why = noNest();
+  const set = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s };
+  set('who', me.name); set('stage', `Generation ${S.gen}, ${elder(me) ? 'elder' : grown(me) ? 'grown up' : 'child'}, size ${Math.round(me.m)}`);
+  for (const [id, v, low] of [['bHp', me.hp / 100, me.hp < 35], ['bFood', me.food / 100, me.food < 22], ['bAge', me.age / me.life, elder(me)]]) { $(id).querySelector('b').style.width = clamp(v, 0, 1) * 100 + '%'; $(id).classList.toggle('low', low) }
+  set('goal', me.food < 22 ? 'You are starving. Eat something' : !grown(me) ? `Eat to grow up: size ${Math.floor(me.m)} of ${ADULT}` : !mate ? kids.length ? 'Your partner is gone. Look after your kids, or find a new one' : 'Find a blob with a heart and stay close to it' : why ? why : kids.length ? 'Your kids are your next lives. Keep them safe' : `Make a nest with ${mate.name}`);
+  $('nest').hidden = !!why; $('dash').style.opacity = me.cool > 0 ? .45 : 1;
+}
+function setMode(m) {
+  mode = m; $('hud').hidden = m === 'title' || m === 'over' || m === 'pick';
+  for (const id of ['title', 'paused', 'pick', 'over']) $(id).hidden = id !== m;
+  if (m !== 'play') letGo(); else document.activeElement?.blur?.(); if (m === 'paused') saveNow();
+}
+const saveNow = () => { if (mode !== 'title') store.set(S) };
+function start() { wake(); fresh(); fx = []; cam.x = W / 2; cam.y = W / 2; setMode('play'); say('Stay near your parents and eat', 4) }
+$('play').onclick = () => { if (saved && !$('cont').hidden) start(); else { wake(); setMode('play'); say('Stay near your parents and eat', 4) } };
+$('cont').onclick = () => { wake(); S = saved; fx = []; const p = ME() || S.dead; cam.x = p.x; cam.y = p.y; S.dead ? showDeath() : setMode('play') };
+$('again').onclick = $('restart').onclick = start; $('resume').onclick = () => { wake(); setMode('play') }; $('pause').onclick = () => setMode('paused');
+$('mute').onclick = e => { muted = !muted; e.currentTarget.textContent = muted ? 'Sound off' : 'Sound on' };
+$('dash').onpointerdown = e => { e.preventDefault(); wake(); dash() }; $('nest').onclick = nest;
+if (touch) { $('keys').textContent = 'Drag anywhere to move. Tap Dash to get away.'; }
+
+let last = 0, tick = 0;
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min((now - last) / 1000, .05); last = now; const t = now / 1000;
+  if (mode === 'play') { step(dt); if ((tick += dt) > 5) { tick = 0; saveNow() } hud(); if ((sayT -= dt) < 0) $('say').style.opacity = 0 }
+  if (mode !== 'paused') for (const p of fx) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt } fx = fx.filter(p => p.t < p.len);
+  draw(t, dt);
+}
+function boot(kept) {
+  saved = kept?.S || store.get(); if (!saved?.blobs || saved.dead && !saved.blobs.some(k => k.par.includes(saved.dead.id)) || !saved.dead && !saved.blobs.some(b => b.id === saved.me)) saved = null;
+  if (saved) { $('cont').hidden = false; $('play').textContent = 'New family' }
+  fresh(); requestAnimationFrame(frame);
+}
+const hot = window.claude?.hot; hot?.snapshot?.(() => mode === 'title' ? (saved ? { S: saved } : {}) : { S });
+hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});
+window.blobGame = { get S() { return S }, get mode() { return mode }, me: () => ME(), step, nest, setMode, noNest }; // for tests/blob.mjs
+}
+</script>
+</body>
+</html>

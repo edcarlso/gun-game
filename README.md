@@ -26,6 +26,13 @@ Progress is saved in the browser.
 No sound? Turn up the phone's volume, and tap TAP FOR SOUND if it shows. On iPhone, Share > Add to Home Screen gives
 you full screen.
 
+## Blob Family
+
+A second, separate game in one file, `public/blob/index.html`, served at `blob/index.html` beside Gun Game. You hatch as a
+blob with two parents, eat to grow, find a partner and raise kids; when you die you carry on as one of them. Move with
+the mouse, WASD or a drag; Space dashes, E makes a nest. `node tests/blob.mjs` tests it (`BALANCE=1` also lets a
+simple bot play six lives, `SHOTS=dir` keeps pictures).
+
 ## Run it
 
 Needs Node 22.
