@@ -320,8 +320,10 @@ const berry = p => S.food.push({ ...(p || spot()), k: Math.floor(rnd(3)), v: 1 }
 /** Family, by blood or as a partner: never food for each other. */
 const ours = b => !!(b.fam || b.mark || b.mate);
 const canEat = (a, b) => a.diet === 'carn' && a !== b && !(b.egg > 0) && !b.safe && !(ours(a) && ours(b)) && !(a.herd && a.herd === b.herd) && !(a.clan && a.clan === b.clan);
-/** What one bite takes. The same sum for everyone, and never enough to kill in one go. */
-const biteOf = (a, b) => Math.min(60, (9 + 8 * clamp(a.m / b.m, .6, 3)) * (1 + .2 * lv(a, 'jaws') + .15 * lv(a, 'horns')) / b.tough / armour(b));
+/** Blobs from outside the family are a little stronger: they hit harder and feel hits less, fully so from the third generation on. */
+const wildling = b => b.herd && !ours(b) ? Math.min(1, (S.gen - 1) / 2) : 0;
+/** What one bite takes, and never enough to kill in one go. */
+const biteOf = (a, b) => Math.min(60, (9 + 8 * clamp(a.m / b.m, .6, 3)) * (1 + .2 * lv(a, 'jaws') + .15 * lv(a, 'horns')) / b.tough / armour(b) * (1 + .2 * wildling(a)) / (1 + .12 * wildling(b)));
 const scrap = p => S.food.push({ ...(p || spot()), k: 3, v: 1.6 });
 /** Strangers live in groups that look alike, wander together, breed about as often as you do and never eat each other. */
 const HERD = 6, herdMax = () => S.tribal ? CAMP : 12;
@@ -348,7 +350,7 @@ function tendHerds(dt) {
     const all = S.blobs.filter(b => b.herd === h.id), big = all.filter(b => !(b.egg > 0) && grown(b)); if (!all.length) { S.herds.splice(S.herds.indexOf(h), 1); continue }
     let lead = byId(h.lead); if (!lead || lead.herd !== h.id) { lead = big.sort((a, b) => b.m - a.m)[0] || all.find(b => !(b.egg > 0)); h.lead = lead?.id || 0 }
     // Meat eaters come looking for your family every now and then.
-    if ((h.t -= dt) < 0 || lead && dist(lead, h) < 70) { h.t = 16; const me = ME(); Object.assign(h, h.diet === 'carn' && rnd() < .7 ? { x: clamp(me.x + rnd(-260, 260), 80, W - 80), y: clamp(me.y + rnd(-260, 260), 80, W - 80) } : h.home && rnd() < .6 ? { x: h.home.x + rnd(-150, 150), y: h.home.y + rnd(-150, 150) } : spot()) }
+    if ((h.t -= dt) < 0 || lead && dist(lead, h) < 70) { h.t = 16; const me = ME(); Object.assign(h, h.diet === 'carn' && rnd() < (S.gen < 4 ? .8 / S.herds.filter(o => o.diet === 'carn').length : .7) ? { x: clamp(me.x + rnd(-260, 260), 80, W - 80), y: clamp(me.y + rnd(-260, 260), 80, W - 80) } : h.home && rnd() < .6 ? { x: h.home.x + rnd(-150, 150), y: h.home.y + rnd(-150, 150) } : spot()) }
     if ((h.nest -= dt) < 0 && big.length > 1 && all.length >= herdMax()) {
       h.nest = 25; const go = big.filter(b => b !== lead && !b.trip).sort((a, b) => a.age - b.age).slice(0, 4); // a full camp: some of the family start another one
       if (h.home && S.herds.length < 8 && go.length > 2) { const n = { ...h, id: ++S.ids, home: campNear(h.home), city: 0, lead: 0, trip: null, hunt: rnd(40, 70), nest: 20 }; n.x = n.home.x; n.y = n.home.y; S.herds.push(n); for (const b of go) b.herd = n.id }
@@ -534,7 +536,7 @@ function stepArmy(dt) {
     const v = d < stop ? 0 : k.sp * (!foe && d > 260 ? 1.5 : 1), q = Math.min(1, dt * 5); u.vx += ((to.x - u.x) / d * v - u.vx) * q; u.vy += ((to.y - u.y) / d * v - u.vy) * q;
     for (const o of S.army) if (o !== u) { const x = u.x - o.x, y = u.y - o.y, gap = k.r + KIND[o.kind].r - Math.hypot(x, y); if (gap > 0) { const e = Math.hypot(x, y) || 1; u.x += x / e * gap * .3; u.y += (y / e || .1) * gap * .3 } }
     u.x = clamp(u.x + u.vx * dt, 40, W - 40); u.y = clamp(u.y + u.vy * dt, 40, W - 40); if (foe) u.face = Math.atan2(foe.y - u.y, foe.x - u.x); else if (v) u.face = Math.atan2(u.vy, u.vx);
-    if (foe && d < k.reach + 40 && u.cool < 0) { u.cool = k.cool * rnd(.85, 1.15); launch(u, u.face + rnd(-.07, .07), k.reach + 90, own ? 0 : -1, 1, { dmg: k.dmg * (own ? 1 + .25 * built('lab') : .85 + .15 * S.level), who: own ? '' : `an army from ${city.name}`, hue: own ? S.look.hue : city.hue, big: u.kind === 'tank' }) }
+    if (foe && d < k.reach + 40 && u.cool < 0) { u.cool = k.cool * rnd(.85, 1.15); launch(u, u.face + rnd(-.07, .07), k.reach + 90, own ? 0 : -1, 1, { dmg: k.dmg * (own ? 1 + .25 * built('lab') : 1 + .15 * S.level), who: own ? '' : `an army from ${city.name}`, hue: own ? S.look.hue : city.hue, big: u.kind === 'tank' }) }
   }
 }
 /** A rival city that has run out of health joins you, with some of its soldiers. */
@@ -581,13 +583,13 @@ function step(dt) {
       // The grown-ups of your family drive hunters off, unless they are badly hurt themselves.
       const guard = ours(b) && grown(b) && b.hp > 35, threat = guard ? hunters.find(h => !ours(h) && ours(byId(h.prey) || {}) && h.m < b.m * 1.9 && (dist(h, b) < 170 || mate && dist(h, me) < 210 || babies.some(k => dist(h, k) < 230) || S.tribal && !b.trip && dist(h, b) < 420 && (byId(h.prey).camp || 0) === (b.camp || 0)))
         : S.tribal && b.clan && !ours(b) && grown(b) && b.hp > 35 && !b.trip && !b.scare ? hunters.find(h => h.clan !== b.clan && dist(h, b) < 330 && h.m < b.m * 1.9 && byId(h.prey)?.clan === b.clan) : null; // other tribes stand up for each other too
-      // Meat eaters from other groups hunt your whole family, and the young of anyone else. No more than three go for the same blob.
+      // Meat eaters from other groups hunt your whole family, and the young of anyone else. No more than three go for the same blob, two in a young family.
       const range = ours(b) ? 130 : 300 + dark * 80, fair = o => S.tribal ? o.m * .8 < b.m : ours(b) || !ours(o) ? !grown(o) && o.m * 1.25 < b.m : o.m * .8 < b.m;
       const quarry = b.trip > 0 && !mate && !b.guard ? quarryOf(b.trip) : null;
-      const hunt = quarry?.par ? dist(b, quarry) < 340 && b.hp > 35 ? quarry : null : grown(b) && b.diet === 'carn' && !b.trip && !b.guard && !b.rest && !b.scare && !b.love && b.hp > 35 && !mate && !(parent && young) ? closest(b, S.blobs, range, o => canEat(b, o) && fair(o) && dist(b, o) < range * (1 - .18 * lv(o, 'camo')) && (!hidden(o) || meets(b, o)) && !(ours(o) && atHome(o)) && !(ours(o) && atHome(b)) && hunters.filter(h => h !== b && h.prey === o.id).length < 3) : null;
+      const hunt = quarry?.par ? dist(b, quarry) < 340 && b.hp > 35 ? quarry : null : grown(b) && b.diet === 'carn' && !b.trip && !b.guard && !b.rest && !b.scare && !b.love && b.hp > 35 && !mate && !(parent && young) ? closest(b, S.blobs, range, o => canEat(b, o) && fair(o) && dist(b, o) < range * (1 - .18 * lv(o, 'camo')) && (!hidden(o) || meets(b, o)) && !(ours(o) && atHome(o)) && !(ours(o) && atHome(b)) && hunters.filter(h => h !== b && h.prey === o.id).length < (S.gen < 3 ? 2 : 3)) : null;
       b.prey = hunt && !threat ? hunt.id : 0; b.chase = b.prey ? (b.chase || 0) + dt : 0; if (b.chase > 7) { if (quarry) b.chase = .6; else { b.rest = 4; b.prey = 0 } }
       const scary = b.scare || !ours(b) && !grown(b) && me.diet === 'carn' && me.m > b.m * 1.2 && dist(b, me) < 130;
-      if (threat) { go(b, threat, sp * 1.12, dt); npcThrow(b, threat); if (dist(b, threat) < 260) npcDash(b, threat) }
+      if (threat && !(b.guard && dist(threat, homeOf(b) || b) > 330)) { go(b, threat, sp * 1.12, dt); npcThrow(b, threat); if (dist(b, threat) < 260) npcDash(b, threat) }
       else if (scary && dist(b, me) < 420) { flee(b, me, sp * (b.scare ? .95 : .8), dt); if (b.scare) npcThrow(b, me); if (dist(b, me) < 130) npcDash(b, me, true) }
       else if (b.prey) {
         go(b, hunt, sp * 1.06, dt); const d = dist(b, hunt);
@@ -1138,7 +1140,7 @@ function boot(kept) {
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => mode === 'title' || mode === 'choose' ? (saved ? { S: saved } : {}) : { S });
 hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});
-window.blobGame = { get S() { return S }, get mode() { return mode }, me: () => ME(), step, nest, setMode, noNest, feed, child, goAshore, siblings, maxHp, single, goTribal, npcDash, throwSpear, build, goCivil, launch, campers, settleKin, atHome, leaveBody, takeMeat, carryBody, eatBag }; // for tests/blob.mjs
+window.blobGame = { get S() { return S }, get mode() { return mode }, me: () => ME(), step, nest, setMode, noNest, feed, child, goAshore, siblings, maxHp, single, goTribal, npcDash, throwSpear, build, goCivil, launch, campers, settleKin, atHome, leaveBody, biteOf, takeMeat, carryBody, eatBag }; // for tests/blob.mjs
 }
 </script>
 </body>
