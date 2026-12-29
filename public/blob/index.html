@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Blob Family</title>
-<meta name="claude:search" content="Blob Family: a cute top-down survival game in a turquoise tide pool, for desktop and phone browsers. Pick a herbivore or carnivore family with its own look, hatch as a baby blob with two parents, eat to grow, dodge groups of hunting blobs, find a partner, raise kids, have babies born with fins, shells or spikes, become one of the babies each time your eggs hatch, and walk onto land as the fifth generation, and found a tribal village with huts and spears. An eat-and-grow life simulator with inherited looks and traits.">
+<meta name="claude:search" content="Blob Family: a cute top-down survival game in a turquoise tide pool, for desktop and phone browsers. Pick a herbivore or carnivore family with its own look, hatch as a baby blob with two parents, eat to grow, dodge groups of hunting blobs, find a partner, raise kids, have babies born with fins, shells or spikes, become one of the babies each time your eggs hatch, and walk onto land as the fifth generation, and found a tribal village with huts and spears, then a city with lasers and an army. An eat-and-grow life simulator with inherited looks and traits.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#1c9c9c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6c18 0 27 13 27 29S48 58 32 58 5 51 5 35 14 6 32 6z' fill='%23ff6f91'/%3E%3Ccircle cx='23' cy='32' r='6'/%3E%3Ccircle cx='42' cy='32' r='6'/%3E%3C/svg%3E">
@@ -49,6 +49,7 @@ button.go{background:var(--sun);box-shadow:0 5px 0 #d59a16}button.go:hover{backg
 .kid .lv{margin:0;color:#0d6b6b;font-weight:800}
 #ashore.tribe{background:linear-gradient(#2a1a4af0,#7a3a2af0 60%,#3f2412f5)}#ashore.tribe #legs{background:linear-gradient(90deg,#7fc957 50%,#d8b880 50%)}
 #spear{background:#ffa24d}#spear:hover{background:#ffb670}#build{background:var(--sun)}#build:hover{background:#ffe47c}
+#army{background:#8ff07a}#army:hover{background:#adf79c}#ashore.civ{background:linear-gradient(#10204af0,#2b5a8af0 60%,#33424ff5)}#ashore.civ #legs{background:linear-gradient(90deg,#d8b880 50%,#b9c3ca 50%)}
 #kids,#builds{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
 .kid{border-radius:26px;width:158px;padding:8px 14px 14px;display:block;text-align:left;line-height:1.2}
 .kid canvas{display:block;margin:0 auto;width:110px;height:96px}
@@ -66,7 +67,7 @@ button.go{background:var(--sun);box-shadow:0 5px 0 #d59a16}button.go:hover{backg
 #line figure{margin:0;flex:none;width:118px;font-size:14px;line-height:1.25}
 #line canvas{width:80px;height:70px}
 #line figcaption strong{display:block;font-size:16px}
-@media(max-width:760px){#goal{top:134px;left:14px;transform:none;max-width:calc(100vw - 28px);text-align:left;padding:5px 14px;font-size:15px}#say{top:190px}.tribe #goal{top:154px}.tribe #say{top:210px}#top button{padding:0 13px}.kid{width:min(158px,44vw)}}
+@media(max-width:760px){#goal{top:134px;left:14px;transform:none;max-width:calc(100vw - 28px);text-align:left;padding:5px 14px;font-size:15px}#say{top:190px}.tribe #goal{top:154px}.tribe #say{top:210px}.civ #goal{top:174px}.civ #say{top:230px}#top button{padding:0 13px}.kid{width:min(158px,44vw)}}
 @media(max-height:480px){#title{padding-block:10px}#title h1{font-size:44px}#title .foot{padding:10px 20px;gap:8px}#title p{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.low i{animation:none;box-shadow:0 0 0 2px #fff}}
 </style>
@@ -81,11 +82,12 @@ button.go{background:var(--sun);box-shadow:0 5px 0 #d59a16}button.go:hover{backg
     <div class="bar" id="bFood">Food<i><b style="background:#ffd84d"></b></i></div>
     <div class="bar" id="bAge">Age<i><b style="background:#d9f3ff"></b></i></div>
     <div class="bar" id="bStore" hidden>Store<i><b style="background:#ffa24d"></b></i></div>
+    <div class="bar" id="bCity" hidden>City<i><b style="background:#8ff07a"></b></i></div>
   </div>
   <div id="goal"></div>
   <div id="say" role="status"></div>
   <div id="top"><button id="mute">Sound on</button><button id="pause">Pause</button></div>
-  <div id="acts"><button id="nest" hidden>Make a nest</button><button id="build" hidden>Build</button><button id="spear" hidden>Spear</button><button id="dash">Dash</button></div>
+  <div id="acts"><button id="nest" hidden>Make a nest</button><button id="build" hidden>Build</button><button id="army" hidden></button><button id="spear" hidden>Spear</button><button id="dash">Dash</button></div>
 </div>
 
 <div id="title" class="over">
@@ -117,7 +119,7 @@ button.go{background:var(--sun);box-shadow:0 5px 0 #d59a16}button.go:hover{backg
 </div>
 
 <div id="building" class="over dim" hidden>
-  <h2>What will your tribe build?</h2><div id="builds"></div><button id="notYet">Not yet</button>
+  <h2 id="buildT"></h2><div id="builds"></div><button id="notYet">Not yet</button>
 </div>
 
 <div id="pick" class="over dim" hidden>
@@ -163,7 +165,18 @@ const BUILD = {
   fire: ['Bigger fire', 'Hunters stay further away from the village', 3], hut: ['New hut', 'One more egg in every nest, and faster healing at home', 3],
   spear: ['Better spears', 'Spears fly further and hit harder', 3], farm: ['Food patch', 'Food grows around the village', 3],
 };
-const built = k => S.camp?.[k] || 0, buildCost = () => 20 + 14 * Object.keys(BUILD).reduce((a, k) => a + built(k), 0), openBuilds = () => Object.keys(BUILD).filter(k => built(k) < BUILD[k][2]);
+/** What a city can build. */
+const CITY = {
+  base: ['Army base', 'Two more soldiers, and they train faster', 3], factory: ['Robot factory', 'Builds tanks, and drones from level 2', 3],
+  lab: ['Laser lab', 'You and your army shoot harder', 3], tower: ['Laser tower', 'Shoots at anyone who attacks your city', 3], shield: ['City shield', 'Your city can take more hits', 3],
+};
+/** Soldiers have the same health as any blob; tanks are bigger, so they have more. */
+const KIND = { soldier: { hp: 100, r: 20, sp: 165, reach: 240, dmg: 9, cool: 1.1 }, tank: { hp: 250, r: 34, sp: 115, reach: 300, dmg: 22, cool: 2.1 }, drone: { hp: 100, r: 19, sp: 215, reach: 210, dmg: 7, cool: .8 } };
+const CITIES = ['Goopolis', 'Squish City', 'Jelly Bay', 'Wobble Hill', 'Gloopville', 'Puddle Port', 'Splash Town', 'Bubble Heights'];
+const civAt = () => (S.tribeGen ?? tribeAt()) + TRIBE;
+const plans = () => S.civ ? CITY : BUILD, built = k => S.camp?.[k] || 0, buildCost = () => (S.civ ? 35 : 20) + 14 * Object.keys(plans()).reduce((a, k) => a + built(k), 0), openBuilds = () => Object.keys(plans()).filter(k => built(k) < plans()[k][2]);
+const cityMax = () => 600 + 250 * built('shield'), rivals = () => (S.cities || []).filter(c => !c.mine), armyMax = () => 4 + 2 * built('base') + built('factory') + S.cities.filter(c => c.mine).length;
+const towers = () => [[-215, 60], [215, 60], [0, 200]].slice(0, built('tower')).map(([x, y]) => ({ x: S.camp.x + x, y: S.camp.y + y }));
 const homeRange = () => 170 + 45 * built('fire'), atHome = b => !!S.tribal && dist(b, S.camp) < homeRange();
 const DIFF = ['Not different at all', 'A little different', 'Very different'];
 const lv = (b, k) => b.evo?.[k] || 0, armour = b => 1 + .3 * lv(b, 'shell') + .12 * lv(b, 'fur'), evosOf = b => Object.values(b.evo || {}).reduce((a, n) => a + n, 0);
@@ -186,7 +199,7 @@ function blob(o) {
   if (S.tribal) dress(b); S.blobs.push(b); return b;
 }
 /** Everyone in a tribe wears its headband. */
-function dress(b) { b.band = ours(b) ? S.look.hue : S.herds.find(h => h.id === b.herd)?.hue }
+function dress(b) { b.civ = !!S.civ; b.band = ours(b) ? S.look.hue : S.herds.find(h => h.id === b.herd)?.hue }
 /** A baby of a, who is of your line, and b. */
 function child(a, b, o, diff = roll()) {
   const L = a.look || S.look, wide = diff === 2 ? .3 : .15, mix = diff === 2 ? .45 : .2;
@@ -224,10 +237,11 @@ function makeHerd(far) {
 }
 /** Gives a group a village of its own, away from yours and the others. */
 function settle(h) {
+  if (S.civ) { const c = rivals().find(c => !S.herds.some(o => o.city === c.id)); if (c) { h.city = c.id; h.home = { x: c.x, y: c.y }; h.hue = c.hue; h.x = c.x; h.y = c.y } return }
   let best = null, bd = -1; for (let i = 0; i < 40; i++) { const q = { x: rnd(260, W - 260), y: rnd(260, W - 260) }, d = Math.min(dist(q, S.camp), ...S.herds.filter(o => o.home).map(o => dist(q, o.home))); if (d > bd) { bd = d; best = q } }
   h.home = best; h.hue = (hueOf(h.c) + 150) % 360; h.x = best.x; h.y = best.y;
 }
-const mostHerds = () => S.gen < 4 ? 3 : 4;
+const mostHerds = () => S.civ ? rivals().length : S.gen < 4 ? 3 : 4;
 /** Who leads each group and where to, and when it has its next babies. */
 function tendHerds(dt) {
   for (const h of [...S.herds]) {
@@ -279,7 +293,7 @@ function beep(f, to, len, type = 'sine', vol = .12, wait = 0) {
   o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
   v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.0008, t + len); o.connect(v).connect(ac.destination); o.start(t); o.stop(t + len);
 }
-const snd = { eat: () => beep(rnd(320, 420), 760, .09), chomp: () => { beep(200, 80, .16, 'square', .07); beep(420, 820, .14, 'sine', .1, .06) }, hurt: () => beep(260, 70, .25, 'sawtooth', .1), dash: () => beep(180, 520, .16, 'triangle', .12),
+const snd = { zap: () => beep(980, 240, .11, 'square', .05), alarm: () => { beep(440, 660, .22, 'square', .06); beep(440, 660, .22, 'square', .06, .28) }, eat: () => beep(rnd(320, 420), 760, .09), chomp: () => { beep(200, 80, .16, 'square', .07); beep(420, 820, .14, 'sine', .1, .06) }, hurt: () => beep(260, 70, .25, 'sawtooth', .1), dash: () => beep(180, 520, .16, 'triangle', .12),
   love: () => [523, 659, 784, 1046].forEach((f, i) => beep(f, f, .22, 'sine', .1, i * .09)), evolve: () => [262, 330, 392, 523, 784].forEach((f, i) => beep(f, f * 1.25, .2, 'triangle', .12, i * .07)), hatch: () => [392, 587, 784].forEach((f, i) => beep(f, f * 1.1, .14, 'triangle', .12, i * .08)), die: () => [392, 330, 262, 196].forEach((f, i) => beep(f, f * .96, .35, 'triangle', .12, i * .2)) };
 const wake = () => { try { ac ??= new AudioContext(); if (ac.state === 'suspended') ac.resume() } catch {} };
 
@@ -304,6 +318,7 @@ addEventListener('keydown', e => {
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) dash() }
     if (e.code === 'KeyE' && !e.repeat) nest();
     if (e.code === 'KeyF' && !e.repeat) throwSpear();
+    if (e.code === 'KeyG' && !e.repeat) nextOrder();
     if (e.code === 'KeyB' && !e.repeat) { build(); return }
   }
   if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) mode === 'play' ? setMode('paused') : (mode === 'paused' || mode === 'build') && setMode('play');
@@ -339,18 +354,18 @@ function nest() {
 }
 
 /** Food the tribe eats also fills its store. */
-function gather(v) { const was = canBuild(); S.store = Math.min(S.store + v, buildCost() * 1.5); if (!was && canBuild()) { say('Your store is full. Go to your campfire to build', 4); snd.hatch() } }
+function gather(v) { const was = canBuild(); S.store = Math.min(S.store + v, buildCost() * 1.5); if (!was && canBuild()) { say('Your store is full. Go to your ' + (S.civ ? 'city hall' : 'campfire') + ' to build', 4); snd.hatch() } }
 const canBuild = () => !!S.tribal && S.store >= buildCost() && openBuilds().length > 0;
 function build() {
   if (mode !== 'play' || !canBuild() || dist(ME(), S.camp) > 280) return;
   $('builds').replaceChildren(...openBuilds().map(k => {
-    const [name, does, most] = BUILD[k], b = document.createElement('button'), c = document.createElement('canvas'), x = c.getContext('2d'); b.className = 'kid'; b.dataset.build = k;
-    c.width = 220; c.height = 192; x.scale(2, 2); x.translate(55, k === 'hut' ? 80 : 68); x.scale(.7, .7); drawProp(x, { prop: k, x: 0, y: 0, n: built(k) + 1, hue: S.look.hue, mark: S.look.mark }, 1.4);
+    const [name, does, most] = plans()[k], b = document.createElement('button'), c = document.createElement('canvas'), x = c.getContext('2d'); b.className = 'kid'; b.dataset.build = k;
+    c.width = 220; c.height = 192; x.scale(2, 2); x.translate(55, k === 'hut' || S.civ ? 80 : 68); x.scale(.7, .7); drawProp(x, { prop: k, x: 0, y: 0, n: built(k) + 1, hue: S.look.hue, mark: S.look.mark }, 1.4);
     b.append(c); b.insertAdjacentHTML('beforeend', `<strong>${name}</strong><small>${does}</small><small class="lv">${built(k) + 1} of ${most}</small>`); b.onclick = () => takeBuild(k); return b;
   }));
-  setMode('build');
+  $('buildT').textContent = `What will your ${S.civ ? 'city' : 'tribe'} build?`; setMode('build');
 }
-function takeBuild(k) { S.store -= buildCost(); S.camp[k] = built(k) + 1; setMode('play'); snd.evolve(); say(`Your tribe built: ${BUILD[k][0].toLowerCase()}`); for (let i = 0; i < 3; i++) puff(S.camp.x, S.camp.y, ['#ffd84d', '#ff8a3c', '#fff'][i], 14, 260); saveNow() }
+function takeBuild(k) { S.store -= buildCost(); S.camp[k] = built(k) + 1; setMode('play'); snd.evolve(); if (k === 'shield') S.camp.hp += 250; say(`Your ${S.civ ? 'city' : 'tribe'} built: ${plans()[k][0].toLowerCase()}`); for (let i = 0; i < 3; i++) puff(S.camp.x, S.camp.y, ['#ffd84d', '#ff8a3c', '#fff'][i], 14, 260); saveNow() }
 
 /* ---------- rules ---------- */
 function steer(e, x, y, sp, dt) { const f = Math.min(1, dt * 7); e.vx += (x * sp - e.vx) * f; e.vy += (y * sp - e.vy) * f; if (Math.hypot(e.vx, e.vy) > 12) { const a = Math.atan2(e.vy, e.vx); e.face += Math.atan2(Math.sin(a - e.face), Math.cos(a - e.face)) * f } }
@@ -371,17 +386,68 @@ function npcDash(b, to, away) {
   if (b.cool > 0) return; const d = dist(b, to) || 1, wings = lv(b, 'jet') + lv(b, 'wings'), f = (away ? -560 : 560) * (1 + .16 * wings) / d;
   b.kx = (to.x - b.x) * f; b.ky = (to.y - b.y) * f; b.dash = .3; b.cool = 1.3 * (1 - .18 * Math.min(3, wings)) + rnd(.4, 1.6); puff(b.x, b.y, S.land ? '#fff8d0' : '#e9fffb', 5, 70);
 }
+/** Sends a spear or a laser on its way. side: 0 is your family, -1 an army from another city, anything else a group. */
+function launch(a, angle, reach, side, power, more) {
+  const v = S.civ ? 780 : side ? 540 : 700; S.shots.push({ x: a.x, y: a.y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, t: reach / v, side, power, by: a.id, who: a.name, ...(S.civ ? { hue: side ? 0 : S.look.hue } : {}), ...more });
+}
+/** Grown-ups of every tribe throw at whoever they are after or running from. */
+function npcThrow(b, to) {
+  const d = dist(b, to); if (!S.tribal || !grown(b) || b.aim > 0 || d < 90 || d > 380 || to.safe || ours(to) && atHome(to)) return;
+  b.aim = rnd(2.6, 4.2); const a = Math.atan2(to.y - b.y, to.x - b.x); b.face = a; launch(b, a, 420, ours(b) ? 0 : b.herd || -2, .6, { at: to.id, hue: S.civ ? b.band : undefined });
+}
 /** Spears look for the nearest enemy roughly ahead of you. */
 function throwSpear() {
   const me = ME(); if (mode !== 'play' || !S.tribal || me.aim > 0) return;
   const [wx, wy] = wish(), a = wx || wy ? Math.atan2(wy, wx) : me.face, reach = 380 + 60 * built('spear'), off = b => Math.abs(Math.atan2(Math.sin(Math.atan2(b.y - me.y, b.x - me.x) - a), Math.cos(Math.atan2(b.y - me.y, b.x - me.x) - a)));
-  const goal = closest(me, S.blobs, reach, b => b.prey && !ours(b)) || closest(me, S.blobs, reach, b => spearable(b) && off(b) < .8), to = goal ? Math.atan2(goal.y - me.y, goal.x - me.x) : a;
-  me.aim = 1; me.face = to; S.shots.push({ x: me.x, y: me.y, vx: Math.cos(to) * 700, vy: Math.sin(to) * 700, t: reach / 700 }); snd.dash();
+  const goal = closest(me, S.army || [], reach, u => u.team) || closest(me, S.blobs, reach, b => b.prey && !ours(b)) || (S.civ && closest(me, rivals(), reach + 60)) || closest(me, S.blobs, reach, b => spearable(b) && off(b) < .8), to = goal ? Math.atan2(goal.y - me.y, goal.x - me.x) : a;
+  me.aim = S.civ ? .45 : 1; me.face = to; launch(me, to, reach, 0, S.civ ? .6 * (1 + .25 * built('lab') + .1 * built('spear')) : 1 + .3 * built('spear')); S.civ ? snd.zap() : snd.dash();
 }
 /** Meat eaters may spear any stranger, plant eaters only the ones that hunt. Never someone who is falling for you. */
 const spearable = b => !ours(b) && !(b.egg > 0) && !b.safe && !b.love && (S.diet === 'carn' || b.diet === 'carn');
 
+/** Armies: every city trains its own. Yours follows you, guards the city or marches on the next one. */
+function stepArmy(dt) {
+  const me = ME(), count = (team, kind) => S.army.filter(u => u.team === team && (!kind || u.kind === kind)).length, home = S.camp;
+  const train = (team, c, tanks, drones) => { const kind = count(team, 'tank') < tanks ? 'tank' : count(team, 'drone') < drones ? 'drone' : 'soldier'; S.army.push({ id: ++S.ids, team, kind, x: c.x + rnd(-40, 40), y: c.y + 70, vx: 0, vy: 0, hp: KIND[kind].hp, cool: 1, face: 1 }) };
+  S.war += dt; S.store = Math.min(S.store + dt * (.25 + .15 * S.cities.filter(c => c.mine).length), buildCost() * 1.5);
+  home.hit = Math.max(0, (home.hit || 0) - dt); if (!home.hit) home.hp = Math.min(cityMax(), home.hp + dt * 8);
+  if ((S.drill -= dt) < 0) { S.drill = 8 / (1 + .3 * built('base')); if (count(0) < armyMax()) train(0, home, built('factory'), built('factory') - 1) }
+  if ((home.zap = (home.zap || 0) - dt) < 0) { home.zap = .9; for (const q of towers()) { const u = closest(q, S.army, 400, u => u.team); if (u) launch({ x: q.x, y: q.y - 70 }, Math.atan2(u.y - q.y + 70, u.x - q.x), 440, 0, 1, { dmg: 13 }) } }
+  for (const c of rivals()) {
+    const n = Math.min(4, S.level + Math.floor(S.war / 150)); c.hit = Math.max(0, c.hit - dt); if (!c.hit) c.hp = Math.min(c.max, c.hp + dt * 6);
+    if ((c.drill -= dt) < 0) { c.drill = 11 - n; if (count(c.id) < 3 + n) train(c.id, c, n - 1, n - 2) }
+    if ((c.raid -= dt) < 0) { c.raid = rnd(75, 115); const crew = S.army.filter(u => u.team === c.id && !u.raid); if (S.army.filter(u => u.raid).length < 5 && crew.length > 1) { for (const u of crew.slice(0, Math.min(1 + n, crew.length - 1))) u.raid = true; say(`${c.name} is attacking your city!`, 4); snd.alarm() } }
+  }
+  const march = S.order === 'attack' ? closest(home, rivals(), 9999) : null, spots = {};
+  for (const u of S.army) {
+    const k = KIND[u.kind], own = !u.team, city = own ? home : S.cities.find(c => c.id === u.team), i = spots[u.team] = (spots[u.team] ?? -1) + 1; u.cool -= dt; u.hurt = Math.max(0, (u.hurt || 0) - dt);
+    // Whom to shoot at. Nobody shoots at children.
+    const base = own && S.order === 'follow' ? me : city, far = own ? S.order === 'attack' ? 9999 : 480 : u.raid ? 9999 : 460, ok = o => dist(o, base) < far;
+    const foe = closest(u, S.army, 360, o => o.hp > 0 && !!o.team === own && ok(o)) || closest(u, S.blobs, 320, o => o.hp > 0 && !o.safe && (own ? o.prey && !ours(o) : ours(o) && grown(o)) && ok(o)) || (own ? closest(u, rivals(), 430, ok) : u.raid && dist(u, home) < 430 ? home : null);
+    const a = i * 2.4, ring = 95 + 13 * i, goal = own ? march || base : u.raid ? home : city, to = foe || { x: goal.x + Math.cos(a) * ring, y: goal.y + Math.sin(a) * ring * .8 }, d = dist(u, to) || 1, stop = foe ? k.reach * .8 : 14;
+    const v = d < stop ? 0 : k.sp * (!foe && d > 260 ? 1.5 : 1), q = Math.min(1, dt * 5); u.vx += ((to.x - u.x) / d * v - u.vx) * q; u.vy += ((to.y - u.y) / d * v - u.vy) * q;
+    for (const o of S.army) if (o !== u) { const x = u.x - o.x, y = u.y - o.y, gap = k.r + KIND[o.kind].r - Math.hypot(x, y); if (gap > 0) { const e = Math.hypot(x, y) || 1; u.x += x / e * gap * .3; u.y += (y / e || .1) * gap * .3 } }
+    u.x = clamp(u.x + u.vx * dt, 40, W - 40); u.y = clamp(u.y + u.vy * dt, 40, W - 40); if (foe) u.face = Math.atan2(foe.y - u.y, foe.x - u.x); else if (v) u.face = Math.atan2(u.vy, u.vx);
+    if (foe && d < k.reach + 40 && u.cool < 0) { u.cool = k.cool * rnd(.85, 1.15); launch(u, u.face + rnd(-.07, .07), k.reach + 90, own ? 0 : -1, 1, { dmg: k.dmg * (own ? 1 + .25 * built('lab') : .85 + .15 * S.level), who: own ? '' : `an army from ${city.name}`, hue: own ? S.look.hue : city.hue, big: u.kind === 'tank' }) }
+  }
+}
+/** A rival city that has run out of health joins you, with some of its soldiers. */
+function takeCity(c) {
+  c.mine = true; let n = 0; for (const u of S.army) if (u.team === c.id) { if (n++ < 2) { u.team = 0; u.raid = false } else u.hp = 0 }
+  for (const h of S.herds) if (h.city === c.id) { delete h.home; delete h.city } S.store = Math.min(S.store + 20, buildCost() * 1.5);
+  for (const col of ['#ffd84d', '#fff', `hsl(${S.look.hue} 90% 60%)`]) puff(c.x, c.y - 40, col, 18, 280); snd.evolve(); say(`${c.name} is yours now!`, 5);
+}
+/** Losing your own city costs you, but it is not the end. */
+function cityBroken() {
+  const had = Object.keys(CITY).filter(k => built(k)), k = had.length ? pickOf(had) : ''; if (k) S.camp[k]--; S.store *= .5; S.camp.hp = cityMax(); S.camp.hit = 0;
+  S.army = S.army.filter(u => !u.raid); for (const c of rivals()) c.raid += 60; shake = calm ? 0 : 16; snd.die(); puff(S.camp.x, S.camp.y, '#ff8a3c', 30, 300);
+  say(`Your city was broken! ${k ? `You lost: ${CITY[k][0].toLowerCase()}` : 'You lost half your store'}`, 5);
+}
+const ORDERS = { follow: 'Your army follows you', guard: 'Your army guards the city', attack: 'Your army marches on the nearest city' };
+function nextOrder() { if (mode !== 'play' || !S.civ) return; const all = Object.keys(ORDERS); S.order = all[(all.indexOf(S.order) + 1) % 3]; say(ORDERS[S.order], 2.5) }
+
 function step(dt) {
+  if (S.civ) { if (!rivals().length) return winLand(); stepArmy(dt) }
   S.time += dt; S.nest = Math.max(0, S.nest - dt);
   const me = ME(), dark = night(), young = !grown(me), hunters = S.blobs.filter(b => b.prey), love = !young && !byId(me.mate) ? closest(me, S.blobs, 9999, single) : null;
   const heal = b => dt * 1.6 * (ours(b) && atHome(b) ? 1.5 + .7 * built('hut') : 1) * (1 + .7 * lv(b, 'glow') + .5 * lv(b, 'fur')); tendHerds(dt);
@@ -408,13 +474,13 @@ function step(dt) {
       const hunt = grown(b) && b.diet === 'carn' && !b.rest && !b.scare && !b.love && b.hp > 35 && !mate && !(parent && young) ? closest(b, S.blobs, range, o => canEat(b, o) && fair(o) && dist(b, o) < range * (1 - .18 * lv(o, 'camo')) && (!hidden(o) || meets(b, o)) && !(ours(o) && atHome(o)) && !(ours(o) && atHome(b)) && hunters.filter(h => h !== b && h.prey === o.id).length < 3) : null;
       b.prey = hunt && !threat ? hunt.id : 0; b.chase = b.prey ? (b.chase || 0) + dt : 0; if (b.chase > 7) { b.rest = 4; b.prey = 0 }
       const scary = b.scare || !ours(b) && !grown(b) && me.diet === 'carn' && me.m > b.m * 1.2 && dist(b, me) < 130;
-      if (threat) { go(b, threat, sp * 1.12, dt); if (dist(b, threat) < 260) npcDash(b, threat) }
-      else if (scary && dist(b, me) < 420) { flee(b, me, sp * (b.scare ? .95 : .8), dt); if (dist(b, me) < 130) npcDash(b, me, true) }
+      if (threat) { go(b, threat, sp * 1.12, dt); npcThrow(b, threat); if (dist(b, threat) < 260) npcDash(b, threat) }
+      else if (scary && dist(b, me) < 420) { flee(b, me, sp * (b.scare ? .95 : .8), dt); if (b.scare) npcThrow(b, me); if (dist(b, me) < 130) npcDash(b, me, true) }
       else if (b.prey) {
         go(b, hunt, sp * 1.06, dt); const d = dist(b, hunt);
-        if (b.chase > .7 && d < 210 + rad(b)) npcDash(b, hunt); // dash aside
+        if (b.chase > .5) npcThrow(b, hunt); if (b.chase > .7 && d < 210 + rad(b)) npcDash(b, hunt); // dash aside
       }
-      else if (foe && !hidden(b)) { flee(b, foe, sp * 1.05, dt); if (dist(b, foe) < 150) npcDash(b, foe, true) }
+      else if (foe && !hidden(b)) { flee(b, foe, sp * 1.05, dt); npcThrow(b, foe); if (dist(b, foe) < 150) npcDash(b, foe, true) }
       else if (b === love && dist(b, me) < rad(b) + rad(me) + 110) go(b, me, sp * .35, dt, rad(b) + rad(me) + 12); // curious: waits for you
       else if (herd && herd.lead === b.id) go(b, herd, sp * .42, dt);
       else {
@@ -461,11 +527,22 @@ function step(dt) {
 
   for (const a of [...(S.shots || [])]) {
     a.x += a.vx * dt; a.y += a.vy * dt; a.t -= dt;
-    const b = solid.find(o => o.hp > 0 && (spearable(o) || o.prey && !ours(o)) && dist(a, o) < rad(o) + 12);
-    if (b) { ouch(b, a, Math.min(60, biteOf(me, b) * (1 + .3 * built('spear')))); knock(b, me, 260); snd.chomp(); b.prey = 0; b.rest = 3; if (b.diet === 'herb') b.scare = 6; if (b.hp <= 0) { b.cause = `was speared by ${me.name}`; meat(b, 4) } }
-    if (b || a.t < 0) S.shots.splice(S.shots.indexOf(a), 1);
+    const side = a.side || 0, src = byId(a.by) || { m: 70, evo: {} };
+    const b = solid.find(o => o.hp > 0 && o.id !== a.by && !o.safe && (side === 0 ? o.prey && !ours(o) || !a.dmg && spearable(o) : side === -1 ? ours(o) && grown(o) : o.id === a.at) && dist(a, o) < rad(o) + 12);
+    let hit = b;
+    if (b) {
+      ouch(b, a, a.dmg ? a.dmg * .5 / b.tough / armour(b) : Math.min(60, biteOf(src, b) * (a.power ?? 1))); knock(b, { x: a.x - a.vx * .1, y: a.y - a.vy * .1 }, a.dmg ? 90 : 240); if (src === me) snd.chomp();
+      if (side === 0) { b.prey = 0; b.rest = 3; if (src === me && b.diet === 'herb') b.scare = 6 }
+      if (b.hp <= 0) { b.cause = `was ${S.civ ? 'zapped' : 'speared'} by ${a.who || 'a stranger'}`; meat(b, 4) }
+    } else if (S.civ && side <= 0) {
+      const n = a.dmg || 22 * a.power, u = S.army.find(u => u.hp > 0 && (side ? !u.team : u.team) && dist(a, u) < KIND[u.kind].r + 11), c = !u && (side ? [S.camp] : rivals()).find(c => dist(a, { x: c.x, y: c.y - 30 }) < 80); hit = u || c;
+      if (hit) { hit.hp -= n; hit.hurt = .3; puff(a.x, a.y, '#ffe9a0', 4, 90); if (u && u.hp <= 0) { puff(u.x, u.y, '#ff9d4d', 18, 200); if (u.team) S.store = Math.min(S.store + 3, buildCost() * 1.5) } if (c) { c.hit = 5; if (c.hp <= 0) side ? cityBroken() : takeCity(c) } }
+    }
+    if (hit || a.t < 0) S.shots.splice(S.shots.indexOf(a), 1);
   }
   if (built('farm') && rnd() < dt * .3 * built('farm') && S.food.filter(f => eats(me, f) && dist(f, S.camp) < 260).length < 5 * built('farm')) { const a = rnd(TAU), d = rnd(90, 230); (S.diet === 'carn' ? scrap : berry)({ x: S.camp.x + Math.cos(a) * d, y: S.camp.y + Math.sin(a) * d }) }
+
+  if (S.civ) S.army = S.army.filter(u => u.hp > 0);
 
   for (const u of S.bugs) { const foe = closest(u, solid, 120, b => b.diet !== 'herb'); foe ? flee(u, foe, 112, dt) : roam(u, u, 260, 55, dt); u.x = clamp(u.x + u.vx * dt, 20, W - 20); u.y = clamp(u.y + u.vy * dt, 20, W - 20) }
 
@@ -522,7 +599,7 @@ const heirs = b => { const kids = kidsOf(b); return kids.length ? kids : sibling
 /** The eggs have hatched: you go on as one of the babies, and stay around as its parent. */
 function born(brood) {
   if (brood.length === 1) return become(brood[0]);
-  offer(brood, 'Your babies hatched!', 'Which one will you be?' + (S.tribal ? '' : S.land ? S.gen + 1 >= tribeAt() ? ' This one will found a tribe.' : ` Generation ${tribeAt()} will found a tribe.` : S.gen + 1 >= ASHORE ? ' This one walks out onto the real ground.' : ` Generation ${ASHORE} walks on the real ground.`)); saveNow();
+  offer(brood, 'Your babies hatched!', 'Which one will you be?' + (S.civ ? '' : S.tribal ? S.gen + 1 >= civAt() ? ' This one will build a city.' : ` Generation ${civAt()} will build a city.` : S.land ? S.gen + 1 >= tribeAt() ? ' This one will found a tribe.' : ` Generation ${tribeAt()} will found a tribe.` : S.gen + 1 >= ASHORE ? ' This one walks out onto the real ground.' : ` Generation ${ASHORE} walks on the real ground.`)); saveNow();
 }
 function offer(kids, title, text) {
   $('pickT').textContent = title; $('pickP').textContent = text;
@@ -544,6 +621,7 @@ function become(k) {
   if (left && dist(left, k) > 500) { left.x = clamp(k.x + 90, 60, W - 60); left.y = k.y }
   if (S.gen >= ASHORE && !S.land) return goAshore();
   if (S.land && !S.tribal && S.gen >= tribeAt()) return goTribal();
+  if (S.tribal && !S.civ && S.gen >= civAt()) return goCivil();
   setMode('play'); say(`You are ${k.name}, generation ${S.gen}`, 4); saveNow();
 }
 /** The family leaves the pool for good: legs for everyone, fins and tails turn into something for the ground, and a new world. */
@@ -555,9 +633,24 @@ function goAshore() {
 }
 /** Ten generations on, the family founds a village, and so does everyone else. */
 function goTribal() {
-  const me = ME(), before = face(me, 130, 130); S.tribal = true; S.store = 0; S.shots = []; S.camp = { x: W / 2, y: W / 2 };
+  const me = ME(), before = face(me, 130, 130); S.tribal = true; S.tribeGen = S.gen; S.store = 0; S.shots = []; S.camp = { x: W / 2, y: W / 2 };
   newWorld(); for (const b of S.blobs) dress(b);
-  arrive(before, 'Your family is a tribe now', `${me.name} lights the first campfire. Hunters will not come near it. You all have spears: ${touch ? 'tap Spear' : 'press F or right-click'} to throw one. The food your tribe eats also fills its store, and a full store lets you build at the fire. Other groups have villages too.`, 'Start the village');
+  arrive(before, 'Your family is a tribe now', `${me.name} lights the first campfire. Hunters will not come near it. You all have spears: ${touch ? 'tap Spear' : 'press F or right-click'} to throw one. The food your tribe eats also fills its store, and a full store lets you build at the fire. Other groups have villages and spears too. After ${TRIBE} generations as a tribe, you will build a city.`, 'Start the village');
+}
+/** Ten generations of tribe later: cities, lasers and armies, for everyone. */
+function goCivil() {
+  const me = ME(), before = face(me, 130, 130); Object.assign(S, { civ: true, level: 1, army: [], order: 'follow', store: 0 }); newLand();
+  arrive(before, 'Your village is a city now', `${me.name} opens the city hall. You have a laser blaster, and an army that ${touch ? 'the Army button gives' : 'G gives'} orders to: follow you, guard the city, or attack. Four other cities will send armies to break yours. Shoot at a city until its health runs out and it is yours.`, 'Start the city');
+}
+function newLand() {
+  S.war = 0; S.drill = 2; S.shots = []; Object.assign(S.camp, { x: W / 2, y: W / 2, hit: 0 }); S.camp.hp = cityMax(); const from = rnd(8) | 0;
+  S.cities = [0, 1, 2, 3].map(i => { const a = TAU * (i + .5) / 4 + rnd(-.16, .16), d = rnd(1250, 1450), max = 450 + 150 * S.level; return { id: i + 1, name: CITIES[(from + i) % 8], x: W / 2 + Math.cos(a) * d, y: W / 2 + Math.sin(a) * d, hue: (S.look.hue + 72 * (i + 1)) % 360, hp: max, max, hit: 0, drill: 3 + i, raid: 55 + 35 * i } });
+  newWorld(); for (const b of S.blobs) dress(b); S.army = S.army.filter(u => !u.team); S.army.forEach((u, i) => { u.x = W / 2 + Math.cos(i * 2.4) * 120; u.y = W / 2 + 60 + Math.sin(i * 2.4) * 120 });
+}
+/** All the cities are yours. The next land has stronger ones. */
+function winLand() {
+  const me = ME(), before = face(me, 130, 130); S.level++; newLand();
+  arrive(before, 'Every city is yours!', `Your family rules this land. Across the sea is another one, with four stronger cities. You keep your army and everything your city has built.`, 'On to the next land');
 }
 /** Your family arrives together somewhere new, with new groups around. */
 function newWorld() {
@@ -571,7 +664,7 @@ function newWorld() {
 function arrive(before, title, text, button) {
   const me = ME();
   const arrow = document.createElement('span'); arrow.textContent = '→'; arrow.style.fontSize = '30px'; $('legs').replaceChildren(before, arrow, face(me, 130, 130));
-  $('ashoreT').textContent = title; $('ashoreP').textContent = text; $('step').textContent = button; $('ashore').classList.toggle('tribe', !!S.tribal);
+  $('ashoreT').textContent = title; $('ashoreP').textContent = text; $('step').textContent = button; $('ashore').classList.toggle('tribe', !!S.tribal); $('ashore').classList.toggle('civ', !!S.civ);
   setMode('ashore'); snd.evolve(); saveNow();
 }
 const clock = t => t < 60 ? `${Math.floor(t)} seconds` : `${Math.floor(t / 60)} min ${Math.floor(t % 60)} s`;
@@ -640,8 +733,13 @@ function drawBlob(c, b, x, y, r, t) {
   if (b.band !== undefined) { c.fillStyle = `hsl(${b.band} 85% 45%)`; c.fillRect(-r * 1.3, -r * .87, r * 2.6, r * .14); c.fillStyle = '#fff'; for (let i = -5; i < 6; i++) { c.beginPath(); c.arc(i * r * .17, -r * .8, r * .035, 0, TAU); c.fill() } c.fillStyle = `hsl(${b.band} 85% 45% / .75)`; for (const s of [-1, 1]) for (const d of [.12, .26]) c.fillRect(s * r * .76 - r * .13, r * d, r * .26, r * .07) }
   c.restore(); c.stroke(body);
   if (b.band !== undefined) { // a feather, and a spear for the grown-ups
+    if (b.civ) { // an earpiece with a light, and a blaster for the grown-ups
+      c.lineWidth = Math.max(1.5, r * .05); c.strokeStyle = '#26313d'; c.fillStyle = '#5b6b7c'; c.beginPath(); c.arc(r * .92, -r * .5, r * .17, 0, TAU); c.fill(); c.stroke(); c.beginPath(); c.moveTo(r * .95, -r * .65); c.lineTo(r * 1.05, -r * 1.1); c.stroke(); c.fillStyle = `hsl(${b.band} 95% 65%)`; c.beginPath(); c.arc(r * 1.05, -r * 1.14, r * .09, 0, TAU); c.fill(); c.stroke();
+      if (grown(b)) { c.save(); c.translate(-r * .95, r * .35); c.fillStyle = '#e8eef3'; c.beginPath(); c.roundRect(-r * .62, -r * .13, r * .75, r * .26, r * .08); c.fill(); c.stroke(); c.fillStyle = '#5b6b7c'; c.beginPath(); c.roundRect(-r * .12, r * .08, r * .18, r * .3, r * .05); c.fill(); c.stroke(); c.fillStyle = `hsl(${b.band} 95% 60%)`; c.beginPath(); c.arc(-r * .62, 0, r * .12, 0, TAU); c.fill(); c.stroke(); c.restore() }
+    } else {
     c.lineWidth = Math.max(1.5, r * .05); c.save(); c.translate(r * .5, -r * .78); c.rotate(.45 + Math.sin(t * 3 + b.ph) * .06); c.fillStyle = `hsl(${b.band} 90% 62%)`; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(-r * .22, -r * .4, 0, -r * .75); c.quadraticCurveTo(r * .22, -r * .4, 0, 0); c.fill(); c.stroke(); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -r * .6); c.stroke(); c.restore();
     if (grown(b)) { c.save(); c.translate(-r * 1.12, r * .2); c.rotate(-.1); c.strokeStyle = '#4a2c12'; c.lineWidth = r * .13; c.beginPath(); c.moveTo(0, r * .85); c.lineTo(0, -r * .95); c.stroke(); c.strokeStyle = '#b57a3c'; c.lineWidth = r * .06; c.stroke(); c.fillStyle = '#d5dbe0'; c.strokeStyle = '#39424c'; c.lineWidth = r * .04; c.beginPath(); c.moveTo(0, -r * 1.35); c.lineTo(r * .14, -r * .92); c.lineTo(-r * .14, -r * .92); c.closePath(); c.fill(); c.stroke(); c.restore() }
+    }
     c.strokeStyle = `hsl(${h} 70% 32%)`;
   }
   c.fillStyle = '#ffffffb0'; c.beginPath(); c.ellipse(-r * .42, -r * .58, r * .2, r * .1, -.6, 0, TAU); c.fill();
@@ -694,8 +792,42 @@ function drawTree(k, t, all) { // see-through when anybody is behind it
   g.fillStyle = '#7a4c26'; g.strokeStyle = '#3f240f'; g.lineWidth = 3; g.beginPath(); g.moveTo(k.x - r * .17, k.y); g.lineTo(k.x - r * .1, y); g.lineTo(k.x + r * .1, y); g.lineTo(k.x + r * .17, k.y); g.closePath(); g.fill(); g.stroke();
   const tufts = [[-.52, .2, .55], [.52, .18, .55], [0, .34, .5], [-.25, -.3, .6], [.3, -.28, .58]]; g.strokeStyle = '#173d1c'; g.lineWidth = 6; g.beginPath(); for (const [x, q, z] of tufts) { g.moveTo(k.x + x * r + w + z * r, y + q * r); g.arc(k.x + x * r + w, y + q * r, z * r, 0, TAU) } g.stroke(); g.fillStyle = a; g.fill(); g.fillStyle = b; g.beginPath(); for (const [x, q, z] of tufts.slice(3)) { g.moveTo(k.x + x * r + w + z * r * .7, y + q * r - r * .1); g.arc(k.x + x * r + w, y + q * r - r * .1, z * r * .7, 0, TAU) } g.fill(); g.globalAlpha = 1;
 }
+/** One soldier, tank or drone. */
+function drawUnit(c, u, t) {
+  const hue = u.hue ?? (u.team ? S.cities.find(q => q.id === u.team).hue : S.look.hue), col = u.hurt ? '#fff' : `hsl(${hue} 78% 55%)`, ink = `hsl(${hue} 60% 22%)`, k = u.kind, fx = Math.cos(u.face) < 0 ? -1 : 1;
+  c.save(); c.translate(u.x, u.y); c.lineJoin = c.lineCap = 'round'; c.lineWidth = 2.5; c.strokeStyle = ink; c.fillStyle = '#10282038'; c.beginPath(); c.ellipse(0, k === 'drone' ? 26 : k === 'tank' ? 22 : 17, k === 'tank' ? 38 : 19, 7, 0, 0, TAU); c.fill();
+  const gun = (len, w) => { c.save(); c.rotate(u.face); c.fillStyle = '#d8e0e7'; c.beginPath(); c.roundRect(6, -w / 2, len, w, 3); c.fill(); c.stroke(); c.restore() };
+  if (k === 'tank') {
+    c.fillStyle = '#3a444e'; c.beginPath(); c.roundRect(-38, 2, 76, 22, 11); c.fill(); c.stroke(); c.fillStyle = '#8b98a5'; for (const x of [-26, -9, 9, 26]) { c.beginPath(); c.arc(x, 13, 6, 0, TAU); c.fill() }
+    c.fillStyle = col; c.beginPath(); c.roundRect(-33, -14, 66, 20, 8); c.fill(); c.stroke(); c.translate(0, -18); gun(40, 10); c.fillStyle = col; c.beginPath(); c.arc(0, 0, 16, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#c9f4ff'; c.beginPath(); c.arc(fx * 3, -2, 7, 0, TAU); c.fill(); c.stroke();
+  } else if (k === 'drone') {
+    c.translate(0, -14 + (calm ? 0 : Math.sin(t * 5 + u.id) * 4)); c.beginPath(); c.moveTo(-24, -8); c.lineTo(24, -8); c.stroke(); c.fillStyle = '#ffffffb0'; const w = calm ? 13 : 13 * Math.abs(Math.sin(t * 40)) + 4; for (const x of [-24, 24]) { c.beginPath(); c.ellipse(x, -13, w, 3, 0, 0, TAU); c.fill(); c.stroke() } gun(16, 6); c.fillStyle = col; c.beginPath(); c.ellipse(0, 0, 17, 13, 0, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#c9f4ff'; c.beginPath(); c.arc(fx * 5, -1, 6, 0, TAU); c.fill(); c.stroke();
+  } else {
+    const hop = calm ? 0 : Math.abs(Math.sin(t * 9 + u.id)) * Math.min(4, Math.hypot(u.vx, u.vy) / 25); c.translate(0, -hop); c.fillStyle = col; c.beginPath(); c.ellipse(0, 0, 18, 18, 0, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = '#fff'; for (const q of [-1, 1]) { c.beginPath(); c.arc(q * 6 + fx * 3, 1, 4.6, 0, TAU); c.fill() } c.fillStyle = '#10181f'; for (const q of [-1, 1]) { c.beginPath(); c.arc(q * 6 + fx * 4.5, 1, 2.3, 0, TAU); c.fill() }
+    c.fillStyle = '#4c5a49'; c.beginPath(); c.arc(0, -4, 19, Math.PI, 0); c.closePath(); c.fill(); c.stroke(); c.fillStyle = `hsl(${hue} 90% 65%)`; c.beginPath(); c.arc(0, -14, 4, 0, TAU); c.fill(); c.translate(0, 8); gun(20, 7);
+  }
+  c.restore();
+}
+/** City buildings: the hall, tower blocks, and what you can build. */
+function drawCity(c, o, t) {
+  c.save(); c.translate(o.x, o.y); c.lineJoin = c.lineCap = 'round'; c.lineWidth = 3; c.strokeStyle = '#22303c'; const n = o.n || 1, k = o.prop, main = `hsl(${o.hue} 70% 55%)`, glass = '#bfeaff', lit = i => (i * 7 + (o.x | 0)) % 3 ? glass : '#ffe27a';
+  const box = (x, w, h, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x - w / 2, -h, w, h, [6, 6, 0, 0]); c.fill(); c.stroke() }, windows = (x, w, h, y0 = 14) => { let i = 0; for (let y = y0; y < h - 14; y += 17) for (let q = -w / 2 + 8; q < w / 2 - 12; q += 15) { c.fillStyle = lit(i++); c.fillRect(x + q, -y - 9, 8, 9) } };
+  c.fillStyle = '#1c2a3338'; c.beginPath(); c.ellipse(0, 4, k === 'hall' ? 84 : 48, 15, 0, 0, TAU); c.fill();
+  if (k === 'hall') {
+    box(-44, 40, 78, '#e6edf2'); windows(-44, 40, 78); box(44, 40, 78, '#e6edf2'); windows(44, 40, 78); box(0, 58, 132, main); windows(0, 58, 132, 34); c.fillStyle = '#22303c'; c.beginPath(); c.roundRect(-11, -26, 22, 26, [8, 8, 0, 0]); c.fill();
+    c.beginPath(); c.moveTo(0, -132); c.lineTo(0, -184); c.stroke(); const w = calm ? 0 : Math.sin(t * 4) * 4; c.fillStyle = main; c.beginPath(); c.moveTo(0, -184); c.quadraticCurveTo(18, -190 + w, 38, -180 + w); c.lineTo(38, -158 + w); c.quadraticCurveTo(18, -168 + w, 0, -160); c.closePath(); c.fill(); c.stroke(); if (o.mark !== undefined) drawMark(c, o.mark, 18, -172 + w * .6, 8, o.hue);
+  } else if (k === 'block') { const h = [92, 124, 76, 108][n % 4]; box(0, 52, h, ['#dfe7ed', '#f0dcc0', '#cfdcea'][n % 3]); windows(0, 52, h); c.fillStyle = main; c.beginPath(); c.roundRect(-29, -h - 7, 58, 11, 4); c.fill(); c.stroke() }
+  else if (k === 'base') { box(0, 92, 40, '#7d8c6b'); c.fillStyle = '#5d6b4e'; c.beginPath(); c.moveTo(-52, -38); c.quadraticCurveTo(0, -84, 52, -38); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#22303c'; c.fillRect(-16, -28, 32, 28); for (let i = 0; i < n; i++) { c.fillStyle = '#ffd84d'; c.beginPath(); c.arc((i - (n - 1) / 2) * 16, -50, 5, 0, TAU); c.fill(); c.stroke() } }
+  else if (k === 'factory') { for (let i = 0; i < n; i++) { const x = 30 - i * 19; c.fillStyle = '#c96a4b'; c.fillRect(x - 6, -88, 12, 50); c.strokeRect(x - 6, -88, 12, 50); if (!calm) { const q = (t * .5 + i * .3) % 1; c.fillStyle = `rgba(255,255,255,${.6 * (1 - q)})`; c.beginPath(); c.arc(x, -92 - q * 26, 5 + q * 8, 0, TAU); c.fill() } } c.fillStyle = '#aab7c3'; c.beginPath(); c.moveTo(-50, 0); c.lineTo(-50, -58); c.lineTo(-22, -40); c.lineTo(-22, -58); c.lineTo(8, -40); c.lineTo(50, -40); c.lineTo(50, 0); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#ffe27a'; for (const x of [-38, -12, 14, 34]) c.fillRect(x - 5, -26, 11, 11) }
+  else if (k === 'lab') { box(0, 78, 32, '#e6edf2'); c.fillStyle = '#9be8f5'; c.beginPath(); c.arc(0, -32, 32, Math.PI, 0); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = main; c.lineWidth = 7; c.beginPath(); c.moveTo(0, -40); c.lineTo(30, -76); c.stroke(); c.lineWidth = 3; c.strokeStyle = '#22303c'; for (let i = 0; i < n; i++) { c.fillStyle = '#ff5cc8'; c.beginPath(); c.arc(-22 + i * 22, -16, 6, 0, TAU); c.fill(); c.stroke() } }
+  else if (k === 'tower') { c.fillStyle = '#8b98a5'; c.beginPath(); c.moveTo(-20, 0); c.lineTo(-10, -62); c.lineTo(10, -62); c.lineTo(20, 0); c.closePath(); c.fill(); c.stroke(); c.fillStyle = main; c.beginPath(); c.roundRect(-20, -80, 40, 20, 8); c.fill(); c.stroke(); c.fillStyle = '#ff5cc8'; c.beginPath(); c.arc(0, -90, 9 + (calm ? 0 : Math.sin(t * 6)), 0, TAU); c.fill(); c.stroke() }
+  else { box(0, 34, 30, '#8b98a5'); c.fillStyle = '#7fe3ff66'; c.strokeStyle = '#7fe3ff'; c.beginPath(); c.arc(0, -36, 34 + n * 3, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#d8f8ff'; c.beginPath(); c.arc(0, -36, 10, 0, TAU); c.fill() }
+  c.restore();
+}
 /** Things in a village: the fire, huts, the totem with the family mark, a food patch, and the spear rack. */
 function drawProp(c, o, t) {
+  if (o.city || CITY[o.prop]) return drawCity(c, o, t);
   c.save(); c.translate(o.x, o.y); c.lineJoin = c.lineCap = 'round'; c.lineWidth = 3; c.strokeStyle = '#3f240f'; const n = o.n || 1, k = o.prop;
   if (k === 'fire') {
     const q = 1 + .22 * n, f = calm ? 0 : Math.sin(t * 9) * 3; c.fillStyle = '#9b978c'; for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; c.beginPath(); c.ellipse(Math.cos(a) * 30 * q, 6 + Math.sin(a) * 14 * q, 9, 7, 0, 0, TAU); c.fill(); c.stroke() }
@@ -717,6 +849,12 @@ function drawProp(c, o, t) {
 /** Every village as a list of things to draw. */
 function villages() {
   if (!S.tribal) return []; const out = [];
+  if (S.civ) {
+    const place = (v, hue, blocks, mark) => { out.push({ city: v, prop: 'hall', x: v.x, y: v.y, hue, mark }); for (let i = 0; i < blocks; i++) { const a = Math.PI * (1.06 + i * .22), q = 200 + i % 2 * 34; out.push({ city: v, prop: 'block', x: v.x + Math.cos(a) * q, y: v.y + Math.sin(a) * q * .8, n: i + (v.id || 0), hue }) } };
+    place(S.camp, S.look.hue, 4 + Math.min(1, built('hut')), S.look.mark); for (const c of S.cities) c.mine ? place(c, S.look.hue, 4, S.look.mark) : place(c, c.hue, 4);
+    for (const [k, x, y] of [['base', -150, 105], ['factory', 150, 115], ['lab', -245, -20], ['shield', 120, -10]]) if (built(k)) out.push({ prop: k, x: S.camp.x + x, y: S.camp.y + y, n: built(k), hue: S.look.hue });
+    if (built('farm')) out.push({ prop: 'farm', x: S.camp.x - 20, y: S.camp.y + 130, n: built('farm') }); for (const q of towers()) out.push({ prop: 'tower', ...q, hue: S.look.hue }); return out;
+  }
   const place = (v, hue, huts, fire, mark) => { out.push({ prop: 'fire', x: v.x, y: v.y, n: fire, hue }, { prop: 'totem', x: v.x + 105, y: v.y - 75, hue, mark }); for (let i = 0; i < huts; i++) { const a = Math.PI * (1.12 + i * .2), q = 205 + i % 2 * 26; out.push({ prop: 'hut', x: v.x + Math.cos(a) * q, y: v.y + Math.sin(a) * q * .85, hue }) } };
   place(S.camp, S.look.hue, 2 + built('hut'), built('fire'), S.look.mark); if (built('farm')) out.push({ prop: 'farm', x: S.camp.x - 165, y: S.camp.y + 120, n: built('farm') }); if (built('spear')) out.push({ prop: 'spear', x: S.camp.x + 170, y: S.camp.y + 70, n: built('spear') });
   for (const h of S.herds) if (h.home) place(h.home, h.hue, 3, 0); return out;
@@ -735,7 +873,11 @@ function draw(t, dt) {
   g.setTransform(DPR * Z, 0, 0, DPR * Z, ox * DPR, oy * DPR);
   g.save(); g.beginPath(); g.roundRect(-30, -30, W + 60, W + 60, 120); g.lineWidth = 34; g.strokeStyle = '#e8d09a'; g.stroke(); g.fillStyle = S.land ? '#7fc957' : '#2bb3ad'; g.fill(); g.clip();
   g.fillStyle = S.land ? '#94d566' : '#62c9b4'; for (const s of sand) if (see(s, s.r)) { g.beginPath(); g.ellipse(s.x, s.y, s.r, s.r * s.q, s.a, 0, TAU); g.fill() }
-  if (S.tribal) for (const v of [S.camp, ...S.herds.map(h => h.home).filter(Boolean)]) if (see(v, 300)) { g.fillStyle = '#c9a56a'; g.beginPath(); g.ellipse(v.x, v.y, 270, 215, 0, 0, TAU); g.fill(); g.fillStyle = '#d8b880'; g.beginPath(); g.ellipse(v.x, v.y, 190, 145, 0, 0, TAU); g.fill(); if (v === S.camp) { g.strokeStyle = '#ffd84d90'; g.lineWidth = 4; g.setLineDash([14, 12]); g.beginPath(); g.arc(v.x, v.y, homeRange(), 0, TAU); g.stroke(); g.setLineDash([]) } }
+  if (S.civ) for (const v of [S.camp, ...S.cities]) if (see(v, 320)) {
+    g.fillStyle = '#8f9aa3'; g.beginPath(); g.roundRect(v.x - 290, v.y - 220, 580, 440, 70); g.fill(); g.fillStyle = '#b9c3ca'; g.beginPath(); g.roundRect(v.x - 268, v.y - 200, 536, 400, 56); g.fill(); g.strokeStyle = '#5a6670'; g.lineWidth = 46; g.beginPath(); g.moveTo(v.x - 290, v.y + 45); g.lineTo(v.x + 290, v.y + 45); g.moveTo(v.x, v.y + 45); g.lineTo(v.x, v.y + 220); g.stroke(); g.strokeStyle = '#ffe27a'; g.lineWidth = 4; g.setLineDash([22, 18]); g.stroke();
+    if (v === S.camp) { g.strokeStyle = '#7fe3ff'; g.beginPath(); g.arc(v.x, v.y, homeRange(), 0, TAU); g.stroke() } g.setLineDash([]);
+  }
+  if (S.tribal && !S.civ) for (const v of [S.camp, ...S.herds.map(h => h.home).filter(Boolean)]) if (see(v, 300)) { g.fillStyle = '#c9a56a'; g.beginPath(); g.ellipse(v.x, v.y, 270, 215, 0, 0, TAU); g.fill(); g.fillStyle = '#d8b880'; g.beginPath(); g.ellipse(v.x, v.y, 190, 145, 0, 0, TAU); g.fill(); if (v === S.camp) { g.strokeStyle = '#ffd84d90'; g.lineWidth = 4; g.setLineDash([14, 12]); g.beginPath(); g.arc(v.x, v.y, homeRange(), 0, TAU); g.stroke(); g.setLineDash([]) } }
   for (const d of decor) if (see(d, 30)) (S.land ? drawGround : drawDecor)(d);
   if (S.land) { g.fillStyle = '#17401c1c'; for (let i = 0; i < 9; i++) { const x = (i * 811 + (calm ? 0 : t * 14)) % (W + 800) - 400, y = i * 1370 % W; if (see({ x, y }, 330)) for (const [a, b, q] of [[0, 0, 170], [150, 30, 120], [-150, 40, 110]]) { g.beginPath(); g.ellipse(x + a, y + b, q, q * .55, 0, 0, TAU); g.fill() } } } // cloud shadows
   else { g.globalAlpha = .13; g.fillStyle = ripple; for (const s of [1, -1]) { const x = calm ? 0 : Math.sin(t * .13 * s) * 60 + t * 5 * s % 420, y = calm ? 0 : Math.cos(t * .11) * 50 * s; g.save(); g.translate(x, y); if (s < 0) g.scale(1.35, 1.35); const q = s < 0 ? 1.35 : 1; g.fillRect((L - x) / q, (T - y) / q, (R - L) / q, (B - T) / q); g.restore() } g.globalAlpha = 1 } g.restore();
@@ -745,20 +887,21 @@ function draw(t, dt) {
 
   const all = S.blobs.filter(e => see(e, rad(e) * 1.6)).sort((a, b) => a.y - b.y), text = (s, x, y, px, col = '#fff') => { g.font = `800 ${px / Z}px "Baloo 2","Trebuchet MS",sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 4 / Z; g.strokeStyle = '#0b3b46'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y) };
   const props = villages();
-  for (const e of [...all, ...props.filter(o => see(o, 130))].sort((a, b) => a.y - b.y)) {
+  for (const e of [...all, ...(S.army || []).filter(u => see(u, 50)), ...props.filter(o => see(o, 190))].sort((a, b) => a.y - b.y)) {
     if (e.prop) { drawProp(g, e, t); continue }
+    if (e.kind) { drawUnit(g, e, t); if (e.hp < KIND[e.kind].hp * .93) { const y = e.y - 44; g.fillStyle = '#0b3b46'; g.fillRect(e.x - 20, y, 40, 5); g.fillStyle = e.team ? '#ff5c86' : '#8ff07a'; g.fillRect(e.x - 20, y, 40 * clamp(e.hp / KIND[e.kind].hp, 0, 1), 5) } continue }
     if (e === me && !title) { g.strokeStyle = '#ffffffd0'; g.lineWidth = 3 / Z; g.setLineDash([8, 7]); g.lineDashOffset = calm ? 0 : -t * 14; g.beginPath(); g.ellipse(e.x, e.y + rad(e) * .15, rad(e) * 1.35, rad(e) * 1.25, 0, 0, TAU); g.stroke(); g.setLineDash([]) }
     g.globalAlpha = e.safe > .4 && !title && Math.sin(t * 16) > .3 ? .6 : 1; drawBlob(g, e, e.x, e.y, e.egg > 0 ? 15 : rad(e), t); g.globalAlpha = 1;
   }
   for (const kp of kelp()) if (see(kp, kp.r + 60)) { g.globalAlpha = me && dist(me, kp) < kp.r + 20 ? .55 : .93; g.lineCap = 'round'; for (const f of kp.f) { const w = calm ? 0 : Math.sin(t * 1.6 + f.s) * 9; g.strokeStyle = S.land ? (f.c < .5 ? '#4f8f2a' : '#a9c94a') : f.c < .5 ? '#156b4a' : '#239158'; g.lineWidth = S.land ? 4 + f.c * 2 : 9 + f.c * 5; g.beginPath(); g.moveTo(f.x, f.y); g.quadraticCurveTo(f.x - w, f.y - f.h * .5, f.x + w, f.y - f.h); if (S.land) for (const q of [-13, 13]) { g.moveTo(f.x + q * .3, f.y); g.quadraticCurveTo(f.x + q * .5, f.y - f.h * .5, f.x + q + w, f.y - f.h * .75) } g.stroke() } g.globalAlpha = 1 }
-  if (S.land) for (const k of trees) if (see(k, k.r * 3) && !props.some(o => o.prop === 'fire' && dist(o, k) < 330)) drawTree(k, t, all);
-  for (const a of S.shots || []) { g.save(); g.translate(a.x, a.y); g.rotate(Math.atan2(a.vy, a.vx)); g.lineCap = 'round'; g.strokeStyle = '#4a2c12'; g.lineWidth = 6; g.beginPath(); g.moveTo(-26, 0); g.lineTo(14, 0); g.stroke(); g.strokeStyle = '#b57a3c'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#d5dbe0'; g.strokeStyle = '#39424c'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(30, 0); g.lineTo(12, -6); g.lineTo(12, 6); g.closePath(); g.fill(); g.stroke(); g.restore() }
+  if (S.land) for (const k of trees) if (see(k, k.r * 3) && !props.some(o => (o.prop === 'fire' || o.prop === 'hall') && dist(o, k) < 330)) drawTree(k, t, all);
+  for (const a of S.shots || []) if (a.hue !== undefined) { const v = Math.hypot(a.vx, a.vy), q = a.big ? 34 : 24, x = a.x - a.vx / v * q, y = a.y - a.vy / v * q; g.lineCap = 'round'; for (const [w, col] of [[a.big ? 13 : 9, `hsl(${a.hue} 95% 58%)`], [a.big ? 5 : 3.5, '#fff']]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(a.x, a.y); g.stroke() } } else { g.save(); g.translate(a.x, a.y); g.rotate(Math.atan2(a.vy, a.vx)); g.lineCap = 'round'; g.strokeStyle = '#4a2c12'; g.lineWidth = 6; g.beginPath(); g.moveTo(-26, 0); g.lineTo(14, 0); g.stroke(); g.strokeStyle = '#b57a3c'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#d5dbe0'; g.strokeStyle = '#39424c'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(30, 0); g.lineTo(12, -6); g.lineTo(12, 6); g.closePath(); g.fill(); g.stroke(); g.restore() }
   for (const p of fx) { g.globalAlpha = 1 - p.t / p.len; g.fillStyle = p.col; if (p.heart) heartPath(g, p.x, p.y, p.r); else { g.beginPath(); g.arc(p.x, p.y, p.r * (1 - p.t / p.len * .6), 0, TAU) } g.fill() } g.globalAlpha = 1;
 
   const n = title ? 0 : night();
   if (n > 0) {
     const w = shade.width, h = shade.height; sg.globalCompositeOperation = 'source-over'; sg.clearRect(0, 0, w, h); sg.fillStyle = `rgba(18,14,62,${n * .74})`; sg.fillRect(0, 0, w, h); sg.globalCompositeOperation = 'destination-out';
-    for (const b of [...S.blobs, ...props]) if (b === me || b.fam || b.prop === 'fire' || b.mate && b.mate === me.id) { const x = (b.x * Z + ox) / 3, y = (b.y * Z + oy) / 3, r = (b.prop ? 330 + 40 * b.n : b === me ? 270 + 110 * lv(me, 'glow') : 130 + 50 * lv(b, 'glow')) * Z / 3; if (x < -r || y < -r || x > w + r || y > h + r) continue; const q = sg.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, '#000000e0'); q.addColorStop(.5, '#00000090'); q.addColorStop(1, '#00000000'); sg.fillStyle = q; sg.fillRect(x - r, y - r, r * 2, r * 2) }
+    for (const b of [...S.blobs, ...props]) if (b === me || b.fam || b.prop === 'fire' || b.prop === 'hall' || b.mate && b.mate === me.id) { const x = (b.x * Z + ox) / 3, y = (b.y * Z + oy) / 3, r = (b.prop ? 330 + 40 * (b.n || 3) : b === me ? 270 + 110 * lv(me, 'glow') : 130 + 50 * lv(b, 'glow')) * Z / 3; if (x < -r || y < -r || x > w + r || y > h + r) continue; const q = sg.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, '#000000e0'); q.addColorStop(.5, '#00000090'); q.addColorStop(1, '#00000000'); sg.fillStyle = q; sg.fillRect(x - r, y - r, r * 2, r * 2) }
     g.setTransform(DPR, 0, 0, DPR, 0, 0); g.drawImage(shade, 0, 0, VW, VH); g.setTransform(DPR * Z, 0, 0, DPR * Z, ox * DPR, oy * DPR);
     for (const b of S.blobs) if (b.prey && !ours(b) && see(b, 40)) { const r = rad(b); g.globalAlpha = n; g.fillStyle = '#ffd84d'; for (const q of [-1, 1]) { g.beginPath(); g.arc(b.x + (q * .33 + Math.cos(b.face) * .13) * r, b.y + (Math.sin(b.face) * .1 - .1) * r, r * .12, 0, TAU); g.fill() } g.globalAlpha = 1 }
   }
@@ -777,11 +920,12 @@ function draw(t, dt) {
       const best = [['fast', e.speed], ['tough', e.tough], ['grows quickly', e.grow]].sort((a, b) => b[1] - a[1])[0][0]; if (dist(e, me) < 340) text(`${e.name}, ${evosOf(e) ? Object.keys(e.evo).map(k => EVO[k][0].toLowerCase()).slice(0, 3).join(', ') : best}`, e.x, e.y + rad(e) + 22 / Z, 14);
     }
   }
+  if (S.civ) for (const c of [S.camp, ...S.cities]) if (see(c, 220)) { const own = c === S.camp || c.mine, max = c === S.camp ? cityMax() : c.max, w = 110 / Z, y = c.y - 206; text(c === S.camp ? 'Your city' : c.name, c.x, y - 8 / Z, 16, own ? '#d2ff8a' : '#ffb3a0'); if (!c.mine) { g.fillStyle = '#0b3b46'; g.fillRect(c.x - w / 2, y, w, 9 / Z); g.fillStyle = own ? '#8ff07a' : '#ff5c86'; g.fillRect(c.x - w / 2, y, w * clamp(c.hp / max, 0, 1), 9 / Z) } }
   // Pointers at the edge of the screen to people you may be looking for.
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   const near = looking && closest(me, S.blobs, 9999, single), want = S.blobs.filter(b => !(b.egg > 0) && (b === near || b.id === me.mate || sibs.has(b.id) || !grown(me) && me.par.includes(b.id)));
   for (const b of want) { const x = b.x * Z + ox, y = b.y * Z + oy; if (x > 0 && y > 0 && x < VW && y < VH) continue; const a = Math.atan2(y - VH / 2, x - VW / 2), c = Math.cos(a), s = Math.sin(a), q = Math.min((VW / 2 - 30) / Math.abs(c || 1e-6), (VH / 2 - 30) / Math.abs(s || 1e-6)), px = VW / 2 + c * q, py = VH / 2 + s * q; g.fillStyle = `hsl(${hueOf(b.c)} 92% 65%)`; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 13, 0, TAU); g.fill(); g.stroke(); g.save(); g.translate(px, py); g.rotate(a); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(25, 0); g.lineTo(16, -7); g.lineTo(16, 7); g.fill(); g.restore(); if (b === near || b.id === me.mate) { heartPath(g, px, py, 6); g.fill() } }
-  if (S.tribal) { const x = S.camp.x * Z + ox, y = S.camp.y * Z + oy; if (x < 0 || y < 0 || x > VW || y > VH) { const a = Math.atan2(y - VH / 2, x - VW / 2), c = Math.cos(a), s = Math.sin(a), q = Math.min((VW / 2 - 34) / Math.abs(c || 1e-6), (VH / 2 - 34) / Math.abs(s || 1e-6)); g.save(); g.translate(VW / 2 + c * q, VH / 2 + s * q); g.fillStyle = '#7a4c26'; g.strokeStyle = '#ffd84d'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 18, 0, TAU); g.fill(); g.stroke(); g.scale(.3, .3); g.translate(0, 20); drawProp(g, { prop: 'fire', x: 0, y: 0 }, t); g.restore() } }
+  for (const v of S.tribal ? S.civ ? [S.camp, closest(me, rivals(), 9999)].filter(Boolean) : [S.camp] : []) { const x = v.x * Z + ox, y = v.y * Z + oy; if (x < 0 || y < 0 || x > VW || y > VH) { const a = Math.atan2(y - VH / 2, x - VW / 2), c = Math.cos(a), s = Math.sin(a), q = Math.min((VW / 2 - 34) / Math.abs(c || 1e-6), (VH / 2 - 34) / Math.abs(s || 1e-6)); g.save(); g.translate(VW / 2 + c * q, VH / 2 + s * q); g.fillStyle = S.civ ? '#33424f' : '#7a4c26'; g.strokeStyle = v === S.camp ? '#ffd84d' : '#ff5c86'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, S.civ ? 21 : 18, 0, TAU); g.fill(); g.stroke(); if (S.civ) { g.scale(.19, .19); g.translate(0, 76); drawProp(g, { city: v, prop: 'hall', x: 0, y: 0, hue: v.hue ?? S.look.hue }, t) } else { g.scale(.3, .3); g.translate(0, 20); drawProp(g, { prop: 'fire', x: 0, y: 0 }, t) } g.restore() } }
   if (joy.id !== null && mode === 'play') { g.strokeStyle = '#ffffff90'; g.lineWidth = 4; g.beginPath(); g.arc(joy.x, joy.y, 52, 0, TAU); g.stroke(); g.fillStyle = '#ffffffb0'; g.beginPath(); g.arc(joy.x + joy.dx * .8, joy.y + joy.dy * .8, 22, 0, TAU); g.fill() }
 }
 
@@ -790,14 +934,14 @@ function hud() {
   const me = ME(); if (!me) return; const mate = byId(me.mate), kids = kidsOf(me), why = noNest();
   const set = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s };
   set('who', me.name); set('stage', `Generation ${S.gen}, ${elder(me) ? 'elder' : grown(me) ? 'grown up' : 'child'}, size ${Math.round(me.m)}`);
-  for (const [id, v, low] of [['bHp', me.hp / maxHp(me), me.hp < 35], ['bFood', me.food / 100, me.food < 22], ['bAge', me.age / me.life, elder(me)], ['bStore', S.tribal ? S.store / buildCost() : 0, false]]) { $(id).querySelector('b').style.width = clamp(v, 0, 1) * 100 + '%'; $(id).classList.toggle('low', low) }
-  set('goal', me.food < 22 ? 'You are starving. ' + (S.diet === 'carn' ? 'Find meat' : `Find berries or ${weed()}`) : !grown(me) ? `${S.diet === 'carn' ? 'Eat bugs and meat' : `Eat berries and ${weed()}`} to grow up: size ${Math.floor(me.m)} of ${ADULT}` : !mate ? kids.length ? why : 'Find a blob with a heart and stay close to it' : why ? why : `Make a nest with ${mate.name}`);
-  $('nest').hidden = !!why; $('hud').classList.toggle('tribe', !!S.tribal); $('bStore').hidden = $('spear').hidden = !S.tribal; $('spear').style.opacity = me.aim > 0 ? .45 : 1; $('build').hidden = !canBuild() || dist(me, S.camp) > 280; $('dash').style.opacity = me.cool > 0 ? .45 : 1;
+  for (const [id, v, low] of [['bHp', me.hp / maxHp(me), me.hp < 35], ['bFood', me.food / 100, me.food < 22], ['bAge', me.age / me.life, elder(me)], ['bStore', S.tribal ? S.store / buildCost() : 0, false], ['bCity', S.civ ? S.camp.hp / cityMax() : 0, S.civ && S.camp.hit > 0]]) { $(id).querySelector('b').style.width = clamp(v, 0, 1) * 100 + '%'; $(id).classList.toggle('low', low) }
+  set('goal', me.food < 22 ? 'You are starving. ' + (S.diet === 'carn' ? 'Find meat' : `Find berries or ${weed()}`) : !grown(me) ? `${S.diet === 'carn' ? 'Eat bugs and meat' : `Eat berries and ${weed()}`} to grow up: size ${Math.floor(me.m)} of ${ADULT}` : !mate ? kids.length ? why : 'Find a blob with a heart and stay close to it'   : why ? S.civ && !kids.length ? `Take over ${closest(me, rivals(), 9999)?.name}` : why : `Make a nest with ${mate.name}`);
+  $('nest').hidden = !!why; $('hud').classList.toggle('tribe', !!S.tribal); $('hud').classList.toggle('civ', !!S.civ); $('bCity').hidden = $('army').hidden = !S.civ; set('spear', S.civ ? 'Blaster' : 'Spear'); if (S.civ) set('army', `Army ${S.army.filter(u => !u.team).length}: ${S.order}`); $('bStore').hidden = $('spear').hidden = !S.tribal; $('spear').style.opacity = me.aim > 0 ? .45 : 1; $('build').hidden = !canBuild() || dist(me, S.camp) > 280; $('dash').style.opacity = me.cool > 0 ? .45 : 1;
 }
 function setMode(m) {
   mode = m; $('hud').hidden = m === 'title' || m === 'choose' || m === 'over' || m === 'pick' || m === 'ashore' || m === 'build';
   for (const id of ['title', 'choose', 'paused', 'ashore', 'building', 'pick', 'over']) $(id).hidden = id !== (m === 'build' ? 'building' : m);
-  if (m === 'paused') $('tips').textContent = `Groups of meat eaters come looking for your family. Look for angry eyebrows, dash aside when they lunge, and stay near your grown-ups: they fight back. Everyone can dash, just like you. Every blob has health like yours, and bigger ones have more. ${S.diet === 'carn' ? 'Dash into other blobs to bite them. It takes a few bites to eat one.' : `You feed in ${S.land ? 'tall grass' : 'kelp'}, and can hide there even when big.`} Plant eaters are peaceful. When your eggs hatch you become one of the babies. If you die, you carry on as a brother or sister.${S.tribal ? ' Hunters stay out of the ring around your campfire. Throw spears with F, right-click or the Spear button, and build with B when your store is full.' : ''}`;
+  if (m === 'paused') $('tips').textContent = `Groups of meat eaters come looking for your family. Look for angry eyebrows, dash aside when they lunge, and stay near your grown-ups: they fight back. Everyone can dash, just like you. Every blob has health like yours, and bigger ones have more. ${S.diet === 'carn' ? 'Dash into other blobs to bite them. It takes a few bites to eat one.' : `You feed in ${S.land ? 'tall grass' : 'kelp'}, and can hide there even when big.`} Plant eaters are peaceful. When your eggs hatch you become one of the babies. If you die, you carry on as a brother or sister.${S.civ ? ' Shoot with F, right-click or the Blaster button. G or the Army button changes what your army does. Build with B at the city hall when your store is full.' : S.tribal ? ' Hunters stay out of the ring around your campfire. Throw spears with F, right-click or the Spear button, and build with B when your store is full.' : ''}`;
   if (m !== 'play') letGo(); else document.activeElement?.blur?.(); if (m === 'paused') saveNow();
 }
 const saveNow = () => { if (mode !== 'title' && mode !== 'choose') store.set(S) };
@@ -808,11 +952,11 @@ function start(d) { setDiet(d); setMode('play'); say(d === 'carn' ? 'Catch bugs,
 $('play').onclick = $('again').onclick = $('restart').onclick = choose; $('reroll').onclick = () => { fresh(); showLook() };
 $('herb').onclick = () => start('herb'); $('carn').onclick = () => start('carn');
 $('cont').onclick = () => { wake(); S = saved; if (!S.herds) { S.herds = []; delete S.bad; S.blobs = S.blobs.filter(ours); for (let i = 0; i < mostHerds(); i++) makeHerd(850) } // from before there were groups
-  fx = []; const p = ME() || S.dead; cam.x = p.x; cam.y = p.y; S.dead ? showDeath() : S.gen >= ASHORE && !S.land ? goAshore() : S.land && !S.tribal && S.gen >= tribeAt() ? goTribal() : setMode('play') };
+  fx = []; const p = ME() || S.dead; cam.x = p.x; cam.y = p.y; S.dead ? showDeath() : S.gen >= ASHORE && !S.land ? goAshore() : S.land && !S.tribal && S.gen >= tribeAt() ? goTribal() : S.tribal && !S.civ && S.gen >= civAt() ? goCivil() : setMode('play') };
 $('resume').onclick = () => { wake(); setMode('play') }; $('pause').onclick = () => setMode('paused');
 $('mute').onclick = e => { muted = !muted; e.currentTarget.textContent = muted ? 'Sound off' : 'Sound on' };
-$('dash').onpointerdown = e => { e.preventDefault(); wake(); dash() }; $('nest').onclick = nest; $('step').onclick = () => { wake(); setMode('play'); say(S.tribal ? 'Welcome to your village' : 'Welcome to the real ground', 4) };
-$('spear').onpointerdown = e => { e.preventDefault(); wake(); throwSpear() }; $('build').onclick = build; $('notYet').onclick = () => setMode('play');
+$('dash').onpointerdown = e => { e.preventDefault(); wake(); dash() }; $('nest').onclick = nest; $('step').onclick = () => { wake(); setMode('play'); say(S.civ ? 'Welcome to your city' : S.tribal ? 'Welcome to your village' : 'Welcome to the real ground', 4) };
+$('spear').onpointerdown = e => { e.preventDefault(); wake(); throwSpear() }; $('build').onclick = build; $('army').onclick = nextOrder; $('notYet').onclick = () => setMode('play');
 if (touch) { $('keys').textContent = 'Drag anywhere to move. Tap Dash to get away.' }
 
 let last = 0, tick = 0;
@@ -833,7 +977,7 @@ function boot(kept) {
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => mode === 'title' || mode === 'choose' ? (saved ? { S: saved } : {}) : { S });
 hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});
-window.blobGame = { get S() { return S }, get mode() { return mode }, me: () => ME(), step, nest, setMode, noNest, feed, child, goAshore, siblings, maxHp, single, goTribal, npcDash, throwSpear, build }; // for tests/blob.mjs
+window.blobGame = { get S() { return S }, get mode() { return mode }, me: () => ME(), step, nest, setMode, noNest, feed, child, goAshore, siblings, maxHp, single, goTribal, npcDash, throwSpear, build, goCivil, launch }; // for tests/blob.mjs
 }
 </script>
 </body>
