@@ -21,17 +21,19 @@ await run(1.5); await shot('love'); await run(4);
 ok('staying close to a single blob makes a partner', await p.evaluate(() => blobGame.me().mate > 0));
 await p.evaluate(() => { blobGame.me().food = 100; }); await p.keyboard.press('KeyE'); await shot('eggs');
 const eggs = await p.evaluate(() => blobGame.S.blobs.filter((k) => k.egg > 0).length); ok('a nest has two or three eggs', eggs >= 2 && eggs <= 3, eggs);
-await run(12); ok('the eggs hatch', await p.evaluate(() => blobGame.S.blobs.filter((k) => k.par.includes(blobGame.S.me) && !k.egg).length > 0)); await shot('family');
-await p.evaluate(() => { const S = blobGame.S; S.time = 105; const m = blobGame.me(); S.bad.push({ x: m.x + 230, y: m.y - 60, vx: 0, vy: 0, kx: 0, ky: 0, m: 150, hp: 60, tired: 0, chase: 0, bite: 0, hurt: 0, think: 0, tx: 0, ty: 0, face: 3, ph: 1 }); }); await shot('night');
-const old = await p.evaluate(() => { const m = blobGame.me(); m.age = m.life + 1; return m.id; }); await run(0.1, false); await shot('pick');
+const old = await p.evaluate(() => blobGame.S.me); await run(8); await shot('born');
+ok('the eggs hatch and you choose a baby', await p.evaluate(() => blobGame.mode === 'pick' && document.querySelectorAll('.kid').length > 1));
 ok('kids carry the family look and diet, the partner its mark', await p.evaluate(() => { const S = blobGame.S, same = (a) => ['shape', 'eyes', 'iris', 'mark'].every((k) => a?.[k] === S.look[k]), kids = S.blobs.filter((k) => k.fam && k.par.length); return kids.length > 1 && kids.every((k) => same(k.look) && k.diet === S.diet) && S.blobs.some((x) => !x.fam && same(x.mark)); }));
-ok('death offers your kids', await p.evaluate(() => blobGame.mode === 'pick' && document.querySelectorAll('.kid').length > 0));
-await p.reload(); await p.waitForFunction(() => window.blobGame?.S); await p.click('#cont'); ok('a reload keeps the choice', await p.evaluate(() => blobGame.mode === 'pick'));
 await p.click('.kid');
-ok('you become a kid of the one who died', await p.evaluate((id) => blobGame.mode === 'play' && blobGame.me().par.includes(id) && blobGame.S.gen === 2, old));
-ok('the other parent is still there', await p.evaluate(() => blobGame.me().par.some((id) => blobGame.S.blobs.some((x) => x.id === id))));
-await run(0.1); await p.evaluate(() => { blobGame.me().hp = -1; }); await run(0.1, false); await shot('over');
-ok('no kids ends the family', await p.evaluate(() => blobGame.mode === 'over')); await p.click('#again'); await p.click('#carn');
+ok('you become the baby at once, and generation two', await p.evaluate((id) => blobGame.mode === 'play' && blobGame.me().par.includes(id) && blobGame.S.gen === 2 && blobGame.me().m < 20, old));
+ok('your old self and your partner are its two living parents', await p.evaluate(() => blobGame.me().par.every((id) => blobGame.S.blobs.some((x) => x.id === id)))); await run(1); await shot('family');
+await p.evaluate(() => { const S = blobGame.S; S.time = 105; const m = blobGame.me(); S.bad.push({ x: m.x + 230, y: m.y - 60, vx: 0, vy: 0, kx: 0, ky: 0, m: 150, hp: 60, tired: 0, chase: 0, bite: 0, hurt: 0, think: 0, tx: 0, ty: 0, face: 3, ph: 1 }); }); await shot('night');
+await p.evaluate(() => { blobGame.me().hp = -1; }); await run(0.1, false); await shot('pick');
+ok('death offers your brothers and sisters', await p.evaluate(() => blobGame.mode === 'pick' && document.querySelectorAll('.kid').length > 0));
+await p.reload(); await p.waitForFunction(() => window.blobGame?.S); await p.click('#cont'); ok('a reload keeps the choice', await p.evaluate(() => blobGame.mode === 'pick'));
+await p.click('.kid'); ok('a sibling is of the same generation', await p.evaluate(() => blobGame.mode === 'play' && blobGame.S.gen === 2));
+await p.evaluate(() => { const G = blobGame, sib = G.siblings(G.me()); G.S.blobs = G.S.blobs.filter((x) => !sib.includes(x)); G.me().hp = -1; }); await run(0.1, false); await shot('over');
+ok('with nobody left the family ends', await p.evaluate(() => blobGame.mode === 'over')); await p.click('#again'); await p.click('#carn');
 ok('a carnivore eats meat and not berries', await p.evaluate(() => { const G = blobGame, m = G.me(), a = { x: m.x, y: m.y, k: 3, v: 2 }, c = { x: m.x, y: m.y, k: 0, v: 1 }; G.S.food.push(a, c); G.step(1 / 30); return !G.S.food.includes(a) && G.S.food.includes(c); })); await shot('carn');
 await run(400); ok('six minutes of play stay sound', await p.evaluate(() => blobGame.S.blobs.every((x) => [x.x, x.y, x.m, x.hp].every(Number.isFinite))));
 
@@ -56,7 +58,7 @@ ok('a shell softens bites and spikes sting', bare.lost > 0 && tough.lost < bare.
 ok('strangers have babies too', await p.evaluate(() => { const G = blobGame, S = G.S; S.bad = []; const w = S.blobs.find((x) => !x.fam && !x.mate && !x.mark && x.m >= 60), was = JSON.stringify(w.evo); S.blobs = S.blobs.filter((x) => x.fam || x === w); w.hurt = 0; w.dna = 99; G.me().hp = 100; G.step(1 / 30); return S.blobs.some((x) => x.par[0] === w.id && x.egg > 0 && !x.fam) && JSON.stringify(w.evo) === was; }));
 await p.evaluate(() => { const G = blobGame, S = G.S, m = G.me(); m.m = 90; m.hp = 100; m.evo = {}; let i = 0; for (const x of S.blobs) if (!x.fam && !x.mate && i < 5) { Object.assign(x, { x: m.x - 340 + i * 170, y: m.y + (i % 2 ? 150 : -130), m: 90, evo: [{ spikes: 2, fins: 1 }, { shell: 3 }, { glow: 2, jet: 2 }, { fins: 3, camo: 1 }, { spikes: 3, shell: 2 }][i], grew: i === 2 ? 9 : 0 }); i++; } }); await shot('wild');
 // The fifth generation goes ashore.
-await p.evaluate(() => { const G = blobGame, m = G.me(); m.evo = { fins: 2, jet: 1, spikes: 1 }; G.child(m, m, { x: m.x, y: m.y + 40, m: 30 }, 0); G.child(m, m, { x: m.x, y: m.y + 40, m: 30 }, 2); G.S.gen = 4; m.hp = -1; }); await run(0.1, false); await shot('pick4'); await p.click('.kid'); await shot('ashore');
+await p.evaluate(() => { const G = blobGame, m = G.me(); m.evo = { fins: 2, jet: 1, spikes: 1 }; G.child(m, m, { x: m.x, y: m.y + 40, m: 30 }, 0); G.child(m, m, { x: m.x, y: m.y + 40, m: 30 }, 2); G.S.gen = 4; }); await run(0.1); await shot('pick4'); await p.click('.kid'); await shot('ashore');
 ok('generation five grows legs and leaves the water', await p.evaluate(() => { const G = blobGame, m = G.me(); return G.mode === 'ashore' && G.S.gen === 5 && G.S.land && m.legs && m.evo.legs === 2 && m.evo.wings === 1 && !m.evo.fins && G.S.blobs.every((x) => x.legs); }));
 await p.click('#step'); await shot('land');
 ok('babies on land get land evolutions', await p.evaluate(() => { const G = blobGame, S = G.S, m = G.me(), seen = new Set(); for (let i = 0; i < 300; i++) { const k = G.child({ ...m, evo: {} }, m, {}, 2); S.blobs.pop(); k.news.forEach((n) => seen.add(n)); } return ['legs', 'wings', 'horns', 'fur'].every((k) => seen.has(k)) && !seen.has('fins') && !seen.has('jet'); }));

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Blob Family</title>
-<meta name="claude:search" content="Blob Family: a cute top-down survival game in a turquoise tide pool, for desktop and phone browsers. Pick a herbivore or carnivore family with its own look, hatch as a baby blob with two parents, eat to grow, dodge spiky snappers, find a partner, raise kids, have babies born with fins, shells or spikes, carry on as one of your kids when you die, and walk onto land as the fifth generation. An eat-and-grow life simulator with inherited looks and traits.">
+<meta name="claude:search" content="Blob Family: a cute top-down survival game in a turquoise tide pool, for desktop and phone browsers. Pick a herbivore or carnivore family with its own look, hatch as a baby blob with two parents, eat to grow, dodge spiky snappers, find a partner, raise kids, have babies born with fins, shells or spikes, become one of the babies each time your eggs hatch, and walk onto land as the fifth generation. An eat-and-grow life simulator with inherited looks and traits.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#1c9c9c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6c18 0 27 13 27 29S48 58 32 58 5 51 5 35 14 6 32 6z' fill='%23ff6f91'/%3E%3Ccircle cx='23' cy='32' r='6'/%3E%3Ccircle cx='42' cy='32' r='6'/%3E%3C/svg%3E">
@@ -88,7 +88,7 @@ button.go{background:var(--sun);box-shadow:0 5px 0 #d59a16}button.go:hover{backg
 <div id="title" class="over">
   <h1>Blob Family</h1>
   <div class="foot">
-    <p>Eat, grow up, start a family. When you die, you carry on as one of your kids.</p>
+    <p>Eat, grow up and have babies. When they hatch, you become one of them.</p>
     <div class="row"><button class="go" id="play">Hatch</button><button id="cont" hidden>Continue</button></div>
     <p id="keys">Move with the mouse or WASD. Space to dash, E to make a nest.</p>
   </div>
@@ -138,7 +138,7 @@ let S, mode = 'title', muted = false, fx = [], shake = 0, saved = null;
 const cam = { x: W / 2, y: W / 2, z: 2 };
 const byId = id => S.blobs.find(b => b.id === id), ME = () => byId(S.me);
 const grown = b => b.m >= ADULT, elder = b => b.age > b.life * .8;
-const kidsOf = b => S.blobs.filter(k => k.par.includes(b.id));
+const kidsOf = b => S.blobs.filter(k => k.par.includes(b.id)), siblings = b => S.blobs.filter(k => k.id !== b.id && k.fam && b.par.length > 1 && k.par.length > 1 && k.par.every(p => b.par.includes(p)));
 
 const nameOf = () => pickOf(['Mo','Bu','Wob','Pip','Glo','Lu','Do','Squi','Nub','Ji','Pud','Zo','Tof','Bim']) + pickOf(['mo','bly','p','do','bo','ggle','sy','ku','ni','dle','zzy','lo']);
 /** Evolutions: [name, how often a line can have it, which diet it is for, where it can turn up]. Nobody changes while alive: babies are born with them. */
@@ -278,17 +278,17 @@ function dash() {
 /** Why there can be no nest right now, or '' when there can. */
 function noNest() {
   const me = ME(), mate = byId(me.mate); if (!mate) return 'no partner';
-  if (kidsOf(me).length >= 6) return 'Your family is full. Keep your kids safe';
+  if (kidsOf(me).length) return 'Your eggs are about to hatch, and you will be one of the babies';
   if (S.nest > 0) return `You can make another nest in ${Math.ceil(S.nest)} seconds`;
   if (me.food < 45) return 'Eat until your food bar is half full, then make a nest';
   return dist(me, mate) > 260 ? `Go back to ${mate.name} to make a nest` : '';
 }
 function nest() {
   if (mode !== 'play' || noNest()) return;
-  const me = ME(), mate = byId(me.mate), n = Math.min((rnd() < .35 ? 3 : 2) + Math.max(lv(me, 'brood'), lv(mate, 'brood')), 6 - kidsOf(me).length);
+  const me = ME(), mate = byId(me.mate), n = Math.min((rnd() < .35 ? 3 : 2) + Math.max(lv(me, 'brood'), lv(mate, 'brood')), 5);
   me.food -= 30; S.nest = 35;
-  for (let i = 0; i < n; i++) child(me, mate, { x: clamp((me.x + mate.x) / 2 + (i - (n - 1) / 2) * 34, 40, W - 40), y: clamp((me.y + mate.y) / 2 + rnd(-8, 8), 40, W - 40), egg: 9 + i * .7 });
-  for (let i = 0; i < 9; i++) heart(me.x, me.y); snd.love(); say(`${n} eggs. How different will they be?`);
+  for (let i = 0; i < n; i++) child(me, mate, { x: clamp((me.x + mate.x) / 2 + (i - (n - 1) / 2) * 34, 40, W - 40), y: clamp((me.y + mate.y) / 2 + rnd(-8, 8), 40, W - 40), egg: 4.5 + i * .7 });
+  for (let i = 0; i < 9; i++) heart(me.x, me.y); snd.love(); say(`${n} eggs. You will be one of the babies`);
 }
 
 /* ---------- rules ---------- */
@@ -411,7 +411,7 @@ function step(dt) {
     if (b.hp > 0) continue;
     b.cause ??= 'starved'; puff(b.x, b.y, `hsl(${hueOf(b.c)} 90% 70%)`, 22, 170);
     if (b === me) return died(me);
-    const who = me.mate === b.id ? 'Your partner ' : me.par.includes(b.id) ? 'Your parent ' : b.par.includes(me.id) ? 'Your kid ' : '';
+    const who = me.mate === b.id ? 'Your partner ' : me.par.includes(b.id) ? 'Your parent ' : siblings(me).includes(b) ? 'Your sibling ' : '';
     if (who) { say(`${who}${b.name} ${b.cause}`, 4); snd.die() }
     if (me.mate === b.id) me.mate = 0;
     S.blobs.splice(S.blobs.indexOf(b), 1);
@@ -422,6 +422,7 @@ function step(dt) {
   if (S.diet === 'carn' && rnd() < dt * 1.2 && S.food.filter(f => f.k === 3).length < 34) scrap();
   if (S.bugs.length < (S.diet === 'carn' ? 40 : 14) && rnd() < dt * (S.diet === 'carn' ? 1.5 : .5)) S.bugs.push({ ...spot(500), vx: 0, vy: 0, think: 0, tx: 0, ty: 0, face: 0 });
   if (S.bad.length < Math.min(9 + S.gen * 1.5 + S.evos * .4 + dark * 4, 22) && rnd() < dt * .5) snapper(850);
+  const brood = kidsOf(me); if (brood.length && brood.every(k => !(k.egg > 0))) return born(brood);
   if (S.blobs.filter(b => !b.fam && !b.mate).length < 11 && rnd() < dt * .3) wild(700);
 }
 const single = b => !b.scare && !b.prey && !b.fam && !b.mate && !b.egg && grown(b);
@@ -433,18 +434,28 @@ const told = b => b.news?.length ? `${DIFF[b.diff]}: ${b.news.map(k => EVO[k][0]
 
 function died(me) {
   const mate = byId(me.mate); snd.die();
-  S.line.push({ ...me, mateName: mate?.name, kids: kidsOf(me).length });
+  S.line.push({ ...me, gen: S.gen });
   S.blobs.splice(S.blobs.indexOf(me), 1); if (mate) mate.mate = 0;
   S.dead = me; saveNow(); showDeath();
 }
 function showDeath() {
-  const me = S.dead, kids = S.blobs.filter(k => k.par.includes(me.id));
+  const me = S.dead, kids = heirs(me);
   if (!kids.length) {
-    $('overP').textContent = `${me.name} ${me.cause} with no kids to carry on. Your family lasted ${S.gen} generation${S.gen > 1 ? 's' : ''} and ${clock(S.time)}, and you ate ${S.ate} things.`;
-    $('line').replaceChildren(...S.line.map((b, i) => { const f = document.createElement('figure'), c = document.createElement('figcaption'), n = document.createElement('strong'); n.textContent = b.name; c.append(n, `Generation ${i + 1}, ${b.cause}`); f.append(face(b, 80, 70), c); return f }));
+    $('overP').textContent = `${me.name} ${me.cause} with no brothers, sisters or eggs left to carry on. Your family lasted ${S.gen} generation${S.gen > 1 ? 's' : ''} and ${clock(S.time)}, and you ate ${S.ate} things.`;
+    $('line').replaceChildren(...S.line.map((b, i) => { const f = document.createElement('figure'), c = document.createElement('figcaption'), n = document.createElement('strong'); n.textContent = b.name; c.append(n, `Generation ${b.gen ?? i + 1}, ${b.cause}`); f.append(face(b, 80, 70), c); return f }));
     return setMode('over');
   }
-  $('pickT').textContent = `${me.name} ${me.cause}`; $('pickP').textContent = 'Your family goes on. Which kid will you be?' + (S.land ? '' : S.gen + 1 >= ASHORE ? ' This one will walk out onto the real ground.' : ` Generation ${ASHORE} will walk on the real ground.`);
+  offer(kids, `${me.name} ${me.cause}`, kids[0].par.includes(me.id) ? 'Your eggs are safe. Which one will you be?' : 'Your family goes on. Which brother or sister will you be?');
+}
+/** Who can carry on after b: its eggs, or else the brothers and sisters. */
+const heirs = b => { const kids = kidsOf(b); return kids.length ? kids : siblings(b) };
+/** The eggs have hatched: you go on as one of the babies, and stay around as its parent. */
+function born(brood) {
+  if (brood.length === 1) return become(brood[0]);
+  offer(brood, 'Your babies hatched!', 'Which one will you be?' + (S.land ? '' : S.gen + 1 >= ASHORE ? ' This one walks out onto the real ground.' : ` Generation ${ASHORE} walks on the real ground.`)); saveNow();
+}
+function offer(kids, title, text) {
+  $('pickT').textContent = title; $('pickP').textContent = text;
   $('kids').replaceChildren(...kids.map(k => {
     const b = document.createElement('button'); b.className = 'kid'; b.append(face(k, 110, 96));
     b.insertAdjacentHTML('beforeend', `<strong>${k.name}</strong><small>${k.egg > 0 ? 'Still an egg' : grown(k) ? 'Grown up' : 'Young'}</small>${k.diff === undefined ? '' : `<small class="lv">${told(k)}</small>`}` + [['Speed', k.speed], ['Tough', k.tough], ['Growth', k.grow]].map(([n, v]) => `<span class="gene">${n}<i><b style="width:${clamp((v - .4) / 1.3, .05, 1) * 100}%"></b></i></span>`).join(''));
@@ -453,7 +464,9 @@ function showDeath() {
   setMode('pick');
 }
 function become(k) {
-  S.me = k.id; S.gen++; S.evos = evosOf(k); S.dead = null; S.nest = 0; if (k.egg > 0) hatch(k);
+  const old = S.dead || ME(); if (!S.dead) S.line.push({ ...old, gen: S.gen, cause: 'became a parent' });
+  if (k.par.includes(old.id)) S.gen++; // a brother or sister is of the same generation
+  S.me = k.id; S.evos = evosOf(k); S.dead = null; S.nest = 0; if (k.egg > 0) hatch(k);
   k.safe = 5; k.hp = 100; k.food = Math.max(k.food, 75); k.love = 0;
   for (const b of S.blobs) b.love = 0;
   for (const s of S.bad) if (dist(s, k) < 600) Object.assign(s, spot(850), { chase: 0 });
@@ -465,7 +478,8 @@ function become(k) {
 /** The family leaves the pool for good: legs for everyone, fins and tails turn into something for the ground, and a new world. */
 function goAshore() {
   const me = ME(), before = face(me, 130, 130); S.land = true;
-  S.blobs = S.blobs.filter(ours); S.bad = []; S.food = []; S.bugs = []; S.time = 0; fx = [];
+  S.blobs = S.blobs.filter(ours); S.bad = []; S.food = []; S.bugs = []; S.time = Math.ceil(S.time / DAY) * DAY; // a fresh morning
+  fx = [];
   const turn = b => { const { fins, jet, ...rest } = b.evo || {}; b.legs = true; b.evo = rest; if (fins) rest.legs = fins; if (jet) rest.wings = jet };
   S.blobs.forEach((b, i) => { turn(b); if (b !== me) { b.x = W / 2 + Math.cos(i * 2.4) * (90 + i * 12); b.y = W / 2 + Math.sin(i * 2.4) * (90 + i * 12) } });
   Object.assign(me, { x: W / 2, y: W / 2, safe: 8, hp: 100 }); cam.x = me.x; cam.y = me.y;
@@ -647,9 +661,9 @@ function draw(t, dt) {
   }
   if (title || !me) return;
 
-  const looking = grown(me) && !byId(me.mate);
+  const sibs = new Set(siblings(me).map(b => b.id)), looking = grown(me) && !byId(me.mate);
   for (const e of all) if (e.par && e !== me) {
-    const y = e.y - rad(e) * 1.5, tag = me.par.includes(e.id) ? 'parent' : me.mate === e.id ? 'partner' : e.par.includes(me.id) && !(e.egg > 0) ? 'kid' : '';
+    const y = e.y - rad(e) * 1.5, tag = me.par.includes(e.id) ? 'parent' : me.mate === e.id ? 'partner' : sibs.has(e.id) ? 'sibling' : '';
     if (tag) text(`${e.name}, ${tag}`, e.x, y, 14);
     if (e.hp < 99 && tag) { const w = 44 / Z; g.fillStyle = '#0b3b46'; g.fillRect(e.x - w / 2, y + 5 / Z, w, 5 / Z); g.fillStyle = '#ff5c86'; g.fillRect(e.x - w / 2, y + 5 / Z, w * clamp(e.hp / 100, 0, 1), 5 / Z) }
     if (e.grew && !ours(e)) text('New baby!', e.x, y - (looking && single(e) ? 24 / Z : 0), 14, '#d2ff8a');
@@ -662,7 +676,7 @@ function draw(t, dt) {
   }
   // Pointers at the edge of the screen to people you may be looking for.
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const near = looking && closest(me, S.blobs, 9999, single), want = S.blobs.filter(b => !(b.egg > 0) && (b === near || b.id === me.mate || b.par.includes(me.id) || !grown(me) && me.par.includes(b.id)));
+  const near = looking && closest(me, S.blobs, 9999, single), want = S.blobs.filter(b => !(b.egg > 0) && (b === near || b.id === me.mate || sibs.has(b.id) || !grown(me) && me.par.includes(b.id)));
   for (const b of want) { const x = b.x * Z + ox, y = b.y * Z + oy; if (x > 0 && y > 0 && x < VW && y < VH) continue; const a = Math.atan2(y - VH / 2, x - VW / 2), c = Math.cos(a), s = Math.sin(a), q = Math.min((VW / 2 - 30) / Math.abs(c || 1e-6), (VH / 2 - 30) / Math.abs(s || 1e-6)), px = VW / 2 + c * q, py = VH / 2 + s * q; g.fillStyle = `hsl(${hueOf(b.c)} 92% 65%)`; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 13, 0, TAU); g.fill(); g.stroke(); g.save(); g.translate(px, py); g.rotate(a); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(25, 0); g.lineTo(16, -7); g.lineTo(16, 7); g.fill(); g.restore(); if (b === near || b.id === me.mate) { heartPath(g, px, py, 6); g.fill() } }
   if (joy.id !== null && mode === 'play') { g.strokeStyle = '#ffffff90'; g.lineWidth = 4; g.beginPath(); g.arc(joy.x, joy.y, 52, 0, TAU); g.stroke(); g.fillStyle = '#ffffffb0'; g.beginPath(); g.arc(joy.x + joy.dx * .8, joy.y + joy.dy * .8, 22, 0, TAU); g.fill() }
 }
@@ -673,13 +687,13 @@ function hud() {
   const set = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s };
   set('who', me.name); set('stage', `Generation ${S.gen}, ${elder(me) ? 'elder' : grown(me) ? 'grown up' : 'child'}, size ${Math.round(me.m)}`);
   for (const [id, v, low] of [['bHp', me.hp / 100, me.hp < 35], ['bFood', me.food / 100, me.food < 22], ['bAge', me.age / me.life, elder(me)]]) { $(id).querySelector('b').style.width = clamp(v, 0, 1) * 100 + '%'; $(id).classList.toggle('low', low) }
-  set('goal', me.food < 22 ? 'You are starving. ' + (S.diet === 'carn' ? 'Find meat' : `Find berries or ${weed()}`) : !grown(me) ? `${S.diet === 'carn' ? 'Eat bugs and meat' : `Eat berries and ${weed()}`} to grow up: size ${Math.floor(me.m)} of ${ADULT}` : !mate ? kids.length ? 'Your partner is gone. Find a new one' : 'Find a blob with a heart and stay close to it' : why ? why : kids.length ? 'Your kids are your next lives. Keep them safe' : `Make a nest with ${mate.name}`);
+  set('goal', me.food < 22 ? 'You are starving. ' + (S.diet === 'carn' ? 'Find meat' : `Find berries or ${weed()}`) : !grown(me) ? `${S.diet === 'carn' ? 'Eat bugs and meat' : `Eat berries and ${weed()}`} to grow up: size ${Math.floor(me.m)} of ${ADULT}` : !mate ? kids.length ? why : 'Find a blob with a heart and stay close to it' : why ? why : `Make a nest with ${mate.name}`);
   $('nest').hidden = !!why; $('dash').style.opacity = me.cool > 0 ? .45 : 1;
 }
 function setMode(m) {
   mode = m; $('hud').hidden = m === 'title' || m === 'choose' || m === 'over' || m === 'pick' || m === 'ashore';
   for (const id of ['title', 'choose', 'paused', 'ashore', 'pick', 'over']) $(id).hidden = id !== m;
-  if (m === 'paused') $('tips').textContent = `${S.land ? 'Prowlers' : 'Snappers'} bigger than you will lunge and bite, so dash aside. Dash into one your own size to hurt it, or bump the ones that look scared. ${S.diet === 'carn' ? 'Dash into other blobs to eat them, but never your own family.' : `You feed in ${S.land ? 'tall grass' : 'kelp'}, and can hide there even when big.`} Wild carnivores hunt the young. Every baby can be born different, and what is new stays in the family.`;
+  if (m === 'paused') $('tips').textContent = `${S.land ? 'Prowlers' : 'Snappers'} bigger than you will lunge and bite, so dash aside. Dash into one your own size to hurt it, or bump the ones that look scared. ${S.diet === 'carn' ? 'Dash into other blobs to eat them, but never your own family.' : `You feed in ${S.land ? 'tall grass' : 'kelp'}, and can hide there even when big.`} Wild carnivores hunt the young. When your eggs hatch you become one of the babies. If you die, you carry on as a brother or sister.`;
   if (m !== 'play') letGo(); else document.activeElement?.blur?.(); if (m === 'paused') saveNow();
 }
 const saveNow = () => { if (mode !== 'title' && mode !== 'choose') store.set(S) };
@@ -703,7 +717,7 @@ function frame(now) {
   draw(t, dt);
 }
 function boot(kept) {
-  saved = kept?.S || store.get(); if (!saved?.blobs || saved.dead && !saved.blobs.some(k => k.par.includes(saved.dead.id)) || !saved.dead && !saved.blobs.some(b => b.id === saved.me)) saved = null;
+  saved = kept?.S || store.get(); if (!saved?.blobs || saved.dead && !saved.blobs.some(k => k.par.includes(saved.dead.id) || k.fam && k.par.length > 1 && k.par.every(p => saved.dead.par.includes(p))) || !saved.dead && !saved.blobs.some(b => b.id === saved.me)) saved = null;
   if (saved && !saved.look) { // families from before there were looks and diets
     saved.look = newLook(); saved.diet = 'herb'; for (const b of [...saved.blobs, ...saved.line, saved.dead]) if (b && (b.fam || !b.par)) Object.assign(b, { look: saved.look, diet: 'herb', top: saved.look.top });
   }
@@ -713,7 +727,7 @@ function boot(kept) {
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => mode === 'title' || mode === 'choose' ? (saved ? { S: saved } : {}) : { S });
 hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});
-window.blobGame = { get S() { return S }, get mode() { return mode }, me: () => ME(), step, nest, setMode, noNest, feed, child, goAshore }; // for tests/blob.mjs
+window.blobGame = { get S() { return S }, get mode() { return mode }, me: () => ME(), step, nest, setMode, noNest, feed, child, goAshore, siblings }; // for tests/blob.mjs
 }
 </script>
 </body>
