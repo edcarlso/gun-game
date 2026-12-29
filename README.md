@@ -31,7 +31,7 @@ you full screen.
 A second, separate game in one file, `public/blob/index.html`, served at `blob/index.html` beside Gun Game. Pick a
 herbivore or carnivore family with a look of its own, then hatch as a blob with two parents, eat to grow, find a partner and have babies; each time they hatch you go on as one of them. Move with
 the mouse, WASD or a drag; Space dashes, E makes a nest. Babies are born a little, very or not at all different, and generation 5
-moves onto land. `node tests/blob.mjs` tests it (`SHOTS=dir` keeps
+moves onto land. Ten generations later the family founds a tribe: F throws spears, B builds. `node tests/blob.mjs` tests it (`SHOTS=dir` keeps
 pictures); `node dev/blob.balance.mjs` lets a simple bot play eight families to show how hard it is.
 
 ## Run it
