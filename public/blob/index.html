@@ -168,7 +168,7 @@ const BUILD = {
 };
 /** What a city can build. */
 const CITY = {
-  base: ['Army base', 'Two more soldiers, and they train faster', 3], factory: ['Robot factory', 'Builds tanks, and drones from level 2', 3],
+  base: ['Army base', 'Two more of your blobs become soldiers, and faster', 3], factory: ['Factory', 'Builds tanks for your blobs to drive, and drones from level 2', 3],
   lab: ['Laser lab', 'You and your army shoot harder', 3], tower: ['Laser tower', 'Shoots at anyone who attacks your city', 3], shield: ['City shield', 'Your city can take more hits', 3],
 };
 /** Soldiers have the same health as any blob; tanks are bigger, so they have more. */
@@ -236,9 +236,9 @@ function stepBodies(dt) {
 function watchKids() {
   const me = ME();
   for (const [home, all, h] of [...[S.camp, ...S.kin].map(c => [c, campers(c)]), ...S.herds.filter(h => h.home).map(h => [h.home, S.blobs.filter(b => b.herd === h.id), h])]) {
-    const kids = all.some(b => b !== me && !grown(b)), last = b => (b.trip ? 4 : 0) + (b.id === me.mate ? 2 : 0) + (h?.lead === b.id ? 1 : 0), old = all.filter(b => b !== me && grown(b) && !(b.egg > 0));
+    const kids = all.some(b => b !== me && !grown(b)), last = b => (b.trip ? 4 : 0) + (b.id === me.mate ? 2 : 0) + (h?.lead === b.id ? 1 : 0) + Math.min(6, dist(b, home) / 400) - (b.guard ? .6 : 0) - b.age / b.life, old = all.filter(b => b !== me && grown(b) && !(b.egg > 0));
+    let one = kids && old.sort((a, b) => last(a) - last(b))[0]; // someone older who is close by
     for (const b of all) b.guard = false; if (!kids) continue;
-    let one = old.sort((a, b) => last(a) - last(b) || b.age - a.age)[0];
     if (!one) { // nobody left: a relative comes over
       if (h) { const k = all[0]; one = blob({ herd: h.id, clan: k.clan, diet: k.diet, x: home.x + 60, y: home.y + 40, c: k.c, top: k.top, pat: k.pat, m: rnd(80, 110), age: rnd(80, 120), evo: { ...k.evo } }); one.hp = maxHp(one) }
       else { const from = [S.camp, ...S.kin].map(c => campers(c).filter(b => b !== me && b.id !== me.mate && grown(b) && !(b.egg > 0) && !b.guard)).find(l => l.length > 1); one = from?.sort((a, b) => b.age - a.age)[0]; if (one) one.camp = home.id || 0 }
@@ -513,13 +513,29 @@ function throwSpear() {
 /** Meat eaters may spear any stranger, plant eaters only the ones that hunt. Never someone who is falling for you. */
 const spearable = b => !ours(b) && !(b.egg > 0) && !b.safe && !b.love && (S.diet === 'carn' || b.diet === 'carn');
 
+/** Your soldiers are blobs of your own family: cousins who live at the army base instead of in a camp (camp -1). */
+function recruit(at) {
+  const me = ME(), b = blob({ fam: true, look: S.look, c: S.look.c, top: S.look.top, diet: S.diet, army: true, camp: -1, x: at.x, y: at.y, m: rnd(62, 80), age: rnd(20, 40), evo: { ...me.evo }, speed: me.speed, tough: me.tough, grow: me.grow });
+  mutate(b, roll(), me); b.hp = at.hp > 0 && at.hp < 100 ? at.hp : maxHp(b); return b;
+}
+const armySize = () => S.army.filter(u => !u.team).length + S.blobs.filter(b => b.army).length;
+/** One of your soldiers follows orders and shoots at whoever threatens the family. */
+function soldierOn(b, sp, dt) {
+  const me = ME(), home = S.camp, k = KIND.soldier, base = S.order === 'follow' ? me : home, far = S.order === 'attack' ? 9999 : 480, ok = o => dist(o, base) < far;
+  const foe = closest(b, S.army, 360, u => u.team && u.hp > 0 && ok(u)) || closest(b, S.blobs, 320, o => o.prey && !ours(o) && ok(o)) || closest(b, rivals(), 430, ok);
+  if (foe) {
+    go(b, foe, sp, dt, k.reach * .8); b.face = Math.atan2(foe.y - b.y, foe.x - b.x);
+    if (dist(b, foe) < k.reach + 40 && !b.aim) { b.aim = k.cool * rnd(.85, 1.15); launch(b, b.face + rnd(-.07, .07), k.reach + 90, 0, 1, { dmg: k.dmg * (1 + .25 * built('lab')) }) }
+  } else { const goal = S.order === 'attack' && closest(home, rivals(), 9999) || base, a = b.id * 2.4, q = 110 + b.id % 7 * 22, to = { x: goal.x + Math.cos(a) * q, y: goal.y + Math.sin(a) * q * .8 }; go(b, to, sp * (dist(b, to) > 260 ? 1.4 : 1), dt, 12) }
+}
 /** Armies: every city trains its own. Yours follows you, guards the city or marches on the next one. */
 function stepArmy(dt) {
   const me = ME(), count = (team, kind) => S.army.filter(u => u.team === team && (!kind || u.kind === kind)).length, home = S.camp;
   const train = (team, c, tanks, drones) => { const kind = count(team, 'tank') < tanks ? 'tank' : count(team, 'drone') < drones ? 'drone' : 'soldier'; S.army.push({ id: ++S.ids, team, kind, x: c.x + rnd(-40, 40), y: c.y + 70, vx: 0, vy: 0, hp: KIND[kind].hp, cool: 1, face: 1 }) };
+  for (const u of S.army) if (!u.team && u.kind === 'soldier' && u.hp > 0) { recruit(u); u.hp = 0 }
   S.war += dt; S.store = Math.min(S.store + dt * (.25 + .15 * S.cities.filter(c => c.mine).length), buildCost() * 1.5);
   home.hit = Math.max(0, (home.hit || 0) - dt); if (!home.hit) home.hp = Math.min(cityMax(), home.hp + dt * 8);
-  if ((S.drill -= dt) < 0) { S.drill = 8 / (1 + .3 * built('base')); if (count(0) < armyMax()) train(0, home, built('factory'), built('factory') - 1) }
+  if ((S.drill -= dt) < 0) { S.drill = 8 / (1 + .3 * built('base')); if (armySize() < armyMax()) train(0, home, built('factory'), built('factory') - 1) }
   if ((home.zap = (home.zap || 0) - dt) < 0) { home.zap = .9; for (const q of towers()) { const u = closest(q, S.army, 400, u => u.team); if (u) launch({ x: q.x, y: q.y - 70 }, Math.atan2(u.y - q.y + 70, u.x - q.x), 440, 0, 1, { dmg: 13 }) } }
   for (const c of rivals()) {
     const n = Math.min(4, S.level + Math.floor(S.war / 150)); c.hit = Math.max(0, c.hit - dt); if (!c.hit) c.hp = Math.min(c.max, c.hp + dt * 6);
@@ -586,10 +602,11 @@ function step(dt) {
       // Meat eaters from other groups hunt your whole family, and the young of anyone else. No more than three go for the same blob, two in a young family.
       const range = ours(b) ? 130 : 300 + dark * 80, fair = o => S.tribal ? o.m * .8 < b.m : ours(b) || !ours(o) ? !grown(o) && o.m * 1.25 < b.m : o.m * .8 < b.m;
       const quarry = b.trip > 0 && !mate && !b.guard ? quarryOf(b.trip) : null;
-      const hunt = quarry?.par ? dist(b, quarry) < 340 && b.hp > 35 ? quarry : null : grown(b) && b.diet === 'carn' && !b.trip && !b.guard && !b.rest && !b.scare && !b.love && b.hp > 35 && !mate && !(parent && young) ? closest(b, S.blobs, range, o => canEat(b, o) && fair(o) && dist(b, o) < range * (1 - .18 * lv(o, 'camo')) && (!hidden(o) || meets(b, o)) && !(ours(o) && atHome(o)) && !(ours(o) && atHome(b)) && hunters.filter(h => h !== b && h.prey === o.id).length < (S.gen < 3 ? 2 : 3)) : null;
+      const hunt = quarry?.par ? dist(b, quarry) < 340 && b.hp > 35 ? quarry : null : grown(b) && b.diet === 'carn' && !b.trip && !b.guard && !b.army && !b.rest && !b.scare && !b.love && b.hp > 35 && !mate && !(parent && young) ? closest(b, S.blobs, range, o => canEat(b, o) && fair(o) && dist(b, o) < range * (1 - .18 * lv(o, 'camo')) && (!hidden(o) || meets(b, o)) && !(ours(o) && atHome(o)) && !(ours(o) && atHome(b)) && hunters.filter(h => h !== b && h.prey === o.id).length < (S.gen < 3 ? 2 : 3)) : null;
       b.prey = hunt && !threat ? hunt.id : 0; b.chase = b.prey ? (b.chase || 0) + dt : 0; if (b.chase > 7) { if (quarry) b.chase = .6; else { b.rest = 4; b.prey = 0 } }
       const scary = b.scare || !ours(b) && !grown(b) && me.diet === 'carn' && me.m > b.m * 1.2 && dist(b, me) < 130;
-      if (threat && !(b.guard && dist(threat, homeOf(b) || b) > 330)) { go(b, threat, sp * 1.12, dt); npcThrow(b, threat); if (dist(b, threat) < 260) npcDash(b, threat) }
+      if (b.army && S.civ) soldierOn(b, sp, dt);
+      else if (threat && !(b.guard && dist(threat, homeOf(b) || b) > 330)) { go(b, threat, sp * 1.12, dt); npcThrow(b, threat); if (dist(b, threat) < 260) npcDash(b, threat) }
       else if (scary && dist(b, me) < 420) { flee(b, me, sp * (b.scare ? .95 : .8), dt); if (b.scare) npcThrow(b, me); if (dist(b, me) < 130) npcDash(b, me, true) }
       else if (b.prey) {
         go(b, hunt, sp * 1.06, dt); const d = dist(b, hunt);
@@ -666,7 +683,7 @@ function step(dt) {
     const wild = !b && S.beasts.find(q => (src === me || q.id === a.at) && dist(a, q) < rad(q) + 12); let hit = b || wild;
     if (wild) { hitFeral(src.id ? src : me, wild, Math.min(60, biteOf(src, wild) * (a.power ?? 1))); if (src === me) snd.chomp() }
     if (b) {
-      ouch(b, a, a.dmg ? a.dmg * .5 / b.tough / armour(b) : Math.min(60, biteOf(src, b) * (a.power ?? 1))); knock(b, { x: a.x - a.vx * .1, y: a.y - a.vy * .1 }, a.dmg ? 90 : 240); if (src === me) snd.chomp();
+      ouch(b, a, a.dmg ? a.dmg * (b.army ? 1 : .5) / b.tough / armour(b) : Math.min(60, biteOf(src, b) * (a.power ?? 1))); knock(b, { x: a.x - a.vx * .1, y: a.y - a.vy * .1 }, a.dmg ? 90 : 240); if (src === me) snd.chomp();
       if (side === 0) { b.prey = 0; b.rest = 3; if (src === me && b.diet === 'herb') b.scare = 6 }
       if (b.hp <= 0) { b.cause = `was ${S.civ ? 'zapped' : 'speared'} by ${a.who || 'a stranger'}` }
     } else if (!wild && S.civ && side <= 0) {
@@ -728,10 +745,10 @@ function showDeath() {
     $('line').replaceChildren(...S.line.map((b, i) => { const f = document.createElement('figure'), c = document.createElement('figcaption'), n = document.createElement('strong'); n.textContent = b.name; c.append(n, `Generation ${b.gen ?? i + 1}, ${b.cause}`); f.append(face(b, 80, 70), c); return f }));
     return setMode('over');
   }
-  offer(kids, `${me.name} ${me.cause}`, kids[0].par.includes(me.id) ? 'Your eggs are safe. Which one will you be?' : 'Your family goes on. Which brother or sister will you be?');
+  offer(kids, `${me.name} ${me.cause}`, kids[0].par.includes(me.id) ? 'Your eggs are safe. Which one will you be?' : `Your family goes on. Which ${siblings(me).includes(kids[0]) ? 'brother or sister' : 'relative'} will you be?`);
 }
-/** Who can carry on after b: its eggs, or else the brothers and sisters. */
-const heirs = b => { const kids = kidsOf(b); return kids.length ? kids : siblings(b) };
+/** Who can carry on after b: its eggs, or else the brothers and sisters. A tribe or city goes on with the youngest relatives. */
+const heirs = b => { const kids = kidsOf(b), near = kids.length ? kids : siblings(b); return near.length || !S.tribal ? near : S.blobs.filter(k => k.fam && k.id !== b.id && !b.par.includes(k.id) && !elder(k)).sort((a, b) => a.age - b.age).slice(0, 4) };
 /** The eggs have hatched: you go on as one of the babies, and stay around as its parent. */
 function born(brood) {
   if (brood.length === 1) return become(brood[0]);
@@ -750,7 +767,7 @@ function become(k) {
   const old = S.dead || ME(); for (const o of S.bodies) if (o.by === old.id) o.by = 0; if (!S.dead) S.line.push({ ...old, gen: S.gen, cause: 'became a parent' });
   if (k.par.includes(old.id)) S.gen++; // a brother or sister is of the same generation
   S.me = k.id; S.evos = evosOf(k); S.dead = null; S.nest = 0; if (k.egg > 0) hatch(k);
-  k.safe = 5; k.hp = maxHp(k); k.food = Math.max(k.food, 75); k.love = k.trip = k.camp = 0; k.guard = false;
+  k.safe = 5; k.hp = maxHp(k); k.food = Math.max(k.food, 75); k.love = k.trip = k.camp = 0; k.guard = k.army = false;
   for (const b of S.blobs) b.love = 0;
   for (const s of S.blobs) if (!ours(s) && dist(s, k) < 600) { s.prey = 0; s.rest = 8 }
   const left = k.par.map(byId).find(Boolean); // the parent who is still here comes to look after you
@@ -776,7 +793,7 @@ function goTribal() {
 /** Ten generations of tribe later: cities, lasers and armies, for everyone. */
 function goCivil() {
   const me = ME(), before = face(me, 130, 130); Object.assign(S, { civ: true, level: 1, army: [], order: 'follow', store: 0 }); newLand();
-  arrive(before, 'Your village is a city now', `${me.name} opens the city hall. You have a laser blaster, and an army that ${touch ? 'the Army button gives' : 'G gives'} orders to: follow you, guard the city, or attack. Four other cities will send armies to break yours. Shoot at a city until its health runs out and it is yours.`, 'Start the city');
+  arrive(before, 'Your village is a city now', `${me.name} opens the city hall. You have a laser blaster, and an army of your own blobs that ${touch ? 'the Army button gives' : 'G gives'} orders to: follow you, guard the city, or attack. Four other cities will send armies to break yours. Shoot at a city until its health runs out and it is yours.`, 'Start the city');
 }
 function newLand() {
   S.war = 0; S.drill = 2; S.shots = []; Object.assign(S.camp, { x: W / 2, y: W / 2, hit: 0 }); S.camp.hp = cityMax(); const from = rnd(8) | 0;
@@ -791,7 +808,7 @@ function winLand() {
 /** Your family arrives together somewhere new, with new groups around. */
 function newWorld() {
   const me = ME(); if (S.camp) { S.camp.trip = null; S.camp.hunt = 25 } S.blobs = S.blobs.filter(ours); S.herds = []; S.kin = []; S.beasts = []; S.bodies = []; S.food = []; S.bugs = []; S.time = Math.ceil(S.time / DAY) * DAY; fx = []; // a fresh morning
-  S.blobs.forEach((b, i) => { b.prey = b.trip = b.camp = 0; b.guard = false; if (b !== me) { b.x = W / 2 + Math.cos(i * 2.4) * (90 + i * 12); b.y = W / 2 + Math.sin(i * 2.4) * (90 + i * 12) } });
+  S.blobs.forEach((b, i) => { b.prey = b.trip = 0; b.camp = b.army ? -1 : 0; b.guard = false; if (b !== me) { b.x = W / 2 + Math.cos(i * 2.4) * (90 + i * 12); b.y = W / 2 + Math.sin(i * 2.4) * (90 + i * 12) } });
   Object.assign(me, { x: W / 2, y: W / 2 + 60, safe: 8, hp: maxHp(me) }); cam.x = me.x; cam.y = me.y;
   for (let i = 0; i < 150 * ROOM; i++) berry(); for (let i = 0; i < 14; i++) berry({ x: me.x + rnd(-300, 300), y: me.y + rnd(-260, 260) });
   for (let i = 0; i < 14 * ROOM; i++) S.bugs.push({ ...spot(), vx: 0, vy: 0, think: 0, tx: 0, ty: 0, face: 0 });
@@ -831,7 +848,7 @@ function drawBlob(c, b, x, y, r, t) {
   }
   const v = Math.hypot(b.vx + b.kx, b.vy + b.ky), st = clamp(v / 1500, 0, .22), dir = v > 20 ? Math.atan2(b.vy + b.ky, b.vx + b.kx) : 0, wob = calm ? .012 : .035;
   c.save(); c.translate(x, y);
-  if (!b.dead) { c.fillStyle = '#0b3b4640'; c.beginPath(); c.ellipse(0, r * (b.legs ? 1.22 : .82), r * .95, r * .3, 0, 0, TAU); c.fill() }
+  if (!b.dead && !b.pilot) { c.fillStyle = '#0b3b4640'; c.beginPath(); c.ellipse(0, r * (b.legs ? 1.22 : .82), r * .95, r * .3, 0, 0, TAU); c.fill() }
   if (b.legs) { const q = v > 15 ? 1 : 0, len = 1.12 + .07 * lv(b, 'legs'); c.lineCap = 'round'; for (const s of [-1, 1]) { const w = Math.sin(t * 13 + (s > 0 ? Math.PI : 0)) * q, fx = s * r * .42 + w * r * .16, fy = r * len - Math.max(0, w) * r * .16; for (const [n, col] of [[.3, `hsl(${h} 70% 32%)`], [.18, `hsl(${h} 85% 58%)`]]) { c.strokeStyle = col; c.lineWidth = r * n; c.beginPath(); c.moveTo(s * r * .36, r * .6); c.lineTo(fx, fy); c.stroke() } c.fillStyle = `hsl(${h2} 95% 66%)`; c.strokeStyle = `hsl(${h} 70% 32%)`; c.lineWidth = Math.max(1.5, r * .06); c.beginPath(); c.ellipse(fx + s * r * .07, fy + r * .05, r * .23, r * .13, 0, 0, TAU); c.fill(); c.stroke() } }
   const N = 30, P = []; for (let i = 0; i < N; i++) { const a = i / N * TAU, q = a - dir, k = r * shape(a) * (1 + wob * Math.sin(a * 3 + t * 4 + b.ph) + wob * Math.sin(a * 2 - t * 3)) * (1 + st * Math.cos(2 * q)); P.push([Math.cos(a) * k, Math.sin(a) * k * (Math.sin(a) > 0 ? .9 : 1)]) }
   const body = new Path2D(); for (let i = 0; i < N; i++) { const p = P[i], n = P[(i + 1) % N], mx = (p[0] + n[0]) / 2, my = (p[1] + n[1]) / 2; if (!i) { const l = P[N - 1]; body.moveTo((l[0] + p[0]) / 2, (l[1] + p[1]) / 2) } body.quadraticCurveTo(p[0], p[1], mx, my) } body.closePath();
@@ -870,6 +887,7 @@ function drawBlob(c, b, x, y, r, t) {
   if (b.band !== undefined) { c.fillStyle = `hsl(${b.band} 85% 45%)`; c.fillRect(-r * 1.3, -r * .87, r * 2.6, r * .14); c.fillStyle = '#fff'; for (let i = -5; i < 6; i++) { c.beginPath(); c.arc(i * r * .17, -r * .8, r * .035, 0, TAU); c.fill() } c.fillStyle = `hsl(${b.band} 85% 45% / .75)`; for (const s of [-1, 1]) for (const d of [.12, .26]) c.fillRect(s * r * .76 - r * .13, r * d, r * .26, r * .07) }
   c.restore(); c.stroke(body);
   if (b.band !== undefined) { // a feather, and a spear for the grown-ups
+    if (b.army) { c.fillStyle = '#4c5a49'; c.strokeStyle = '#263024'; c.lineWidth = r * .07; c.beginPath(); c.arc(0, -r * .4, r * .84, Math.PI, 0); c.closePath(); c.fill(); c.stroke(); c.fillStyle = `hsl(${b.band} 80% 50%)`; c.beginPath(); c.roundRect(-r * .98, -r * .47, r * 1.96, r * .15, r * .07); c.fill(); c.stroke() } // a helmet
     if (b.civ) { // an earpiece with a light, and a blaster for the grown-ups
       c.lineWidth = Math.max(1.5, r * .05); c.strokeStyle = '#26313d'; c.fillStyle = '#5b6b7c'; c.beginPath(); c.arc(r * .92, -r * .5, r * .17, 0, TAU); c.fill(); c.stroke(); c.beginPath(); c.moveTo(r * .95, -r * .65); c.lineTo(r * 1.05, -r * 1.1); c.stroke(); c.fillStyle = `hsl(${b.band} 95% 65%)`; c.beginPath(); c.arc(r * 1.05, -r * 1.14, r * .09, 0, TAU); c.fill(); c.stroke();
       if (grown(b) && !b.dead) { c.save(); c.translate(-r * .95, r * .35); c.fillStyle = '#e8eef3'; c.beginPath(); c.roundRect(-r * .62, -r * .13, r * .75, r * .26, r * .08); c.fill(); c.stroke(); c.fillStyle = '#5b6b7c'; c.beginPath(); c.roundRect(-r * .12, r * .08, r * .18, r * .3, r * .05); c.fill(); c.stroke(); c.fillStyle = `hsl(${b.band} 95% 60%)`; c.beginPath(); c.arc(-r * .62, 0, r * .12, 0, TAU); c.fill(); c.stroke(); c.restore() }
@@ -950,15 +968,16 @@ function drawFeral(c, q, t) {
   c.restore();
 }
 /** One soldier, tank or drone. */
+const pilot = u => ({ pilot: true, look: S.look, c: S.look.c, top: S.look.top, diet: S.diet, evo: {}, m: 70, hp: 99, age: 0, life: 9, ph: u.id, vx: 0, vy: 0, kx: 0, ky: 0, face: u.face });
 function drawUnit(c, u, t) {
   const hue = u.hue ?? (u.team ? S.cities.find(q => q.id === u.team).hue : S.look.hue), col = u.hurt ? '#fff' : `hsl(${hue} 78% 55%)`, ink = `hsl(${hue} 60% 22%)`, k = u.kind, fx = Math.cos(u.face) < 0 ? -1 : 1;
   c.save(); c.translate(u.x, u.y); c.lineJoin = c.lineCap = 'round'; c.lineWidth = 2.5; c.strokeStyle = ink; c.fillStyle = '#10282038'; c.beginPath(); c.ellipse(0, k === 'drone' ? 26 : k === 'tank' ? 22 : 17, k === 'tank' ? 38 : 19, 7, 0, 0, TAU); c.fill();
   const gun = (len, w) => { c.save(); c.rotate(u.face); c.fillStyle = '#d8e0e7'; c.beginPath(); c.roundRect(6, -w / 2, len, w, 3); c.fill(); c.stroke(); c.restore() };
   if (k === 'tank') {
     c.fillStyle = '#3a444e'; c.beginPath(); c.roundRect(-38, 2, 76, 22, 11); c.fill(); c.stroke(); c.fillStyle = '#8b98a5'; for (const x of [-26, -9, 9, 26]) { c.beginPath(); c.arc(x, 13, 6, 0, TAU); c.fill() }
-    c.fillStyle = col; c.beginPath(); c.roundRect(-33, -14, 66, 20, 8); c.fill(); c.stroke(); c.translate(0, -18); gun(40, 10); c.fillStyle = col; c.beginPath(); c.arc(0, 0, 16, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#c9f4ff'; c.beginPath(); c.arc(fx * 3, -2, 7, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = col; c.beginPath(); c.roundRect(-33, -14, 66, 20, 8); c.fill(); c.stroke(); c.translate(0, -18); gun(40, 10); c.fillStyle = col; c.beginPath(); c.arc(0, 0, 16, 0, TAU); c.fill(); c.stroke(); if (u.team) { c.fillStyle = '#c9f4ff'; c.beginPath(); c.arc(fx * 3, -2, 7, 0, TAU); c.fill(); c.stroke() } else drawBlob(c, pilot(u), 0, -15, 15, t);
   } else if (k === 'drone') {
-    c.translate(0, -14 + (calm ? 0 : Math.sin(t * 5 + u.id) * 4)); c.beginPath(); c.moveTo(-24, -8); c.lineTo(24, -8); c.stroke(); c.fillStyle = '#ffffffb0'; const w = calm ? 13 : 13 * Math.abs(Math.sin(t * 40)) + 4; for (const x of [-24, 24]) { c.beginPath(); c.ellipse(x, -13, w, 3, 0, 0, TAU); c.fill(); c.stroke() } gun(16, 6); c.fillStyle = col; c.beginPath(); c.ellipse(0, 0, 17, 13, 0, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#c9f4ff'; c.beginPath(); c.arc(fx * 5, -1, 6, 0, TAU); c.fill(); c.stroke();
+    c.translate(0, -14 + (calm ? 0 : Math.sin(t * 5 + u.id) * 4)); c.beginPath(); c.moveTo(-24, -8); c.lineTo(24, -8); c.stroke(); c.fillStyle = '#ffffffb0'; const w = calm ? 13 : 13 * Math.abs(Math.sin(t * 40)) + 4; for (const x of [-24, 24]) { c.beginPath(); c.ellipse(x, -13, w, 3, 0, 0, TAU); c.fill(); c.stroke() } gun(16, 6); c.fillStyle = col; c.beginPath(); c.ellipse(0, 0, 17, 13, 0, 0, TAU); c.fill(); c.stroke(); if (u.team) { c.fillStyle = '#c9f4ff'; c.beginPath(); c.arc(fx * 5, -1, 6, 0, TAU); c.fill(); c.stroke() } else drawBlob(c, pilot(u), 0, -9, 11, t);
   } else {
     const hop = calm ? 0 : Math.abs(Math.sin(t * 9 + u.id)) * Math.min(4, Math.hypot(u.vx, u.vy) / 25); c.translate(0, -hop); c.fillStyle = col; c.beginPath(); c.ellipse(0, 0, 18, 18, 0, 0, TAU); c.fill(); c.stroke();
     c.fillStyle = '#fff'; for (const q of [-1, 1]) { c.beginPath(); c.arc(q * 6 + fx * 3, 1, 4.6, 0, TAU); c.fill() } c.fillStyle = '#10181f'; for (const q of [-1, 1]) { c.beginPath(); c.arc(q * 6 + fx * 4.5, 1, 2.3, 0, TAU); c.fill() }
@@ -1099,7 +1118,7 @@ function hud() {
   for (const [id, v, low] of [['bHp', me.hp / maxHp(me), me.hp < 35], ['bFood', me.food / 100, me.food < 22], ['bAge', me.age / me.life, elder(me)], ['bStore', S.tribal ? S.store / buildCost() : 0, false], ['bCity', S.civ ? S.camp.hp / cityMax() : 0, S.civ && S.camp.hit > 0]]) { $(id).querySelector('b').style.width = clamp(v, 0, 1) * 100 + '%'; $(id).classList.toggle('low', low) }
   set('goal', me.food < 22 ? 'You are starving. ' + (S.diet === 'carn' ? 'Find meat' : `Find berries or ${weed()}`) : !grown(me) ? `${S.diet === 'carn' ? 'Eat bugs and meat' : `Eat berries and ${weed()}`} to grow up: size ${Math.floor(me.m)} of ${ADULT}` : !mate ? kids.length ? why : 'Find a blob with a heart and stay close to it'   : why ? S.civ && !kids.length ? `Take over ${closest(me, rivals(), 9999)?.name}` : why : `Make a nest with ${mate.name}`);
   const lying = nearBody(), have = carried(); $('take').hidden = !canTake(lying); $('body').hidden = !have && !lying; $('eat').hidden = !S.bag; set('take', `Take meat, ${S.bag || 0} of ${BAG}`); set('body', have ? 'Put down' : 'Pick up body'); set('eat', S.diet === 'carn' ? `Eat meat, ${S.bag}` : `Meat for the store, ${S.bag}`);
-  $('nest').hidden = !!why; $('hud').classList.toggle('tribe', !!S.tribal); $('hud').classList.toggle('civ', !!S.civ); $('bCity').hidden = $('army').hidden = !S.civ; set('spear', S.civ ? 'Blaster' : 'Spear'); if (S.civ) set('army', `Army ${S.army.filter(u => !u.team).length}: ${S.order}`); $('bStore').hidden = $('spear').hidden = !S.tribal; $('spear').style.opacity = me.aim > 0 ? .45 : 1; $('build').hidden = !canBuild() || dist(me, S.camp) > 280; $('dash').style.opacity = me.cool > 0 ? .45 : 1;
+  $('nest').hidden = !!why; $('hud').classList.toggle('tribe', !!S.tribal); $('hud').classList.toggle('civ', !!S.civ); $('bCity').hidden = $('army').hidden = !S.civ; set('spear', S.civ ? 'Blaster' : 'Spear'); if (S.civ) set('army', `Army ${armySize()}: ${S.order}`); $('bStore').hidden = $('spear').hidden = !S.tribal; $('spear').style.opacity = me.aim > 0 ? .45 : 1; $('build').hidden = !canBuild() || dist(me, S.camp) > 280; $('dash').style.opacity = me.cool > 0 ? .45 : 1;
 }
 function setMode(m) {
   mode = m; $('hud').hidden = m === 'title' || m === 'choose' || m === 'over' || m === 'pick' || m === 'ashore' || m === 'build';
@@ -1130,7 +1149,7 @@ function frame(now) {
   draw(t, dt);
 }
 function boot(kept) {
-  saved = kept?.S || store.get(); if (!saved?.blobs || saved.dead && !saved.blobs.some(k => k.par.includes(saved.dead.id) || k.fam && k.par.length > 1 && k.par.every(p => saved.dead.par.includes(p))) || !saved.dead && !saved.blobs.some(b => b.id === saved.me)) saved = null;
+  saved = kept?.S || store.get(); if (!saved?.blobs || saved.dead && !(saved.tribal && saved.blobs.some(k => k.fam)) && !saved.blobs.some(k => k.par.includes(saved.dead.id) || k.fam && k.par.length > 1 && k.par.every(p => saved.dead.par.includes(p))) || !saved.dead && !saved.blobs.some(b => b.id === saved.me)) saved = null;
   if (saved && !saved.look) { // families from before there were looks and diets
     saved.look = newLook(); saved.diet = 'herb'; for (const b of [...saved.blobs, ...saved.line, saved.dead]) if (b && (b.fam || !b.par)) Object.assign(b, { look: saved.look, diet: 'herb', top: saved.look.top });
   }
